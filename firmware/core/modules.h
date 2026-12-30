@@ -108,9 +108,10 @@ bool control_calibrate(void);                     /* C1, command 20 */
 int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the body balanced last sideways, within BALANCE_REACH_CD of the stored zero; that zero until a run has shown it */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
-#define HOLD_SETS 6 /* 3.2.0: 0 and 1 the old law without and with the hum, 2 and 3 the algorithm without and with it; 3.3.0: 4 the algorithm that always answers; 3.4.0: 5 the one that brakes by leaning (after switch-on) */
+#define HOLD_SETS 7 /* 3.5.0: 6 the one that turns under the law; before: 3.2.0: 0 and 1 the old law without and with the hum, 2 and 3 the algorithm without and with it; 3.3.0: 4 the algorithm that always answers; 3.4.0: 5 the one that brakes by leaning (after switch-on) */
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
 bool control_answers(void);     /* 3.3.0: the set in use is the one that always answers */
+bool control_laws(void);        /* 3.5.0: ... and whose arcs are planned and steered by the law of sideways and round together (set 6) */
 bool control_rides(void);       /* 3.4.0: ... and brakes by leaning back, and turns under the algorithm (set 5) */
 uint8_t control_hold(void);
 bool control_alg_failed(void);                     /* 3.2.0: once after the old law had to take the robot back from the algorithm */

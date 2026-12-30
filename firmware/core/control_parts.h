@@ -62,6 +62,7 @@ float turn_step(const view_t *v);
 void  turn_abort(const view_t *v);      /* the motors went off */
 bool  turn_held(float *turned, float *left); /* 2.7.0: once after a sweep that something held (a touch from the side): deg it had turned, deg still to go */
 float turn_strayed(void);               /* deg the heading is off while the wheels steer in a drive */
+float turn_beside(void);                /* 3.5.0: ... with its sign: + the body faces to the left of what it steers to */
 bool  turn_firm(void);                  /* a burst: what it asks of A + B is worth reversing a motor for */
 bool  turn_sweeps(void);                /* 3.1.2: the body sweeps round, or the sweep's push eases off */
 bool  turn_full(void);                  /* 2.3.0: a fast drive has its wheels as fast as it may wind them: a motor is reversed for 5 units/s2 */
@@ -88,6 +89,7 @@ void control_turn_takes(float deg); /* 3.3.0: a turn was ordered: what it is not
 bool  turn_spent(void);                 /* drive variant 2: the reaction wheels have just what the stop will take; said once */
 float turn_arc_rate(void);              /* 3.1.0: deg/s an arc's circle asks for; 0: no arc */
 float turn_arc_way(void);               /* 3.2.0: +1 the arc under way goes to the left, -1 to the right; 0: no arc */
+uint8_t turn_planned(float *rate, float *rate1, float *rate2); /* 3.5.0, set 6: the arc under way is planned and the law steers it (0: no; 1: from this tick; 2: yes): the plan's turn rate ALG_AHEAD ticks ahead and its two derivatives */
 bool  turn_arc_goes(void);              /* ... and it goes round: the wheel came to its speed, or the drive's way was used up waiting for it */
 float turn_curve_rate(void);            /* deg/s the heading it steers to moves at: a curve */
 void  turn_box(control_box_t *box);     /* its part of the black box's tick; takes what happens once */

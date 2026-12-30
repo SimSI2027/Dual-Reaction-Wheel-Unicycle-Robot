@@ -20,6 +20,9 @@
 #include "control_alg.h"
 
 #include "control_alg_gains.h"
+#include "fw_math.h"
+
+_Static_assert(ALG_AHEAD == ALG_ROLL_DELAY, "the plan runs as far ahead as a command acts late");
 
 #define Q 16
 #define ONE ((int32_t)1 << Q)
@@ -40,6 +43,17 @@ static struct {
     int32_t leans_q;      /* ... and what this robot's lean for an acceleration is beside the computed one, in 1/4096 (0: the computed one) */
     bool    seen_p, seen_r;
 } a;
+
+/* 3.5.0 (F26), set 6: round, and sideways and round as one law (algorithm/turn.py). */
+enum { T_LEAN, T_LEAN_RATE, T_APART, T_APART_ACC, T_TURN_RATE, T_COMMON_ACC, T_ASK_APART, T_ASK_COMMON, T_REFS };
+static struct {
+    int32_t xp[5], xc[5];                 /* heading (deg from `base`), turn rate, A + B, its acceleration arriving, the pull */
+    int32_t hc[ALG_ROLL_DELAY];           /* the acceleration asked of A + B one, two, ... ticks ago */
+    int32_t ref[ALG_ROLL_DELAY][T_REFS];  /* what the plan asked for the tick ALG_ROLL_DELAY ahead, as it was told one, two, ... ticks ago */
+    float   base;
+    float   was[2];                       /* the accelerations the plan asked in the tick before */
+    bool    seen;
+} rd;
 
 #define MOST ((int64_t)1 << 29) /* so that the sum of three of them still fits 32 bits */
 /* From a float to 1/65536 and back by the float's own bits (sign, 8 bits of exponent, 23 of fraction): the same value as x * 65536 cut towards zero,
@@ -69,6 +83,8 @@ void alg_init(void)
     for (unsigned i = 0; i < sizeof a; i++) { ((uint8_t *)&a)[i] = 0; }
     for (int i = 0; i < ALG_TUNES; i++) { a.tune[i] = 100u; a.gain[i] = ONE; }
     a.fed = (int32_t)(((int64_t)ALG_FRICTION << Q) >> ALG_FRICTION_SH);
+    for (unsigned i = 0; i < sizeof rd; i++) { ((uint8_t *)&rd)[i] = 0; }
+    rd.xp[4] = rd.xc[4] = (int32_t)(ALG_T_PULL * (float)ONE);
 }
 
 /* A run begins: the estimates begin again, what was tuned and the friction that was learned stay (until power-off). */
@@ -80,6 +96,7 @@ void alg_start(void)
     a.u1 = 0;
     a.om_ref = a.acc_more = a.leans_q = 0;
     a.seen_p = a.seen_r = false;
+    rd.seen = false; /* (the pull it has learned stays) */
 }
 
 bool alg_tune(uint8_t which, uint8_t per_cent)
@@ -205,6 +222,115 @@ void alg_roll_from(float roll, float believed)
 }
 
 float alg_roll_zero(void) { return f_of(a.xrc[4]); }
+
+/* ---- 3.5.0 (F26), set 6: round ---- */
+
+/* The observer of heading, turn rate, A + B, its acceleration and the pull: every tick. rolls: the wheel rolls forward fast enough for the tyre's patch to be the
+   model's (a patch at rest in itself: a damping of the turn rate and a push by the lean). Slower, the patch sticks and slides and is no linear thing: the estimate
+   rests on the sensors then, and the pull stays as it was learned. */
+void alg_round(float heading, float rate, float common, bool rolls)
+{
+    if (!rolls || !rd.seen) {
+        rd.base = heading;
+        rd.xp[0] = 0; rd.xp[1] = q_of(rate); rd.xp[2] = q_of(common); rd.xp[3] = 0;
+        for (int i = 0; i < 5; i++) { rd.xc[i] = rd.xp[i]; }
+        rd.seen = rolls;
+        return;
+    }
+    if (rd.xp[0] > (1000 << Q) || rd.xp[0] < -(1000 << Q)) { rd.base += f_of(rd.xp[0]); rd.xp[0] = 0; } /* ten full turns are 3,600 deg: the state counts from where it last was 1,000 */
+    const int32_t e[3] = {q_of(heading - rd.base) - rd.xp[0], q_of(rate) - rd.xp[1], q_of(common) - rd.xp[2]};
+    for (int i = 0; i < 5; i++) {
+        int64_t s = 0;
+        for (int j = 0; j < 3; j++) { s += (int64_t)ALG_T_M[i][j] * e[j]; }
+        rd.xc[i] = narrow(rd.xp[i] + SHR(s, ALG_T_M_SH));
+    }
+}
+
+/* acc: the acceleration of A + B that was asked in this tick, whoever asked. speed: counts a tick. The known push on the turn rate: the lean steers the rolling
+   wheel (a cone), and the patch damps a turn rate by kp lr / v, of which the model has the share of its own speed; together no more than the patch holds. */
+void alg_round_applied(float acc, float speed)
+{
+    if (rd.seen) {
+        const float rate = f_of(rd.xc[1]);
+        const float held = ALG_T_GRIP / speed * rate - ALG_T_LEANS * f_of(a.xrc[0]);
+        const int32_t known = q_of(ALG_T_GRIP_DESIGN * rate - (held > ALG_T_SLIDES ? ALG_T_SLIDES : held < -ALG_T_SLIDES ? -ALG_T_SLIDES : held));
+        for (int i = 0; i < 5; i++) {
+            int64_t s = (int64_t)ALG_T_B[0][i] * rd.hc[ALG_ROLL_DELAY - 1] + (int64_t)ALG_T_B[1][i] * known;
+            for (int j = 0; j < 5; j++) { s += (int64_t)ALG_T_A[i][j] * rd.xc[j]; }
+            rd.xp[i] = narrow(SHR(s, ALG_T_A_SH));
+        }
+        rd.xp[4] = bound(rd.xp[4], (int32_t)(ALG_PULL_MOST * (float)ONE));
+    }
+    for (int i = ALG_ROLL_DELAY - 1; i > 0; i--) { rd.hc[i] = rd.hc[i - 1]; }
+    rd.hc[0] = q_of(acc);
+}
+
+float alg_pull(void) { return f_of(rd.xc[4]); }
+float alg_heading(void) { return rd.base + f_of(rd.xc[0]); }
+
+float alg_turn_price(float speed) { return (ALG_T_GRIP / speed + ALG_T_DAMPS - ALG_T_LEAN_PRICE * speed) * (1.0f / ALG_T_TURNS); }
+
+/* A plan begins: until now nothing was asked but to stand upright sideways, roll straight on and hold the pull. */
+static void alg_side_rest(float apart)
+{
+    for (int i = 0; i < ALG_ROLL_DELAY; i++) {
+        for (int j = 0; j < T_REFS; j++) { rd.ref[i][j] = 0; }
+        rd.ref[i][T_APART] = q_of(apart);
+        rd.ref[i][T_COMMON_ACC] = rd.xc[4];
+        rd.ref[i][T_ASK_COMMON] = q_of(f_of(rd.xc[4]) / ALG_T_GAIN);
+    }
+}
+
+/* What goes with a planned turn rate (deg/s, with its first two derivatives) at this speed, by the model: the lean tan(lean) = v x rate / g and its rate; A - B, which
+   pays for the lean's rate; the twist of a patch at rest in itself, and with it the acceleration of A + B by the heading's own equation (the tie), and the pull;
+   and the two commands whose lagged motors give those accelerations. */
+void alg_side_plan(float rate, float rate1, float rate2, float speed, float apart, bool begins, alg_plan_t *ahead)
+{
+    const float k = ALG_T_TAN * speed, kw = k * rate, den = 1.0f / (1.0f + kw * kw);
+    ahead->lean = 57.29578f * fw_atan2(kw, 1.0f);
+    ahead->lean_rate = 57.29578f * k * rate1 * den;
+    ahead->apart_acc = 57.29578f * k * den * (rate2 - 2.0f * kw * k * rate1 * rate1 * den) * (1.0f / ALG_T_TILTS);
+    ahead->apart = apart + ahead->lean_rate * (1.0f / ALG_T_TILTS);
+    ahead->turn_rate = rate;
+    const float held = ALG_T_GRIP / speed * rate - ALG_T_LEANS * ahead->lean;
+    ahead->common_acc = f_of(rd.xc[4]) - (rate1 + (held > ALG_T_SLIDES ? ALG_T_SLIDES : held < -ALG_T_SLIDES ? -ALG_T_SLIDES : held) + ALG_T_DAMPS * rate) * (1.0f / ALG_T_TURNS);
+    if (begins) { alg_side_rest(apart); rd.was[0] = 0.0f; rd.was[1] = f_of(rd.xc[4]); }
+    ahead->ask_apart = (ahead->apart_acc + ALG_T_LAG * (ahead->apart_acc - rd.was[0])) * (1.0f / ALG_T_GAIN);
+    ahead->ask_common = (ahead->common_acc + ALG_T_LAG * (ahead->common_acc - rd.was[1])) * (1.0f / ALG_T_GAIN);
+    rd.was[0] = ahead->apart_acc; rd.was[1] = ahead->common_acc;
+}
+
+/* Sideways and round as one feedback with two inputs, on what the motors can reach: u = u_plan - K e, e the estimate beside the plan and the commands on their
+   way beside the plan's. K is computed where the tie of chapter 6 is taken out (an error of A + B alone is never answered), for a row of speeds.
+   ahead: what the plan asks ALG_ROLL_DELAY ticks from now (a command acts that much later); what it asked for this tick was told that long ago.
+   heading_off: deg the estimated heading is beside the plan's course of this tick. Returns the lean the plan has for this tick. */
+float alg_side(const alg_plan_t *ahead, float heading_off, float speed, float limit, float limit_common, float *opposed_acc, float *common_acc)
+{
+    const int32_t *now = rd.ref[ALG_ROLL_DELAY - 1];
+    int32_t e[15];
+    e[0] = a.xrc[0] - now[T_LEAN]; e[1] = a.xrc[1] - now[T_LEAN_RATE]; e[2] = a.xrc[2] - now[T_APART]; e[3] = a.xrc[3] - now[T_APART_ACC];
+    e[4] = q_of(heading_off); e[5] = rd.xc[1] - now[T_TURN_RATE]; e[6] = rd.xc[3] - now[T_COMMON_ACC];
+    for (int i = 0; i < ALG_ROLL_DELAY; i++) { /* K's column 7 + i is the command of ALG_ROLL_DELAY - i ticks ago; h[j] is that of j + 1 ticks ago */
+        e[7 + i] = a.h[ALG_ROLL_DELAY - 1 - i] - rd.ref[ALG_ROLL_DELAY - 1 - i][T_ASK_APART];
+        e[7 + ALG_ROLL_DELAY + i] = rd.hc[ALG_ROLL_DELAY - 1 - i] - rd.ref[ALG_ROLL_DELAY - 1 - i][T_ASK_COMMON];
+    }
+    int row = (int)((speed - ALG_T_SPEED_FIRST) * (1.0f / ALG_T_SPEED_STEP) + 0.5f);
+    row = row < 0 ? 0 : row >= ALG_T_SPEEDS ? ALG_T_SPEEDS - 1 : row;
+    const float asked[2] = {ahead->ask_apart, ahead->ask_common}, most[2] = {limit, limit_common};
+    float out[2];
+    for (int k = 0; k < 2; k++) {
+        int64_t s = 0;
+        for (int j = 0; j < 15; j++) { s += (int64_t)ALG_T_K[row][k][j] * e[j]; }
+        out[k] = f_of(bound(narrow((int64_t)q_of(asked[k]) - SHR(s, ALG_T_K_SH)), q_of(most[k])));
+    }
+    *opposed_acc = out[0];
+    *common_acc = out[1];
+    const float lean = f_of(now[T_LEAN]);
+    for (int i = ALG_ROLL_DELAY - 1; i > 0; i--) { for (int j = 0; j < T_REFS; j++) { rd.ref[i][j] = rd.ref[i - 1][j]; } }
+    const float told[T_REFS] = {ahead->lean, ahead->lean_rate, ahead->apart, ahead->apart_acc, ahead->turn_rate, ahead->common_acc, ahead->ask_apart, ahead->ask_common};
+    for (int j = 0; j < T_REFS; j++) { rd.ref[0][j] = q_of(told[j]); }
+    return lean;
+}
 
 /* ---- the guard's eye: how hard the body shakes ---- */
 

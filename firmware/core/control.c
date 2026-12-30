@@ -656,6 +656,7 @@ static struct {
     int   slow_n;
     bool  in_hand;                 /* the start's first stage, in the tick before */
     bool  alg_pitch, alg_roll;     /* 3.2.0: the algorithm commanded the drive, A - B, in the tick before */
+    bool  law_on;                  /* 3.5.0: the law of sideways and round steered the arc in the tick before */
     uint8_t alg_bad;               /* 3.2.0: ticks for which the old law has the robot back after the algorithm let it lean too far or shake */
     uint8_t alg_shook;             /* 3.2.0: what the guard's eye saw in the tick before: bit 0 it shakes front to back, bit 1 it sways */
     uint8_t moment_sub;            /* 3.3.0: of a moment of the fast kinds: 0 forward or to the left, 1 back or to the right */
@@ -1982,6 +1983,7 @@ static void feel_wall(const view_t *v, float friction, float lean)
 #ifdef FW_SIM_DEBUG
 float control_debug[20];
 float control_ride[12];
+float control_law[16];
 #endif
 #ifndef PLAN_AHEAD
 #define PLAN_AHEAD        0.3f        /* share of its own speed a plan may be ahead of the wheel and still get faster (a wall is felt from 0.4: BUMP_SLOW) ... */
@@ -2042,18 +2044,21 @@ typedef struct {
     bool  answers;       /* 3.3.0 (F24, the owner: "the robot must never ignore a command because it is busy balancing"): every order is taken in its tick and the newest
                             wins; no wait, no leash, no let-down before a move; what limits it is what the motors have left (algorithm/live/edge.py; ANS_RESERVE, ANS_DEEP, ANS_ARC_STANDS, ANS_ROUND) */
     bool  alg;           /* 3.2.0: the algorithm (control_alg.c) balances, front to back and sideways; the old law of this row beside it, for the hand, a wall and a catch */
+    bool  laws;          /* 3.5.0 (F26, the owner: "turning under the law"): an arc is planned from the model and steered by one feedback of sideways and round together, on what the
+                            motors can reach (control_alg.c: alg_side; control_turn.c: plan_step). Below ALG_HAND_OVER, and on the spot, turns keep the rules of set 5 */
     bool  rides;         /* 3.4.0 (F25, the owner: "brake and lean"): every drive brakes by leaning back as far as a robot that rolls one way and leans the other can be caught
                             from (RIDE_DOWN), ends by its stopping distance, and speeds up hard for longer (RIDE_BRISK). The set after switch-on */
 } hold_t;
 /* 3.2.0 (F23, the owner's order: "keep the sets 0 and 1 to compare with and take the others out for space"): the sets 2 to 6 of 3.1.2 (2.9.4 throughout,
    3.0.0 as flown, half as firm, the simple law with and without the hum) are gone, and the simple law with them. Sets 2 and 3 are the algorithm. */
 static const hold_t HOLDS[HOLD_SETS] = {
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false, false, false},       /* 0: the quiet stand of 2.9.4, firm in a sweep */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false, false, false},        /* 1: ... with the hum (flight 8's lab chose it) */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false, true, false},        /* 2: the algorithm */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false, true, false},         /* 3: the algorithm with the hum */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, false},         /* 4: the algorithm that always answers */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, true},          /* 5: ... that brakes by leaning, and turns under the same law (3.4.0) */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false, false, false, false},/* 0: the quiet stand of 2.9.4, firm in a sweep */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false, false, false, false}, /* 1: ... with the hum (flight 8's lab chose it) */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false, true, false, false}, /* 2: the algorithm */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false, true, false, false},  /* 3: the algorithm with the hum */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, false, false},  /* 4: the algorithm that always answers */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, false, true},   /* 5: ... that brakes by leaning, and ends an arc on its heading (3.4.0) */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, true, true},    /* 6: ... and turns under the law (3.5.0) */
 };
 #ifndef ALG_LEAN_MOST
 #define ALG_LEAN_MOST     6.0f        /* deg from where the algorithm finds the balance point, front to back or sideways: beyond, the old law has the robot back ... */
@@ -2111,11 +2116,20 @@ static const hold_t HOLDS[HOLD_SETS] = {
 #ifndef ANS_NEAR
 #define ANS_NEAR          4.0f        /* 1/s */
 #endif
+#ifndef LAW_ARC_TOP
+#define LAW_ARC_TOP       36.0f       /* counts a tick, 0.48 m/s: the most in an arc under set 6 (ARC_TOP: 31). A degree of heading is cheaper the faster the wheel rolls (chapter 6: 0.56 units of A + B
+                                         at 0.41 m/s, 0.47 at 0.48), and the plan keeps the lean within its bound by itself */
+#endif
+#ifndef LAW_ROLLS
+#define LAW_ROLLS         12.0f       /* counts a tick (0.16 m/s): from here on the observer round takes the rolling tyre for the model's */
+#endif
 #define HUM_PWM           400.0f
 #define HUM_BELOW         3.0f        /* counts a tick of the motor */
 #define HOLD_EASES        10.0f       /* a second: so fast the hold on the place changes (5 to 1 in 0.4 s) */
 #ifndef HOLD_FIRST
-#define HOLD_FIRST        5u          /* the set after switch-on, and until the lab or the app chooses another (3.4.0, the owner: "a set of its own, on after switch-on"; until 3.3.0: 1) */
+#define HOLD_FIRST        5u          /* the set after switch-on, and until the lab or the app chooses another (3.4.0, the owner: "a set of its own, on after switch-on"; until 3.3.0: 1).
+                                         3.5.0 (F26; the owner: "set 6 is on after switch-on only if it beats set 5; otherwise ship it as a choice and say so"): it stays 5. Simulated, set 6
+                                         beats it in the arcs, the slalom and the curves, and falls more often in the fast eight on one of the two judges (5 of 48 for 1) */
 #endif
 static struct { uint8_t set; float place, near, speed; bool told, up; float hum; } grip; /* (up, hum: the hum's side, and what it adds in this tick) */
 
@@ -2131,6 +2145,7 @@ uint8_t control_hold(void) { return grip.set; }
 static bool control_alg(void) { return HOLDS[grip.set].alg; }
 bool control_answers(void) { return HOLDS[grip.set].answers; }
 bool control_rides(void) { return HOLDS[grip.set].rides; }
+bool control_laws(void) { return HOLDS[grip.set].laws; }
 bool control_alg_failed(void) { const bool it = c.alg_failed; c.alg_failed = false; return it; } /* once: the old law had to take the robot back from the algorithm */
 bool control_lab_on(void) { return lab_on(); }
 bool control_tune(uint8_t which, uint8_t per_cent) /* command 68: one of the algorithm's numbers, in per cent of the computed one; told once (note 28) */
@@ -2616,10 +2631,11 @@ void control_step(const control_in_t *in, control_out_t *out)
         v.arcs_may = go.on && !go.stopped && go.way > 0.0f && !c.bumped;
         v.arc_late = drive_arc_late();
         attitude_curves(v.rolls); /* a drive that is planned: the wheel is on the floor, and what it rolls round pushes the body sideways */
-        v.top = control_arcs() ? fminf(drive_top(), ARC_TOP) : drive_top();
+        v.top = control_arcs() ? fminf(drive_top(), control_laws() ? LAW_ARC_TOP : ARC_TOP) : drive_top();
         v.lean = c.leans;
         v.lean_asked = c.arc_lean;
         common_acc = turn_step(&v);
+        if (control_laws()) { alg_round(v.att->heading_deg, v.att->turn_rate, v.common, v.running && v.drive_calm >= LAW_ROLLS); } /* 3.5.0: the observer round */
         zero_step(&v, v.running && v.joy.released && c.speed == 0.0f && !control_turning());
         if (in->sup->held_stage == SF_STAGE_IN_HAND) { common_acc -= SOFT_COMMON * v.common; }
         c.turns_calm += ARC_FELT_EASES * DT * (v.att->turn_rate - c.turns_calm);
@@ -2652,6 +2668,20 @@ void control_step(const control_in_t *in, control_out_t *out)
             }
             if (on) { opposed_acc = asks; }
             c.alg_roll = on;
+            /* 3.5.0 (F26), set 6: an arc that is planned is steered by the law of sideways and round together: both accelerations from one feedback (control_alg.c) */
+            float rate = 0.0f, rate1 = 0.0f, rate2 = 0.0f;
+            const uint8_t planned = on && control_laws() ? turn_planned(&rate, &rate1, &rate2) : 0u;
+            if (planned != 0u) {
+                alg_plan_t ahead;
+                alg_side_plan(rate, rate1, rate2, v.drive_calm, c.apart, planned == 1u || !c.law_on, &ahead);
+                c.curve_lean = c.arc_lean = alg_side(&ahead, turn_beside() + alg_heading() - v.att->heading_deg, v.drive_calm, CATCH_ACC_MAX, COMMON_ACC_MAX, &opposed_acc, &common_acc);
+            }
+            c.law_on = planned != 0u;
+#ifdef FW_SIM_DEBUG
+            control_law[0] = (float)planned; control_law[1] = rate; control_law[2] = c.curve_lean; control_law[3] = turn_beside(); control_law[4] = opposed_acc; control_law[5] = common_acc;
+            control_law[6] = alg_pull(); control_law[7] = v.drive_calm; control_law[8] = v.common; control_law[9] = v.opposed; control_law[10] = roll - alg_roll_zero(); control_law[11] = v.att->turn_rate;
+            control_law[12] = asks; control_law[13] = alg_heading() - v.att->heading_deg; control_law[14] = turn_course(); control_law[15] = v.att->heading_deg;
+#endif
         }
         c.want_opposed = opposed_acc;
         float push_drive = 0.0f, push_opposed = 0.0f, push_common = 0.0f;
@@ -2659,6 +2689,7 @@ void control_step(const control_in_t *in, control_out_t *out)
         if (push_opposed != 0.0f) { c.alg_leans = ALG_LEANS; } /* (a push of the lab's own sideways is no shaking) */
         drive_wheels_apart_and_together(in, opposed_acc + push_opposed, clampf(common_acc, COMMON_ACC_MAX) + push_common, out);
         alg_roll_applied(opposed_acc + push_opposed, v.drive_calm, v.att->turn_rate);
+        if (control_laws()) { alg_round_applied(clampf(common_acc, COMMON_ACC_MAX) + push_common, v.drive_calm); }
         balance_front_to_back(in, &v, out);
         if (push_drive != 0.0f) { out->drive = -fw_round(clampf(c.drive + grip.hum + push_drive, (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille)); }
         alg_pitch_applied(c.drive + push_drive);

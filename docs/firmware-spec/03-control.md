@@ -542,6 +542,33 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
   with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
   At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
+- **CT-52 Arcs under the law.** *(3.5.0, F26; the owner's order of 2026-12-30: "TURNING UNDER THE LAW: firmware 3.5.0, a new set 6 ... a feedback works on what the
+  motors can reach. Check it, then build it ... Sets 1, 4 and 5 stay tick for tick ... No stop changes.")* The hold's **set 6**: set 5 (CT-51) with one difference: an arc
+  (a turn asked for while a drive rolls at 15 counts a tick, 0.20 m/s, or more) is steered by a plan and a law, not by the rules of CT-41. Sets 0 to 5 are 3.4.0's, tick for
+  tick (`algorithm/live/same.py`). **Set 5 stays the set after switch-on**: set 6 is a choice (`67 01 06`, PR-31), because simulated it falls more often than set 5 in
+  the fast eight on one of the two judges ([F26's log](../firmware/F26-LOG.md)). The design is `algorithm/turn.py` and [ALGORITHM.md, chapter 6](../ALGORITHM.md).
+  **The law.** Sideways the model has nine states (roll, its rate, A − B, its acceleration, heading, its rate, A + B, its acceleration, the tyre's twist) and two
+  inputs (the two accelerations asked of the reaction wheels, felt 4 ticks late). At a fixed speed one combination of them, the tie `l`, cannot be moved by any
+  command. The feedback is the regulator of everything that is not the tie: with `Z` a basis of the states in which the tie is nothing, the gains are those of the
+  linear-quadratic regulator of `(Z'AZ, Z'B)`, and `K = K_z Z' (I − e_c l'/l_c)` books an error in the tie on A + B, so that A + B's column of `K` is zero: the law
+  never works against the one sum it cannot change. Tolerances: roll 0.5°, its rate 40 °/s, A − B 25, heading 1°, turn rate 40 °/s, A + B 80, both commands 300.
+  Gains for 0.20, 0.30, 0.40 and 0.50 m/s (`ALG_T_K`), the nearest taken. The twist is not measured: the plan's own is used.
+  **The plan.** A turn rate that comes on and goes off as `10x³ − 15x⁴ + 6x⁵` (flat in rate and in its change at both ends; 0.25 s, longer where the lean
+  would change faster than 25 °/s), cruises at the rate of the asked circle at the speed the wheel has (never beyond `ARC_RATE_MOST`, never a lean beyond 11°), and
+  goes off when what is left is what going off takes. It runs four ticks ahead of the course, as the commands are felt four ticks late. From the rate and its first
+  two derivatives follow the lean `atan(v ω / g)` and its rate, A − B (`lean' / kr`), A + B's acceleration (the heading's equation, with the pull) and both
+  commands; the law steers the error against them.
+  **The observer round.** Heading, turn rate, A + B, its acceleration and the pull (the floor's constant ask of A + B, at most ±40 units/s²) are estimated by a
+  steady Kalman filter from the gyro's heading, its rate and the encoders, with the tyre's damping and the lean's push as known inputs; it rests on the sensors
+  while the wheel does not roll.
+  **The planner's purse.** Before an arc begins its price is reckoned: 1.3 times `alg_turn_price(speed)` units of A + B a degree (1.1 at 0.27 m/s, 0.7 at 0.41),
+  less what the pull pays in its time. The room is what the fuller wheel has left below 84 units (a wheel carries half of A + B and half of A − B), less 8. An
+  arc that does not fit is flown slower if the pull then pays for it (at most twice the time), else **cut before it begins** (note 5); what was cut is owed and
+  made on the spot once the drive is over, as under set 4. Less than 4° left is left to the rules.
+  **The hand-over.** The plan begins only at 15 counts a tick or more; below 9, or once a wheel is beyond 84 units on the side the arc winds it to, the rules of
+  CT-41 have the arc back from where it is. Turns on the spot, sweeps, "come home" and the heading's hold while it rolls straight are the rules', as before.
+  **Not built**: a figure does not start wound to the far side (the firmware learns of an arc when it is asked, and by then the drive rolls), so a full circle of
+  15 cm from wheels at rest is cut to about 150° of its 360°. No stop is changed.
 - **CT-51 The set that rides.** *(3.4.0, F25; the owner's order of 2026-12-29: "a 1.46 m leg speeds up in 1.3 s, then brakes for 3.2 s with about 1 degree of lean; only a
   reversal brakes hard. Find why and mend it for every drive ... The new behaviour is a set of its own, on after switch-on; sets 0 to 4 stay tick for tick".)* The hold's
   set 5: set 4 (CT-50) with another plan for the speed. It is the set after switch-on; sets 0 to 4 are 3.3.0's, tick for tick (`algorithm/live/same.py` compares every

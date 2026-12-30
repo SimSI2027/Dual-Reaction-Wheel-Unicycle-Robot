@@ -15,6 +15,22 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.5.0: arcs under the law (F26)
+
+3.4.0 and one more set of the hold, **6: set 5 with its arcs steered by a plan and a law** ([CT-52](../firmware-spec/03-control.md), [PR-31](../firmware-spec/02-protocol.md)). **Set 5 is still the set after switch-on**;
+`67 01 06` chooses set 6, and sets 0 to 5 are 3.4.0's tick for tick (`python algorithm/live/same.py`). ALGORITHM.md said that a law for the heading needs a planner and no feedback. Half of that was wrong: a feedback
+does work on everything the motors can reach, once the one sum they cannot change (chapter 6's tie) is taken out of it and booked on A + B (`python algorithm/turn.py`: on the model's own equations with the sliding tyre,
+60 robots a case with every number up to 20 % off, the slalom and quarter curves at 0.30 to 0.50 m/s, with and without a push of 30 °/s: every arc within 4°, no fall). The planner is still needed, for what is left
+in the wheels: it prices an arc before it begins and slows or cuts it.
+
+Simulated on the firmware itself, 32 robots on each of the two judges, set 5 against set 6, arcs that end within 4° in 100: the slalom 94 and 95 against 100 and 96; the slalom with a push in every lap 72 and 70
+against 99 and 94; quarter curves of 20 cm 96 and 94 against 100 and 99, of 15 cm 94 and 89 against 97 and 100, with a push 97 and 93 against 98 and 97. Flight 9's slalom at speed scores 79 and 78 against 97 and 97.
+**Not better: full circles.** A circle of 15 cm costs 260 to 400 units of A + B by its speed and the wheels have 110 to 160 from rest, so set 6 cuts it to about 150° before it begins where set 5 runs into its wheels after about 275°; the
+eight scores 72 and 70 against 74 and 76. **Worse: falls in the fast eight** on the second judge, 5 of 48 against 1, which is why set 6 is a choice and not the set after switch-on. Not flown.
+
+**The build.** Set 6 did not fit: 114,460 bytes for a slot of 112,128. The parts of the firmware that a balancing tick spends little time in are now built without copies of functions (`build_target.py`, `QUICK`): 110 kB,
+and the longest tick is estimated at 2.56 ms for 2.48 (the budget is 2.6 ms now, [05-timing](../firmware-spec/05-timing.md); SF-9 is not changed). Sets 0, 2 and 3 are still there. The numbers and what is not done: [F26's log](F26-LOG.md).
+
 ## 3.4.0: the robot rides (F25)
 
 3.3.0 and one more set of the hold, **5: set 4 with a plan for the speed that brakes** ([CT-51](../firmware-spec/03-control.md), [PR-30](../firmware-spec/02-protocol.md)); **it is the set after switch-on**, and sets 0 to 4 are

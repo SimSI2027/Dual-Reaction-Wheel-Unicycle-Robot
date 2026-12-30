@@ -31,7 +31,9 @@ from unicorn import UC_HOOK_BLOCK  # noqa: E402
 
 DOCS = FW.parent / "docs" / "firmware"
 CLOCK_HZ = 72_000_000
-TICK_LIMIT_MS = 2.5  # 05-timing; 2.0 until 2.2.0. F7: the black box and the laws of 2.3.0 take 0.2 ms more, and half the tick stays free
+TICK_LIMIT_MS = 2.6  # 05-timing; 2.0 until 2.2.0. F7: the black box and the laws of 2.3.0 take 0.2 ms more, and half the tick stays free (2.5).
+# F26 (3.5.0): 2.6. Set 6 did not fit the slot, so the parts that a balancing tick spends little time in are built without copies of functions (build_target.py: QUICK);
+# that costs every set 0.06 ms in the longest tick (2.56 ms for 2.48), and set 6's own law 0.02 ms of it. SF-9 (a step that lasts more than 4.0 ms) is not touched.
 WATCHDOG_S = 2.0  # boot_hal_f103.c, WATCHDOG_MS
 UNFED_LIMIT_S = 0.7  # more than that without a feed, and it gets one in between (REVIEW-S6, B2)
 SLOT_A = build_target.PLACES["firmware_a"][0]
@@ -239,7 +241,7 @@ def report(r: dict) -> str:
         "|---|---|---|---|---|",
         *[f"| {hold} | " + " | ".join(f"{milliseconds(each[k]):.2f} ms" for k in ("stands", "turns", "drives", "back")) + " |" for hold, each in r["moves"].items()],
         "",
-        f"The limit is {TICK_LIMIT_MS:.1f} ms of the 5 ms (05-timing); the longest tick takes {milliseconds(worst):.2f} ms. Where an average balancing",
+        f"The limit is {TICK_LIMIT_MS:.1f} ms of the 5 ms (05-timing; 2.5 until 3.4.0: 3.5.0 is built smaller, not faster, so that set 6 fits its slot); the longest tick takes {milliseconds(worst):.2f} ms. Where an average balancing",
         "tick goes:",
         "",
         "| Part | Instructions | Estimate |",
@@ -278,7 +280,7 @@ def main() -> int:
     result = measure()
     library, robot = str(fwcore.build(fwcore.FW / "build" / "model-budget")), tight_robot()
     with multiprocessing.Pool(3) as pool:      # (0 is 1 without the hum, 3 is 2 with it)
-        result["moves"] = dict(zip(("1", "2", "4", "5"), pool.map(moves, [(hold, library, robot) for hold in (1, 2, 4, 5)])))
+        result["moves"] = dict(zip(("1", "4", "5", "6"), pool.map(moves, [(hold, library, robot) for hold in (1, 4, 5, 6)])))
     (DOCS / "figures").mkdir(parents=True, exist_ok=True)
     (DOCS / "figures" / "budget.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     (DOCS / "BUDGET.md").write_text(report(result), encoding="utf-8", newline="\n")

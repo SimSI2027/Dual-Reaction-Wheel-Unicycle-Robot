@@ -41,6 +41,26 @@ void  alg_roll_applied(float acc, float speed, float turn_rate);
 void  alg_roll_from(float roll, float believed);
 float alg_roll_zero(void);
 
+/* 3.5.0 (F26), set 6: turning under the law (algorithm/turn.py; docs/ALGORITHM.md, chapter 6). */
+#ifndef ALG_PULL_MOST
+#define ALG_PULL_MOST 40.0f             /* units/s2: the most the pull is believed to be, either way (fitted: 10) */
+#endif
+#define ALG_AHEAD     4                 /* ticks a command of the reaction wheels acts late (ALG_ROLL_DELAY of the generated numbers) */
+#define ALG_HAND_OVER 15.0f             /* counts a tick (0.20 m/s): below, the tyre's patch sticks and slides and turns keep their rules (ALG_T_HAND_OVER, rounded) */
+typedef struct {
+    float lean, lean_rate;              /* deg, deg/s: tan(lean) = v x turn rate / g */
+    float apart, apart_acc;             /* units, units/s2: A - B, which leans the body in and stands it up again */
+    float turn_rate, common_acc;        /* deg/s; units/s2 of A + B: the heading's own equation along the plan (the tie, and the pull) */
+    float ask_apart, ask_common;        /* units/s2: the two commands that are fed forward */
+} alg_plan_t;
+void  alg_round(float heading, float rate, float common, bool rolls); /* the observer round: heading, turn rate, A + B, its acceleration, the pull */
+void  alg_round_applied(float acc, float speed);
+float alg_pull(void);                   /* units/s2 of A + B that rolling straight winds the wheels up by, as the observer finds it */
+float alg_heading(void);                /* deg */
+float alg_turn_price(float speed);      /* units of A + B a degree of heading costs at this speed, counts a tick: the tie of chapter 6 */
+void  alg_side_plan(float rate, float rate1, float rate2, float speed, float apart, bool begins, alg_plan_t *ahead); /* the plan's turn rate and its derivatives -> what the model says goes with it */
+float alg_side(const alg_plan_t *ahead, float heading_off, float speed, float limit, float limit_common, float *opposed_acc, float *common_acc);
+
 /* The guard's eye: the size of the body's rate, smoothed over a quarter of a second. Bit 0: front to back it is above `most` deg/s; bit 1: sideways above
    `most_sideways`. Called every tick. */
 uint8_t alg_shakes(float pitch_rate, float roll_rate, float most, float most_sideways);

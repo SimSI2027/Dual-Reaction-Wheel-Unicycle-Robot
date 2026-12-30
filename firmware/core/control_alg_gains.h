@@ -15,6 +15,24 @@
 #define ALG_TUNE_MOST 130
 #define ALG_RIDE_SNAP -0.022749f /* 3.4.0: -1 / w2 */
 #define ALG_RIDE_SLOW 2.3350f /* 3.4.0: the drive's time constant as fitted over the one the law is computed for */
+/* 3.5.0 (set 6), all from the model (algorithm/turn.py, constants()) */
+#define ALG_T_SPEEDS 4
+#define ALG_T_SPEED_FIRST 15.033f /* counts a tick: the first row of ALG_T_K */
+#define ALG_T_SPEED_STEP 7.517f
+#define ALG_T_HAND_OVER 15.03f /* counts a tick: below, turns keep their rules */
+#define ALG_T_LEANS 13.5985f /* deg/s2 of turning for each degree the rolling wheel leans: kp lr / r */
+#define ALG_T_GRIP 33.7305f /* 1/s times counts a tick: how fast the rolling patch takes a turn rate away, kp lr / v */
+#define ALG_T_GRIP_DESIGN 1.2821f /* 1/s: the same at the speed the observer is computed for */
+#define ALG_T_SLIDES 178.93f /* deg/s2: the most the patch holds, kp zmax */
+#define ALG_T_DAMPS 0.9975f /* 1/s: dz */
+#define ALG_T_TURNS 2.7210f /* deg/s2 per unit/s2 of A + B: kz */
+#define ALG_T_TILTS 0.7327f /* deg/s2 per unit/s2 of A - B: kr */
+#define ALG_T_LEAN_PRICE 0.018442f /* 1/s for each count a tick: what the lean's own steering pays of a degree's price */
+#define ALG_T_LAG 3.0630f /* ticks: the reaction wheels' lag */
+#define ALG_T_GAIN 0.8308f /* of an asked acceleration this share arrives */
+#define ALG_T_TAN 2.366958e-05f /* tan of the lean for each count a tick and deg/s of turning: v omega / g */
+#define ALG_T_PULL 10.115f /* units/s2 of A + B: the pull as fitted */
+#define ALG_T_LEAN_MOST 11.0f /* deg a plan leans at most */
 
 /* front to back: the observer's correction, rows pitch, rate, speed, driver, friction, balance point; columns angle, gyro, encoder */
 #define ALG_P_M_SH 29
@@ -104,5 +122,41 @@ static const int32_t ALG_R_K[8] = {970130564, 100278636, -11607313, 792870, 2082
 /* 3.4.0: counts a tick the wheel is behind its plan for each deg/s the body is to tip forward: 1 / c */
 #define ALG_SPEED_PER_RATE_SH 30
 #define ALG_SPEED_PER_RATE ((int32_t)-218809482)
+
+/* 3.5.0 (set 6): sideways and round as one feedback, on what the motors can reach (algorithm/turn.py). [speed][A - B, A + B] over the errors of roll, its rate, A - B, its acceleration, heading, turn rate, A + B's acceleration, then A - B's command of 4, 3, 2, 1 ticks ago, then A + B's */
+#define ALG_T_K_SH 20
+static const int32_t ALG_T_K[4][2][15] = {
+    {{965803635, 99809630, -11479203, 790196, 43814511, -2654215, 73864, 207577, 194259, 181224, 168422, 18453, 15460, 12725, 10246}, {55315614, 6836751, -1637301, 42513, -284867151, -24390269, 866146, 11129, 10332, 9547, 8776, 228238, 214605, 200597, 186147}},
+    {{960641483, 99224436, -11319696, 786840, 65204893, -3995640, 110933, 206701, 193447, 180474, 167730, 27697, 23178, 19055, 15323}, {87632200, 10293373, -2430660, 64068, -280789360, -25214008, 889973, 16753, 15519, 14311, 13130, 234247, 219753, 204955, 189787}},
+    {{953655880, 98419689, -11100378, 782217, 86062957, -5315959, 147386, 205492, 192327, 179438, 166775, 36786, 30762, 25271, 20305}, {119752332, 13688032, -3204134, 85272, -275495761, -25877722, 909025, 22284, 20617, 18989, 17403, 239044, 223843, 208395, 192635}},
+    {{944966801, 97409242, -10825001, 776406, 106225268, -6604885, 182941, 203973, 190919, 178136, 165574, 45650, 38154, 31325, 25154}, {151213667, 16989435, -3951612, 105933, -268982031, -26517052, 927235, 27672, 25581, 23542, 21559, 243619, 227728, 211645, 195305}},
+};
+
+/* 3.5.0: round, the observer's correction, rows heading, turn rate, A + B, its acceleration, the pull; columns heading, gyro, encoders */
+#define ALG_T_M_SH 22
+static const int32_t ALG_T_M[5][3] = {
+    {378482, 14051, 8791},
+    {5620576, 697808, -8541593},
+    {6329, -15375, 3831601},
+    {2222548, -2742891, 565801819},
+    {22166821, 5210699, 14171609},
+};
+
+/* 3.5.0: round, one tick of the model, the same five states */
+#define ALG_T_A_SH 29
+static const int32_t ALG_T_A[5][5] = {
+    {536870912, 2669114, 0, -16362, 18191},
+    {0, 530786261, 0, -6194408, 7262740},
+    {0, 0, 536870912, 2290201, 0},
+    {0, 0, 0, 387331996, 0},
+    {0, 0, 0, 0, 536870912},
+};
+
+/* 3.5.0: round, what the acceleration asked of A + B four ticks ago does (row 0), and a known push on the turn rate, deg/s2 (row 1); the shift of ALG_T_A */
+#define ALG_T_B_SH 29
+static const int32_t ALG_T_B[2][5] = {
+    {-1520, -887622, 327482, 124244145, 0},
+    {6685, 2669114, 0, 0, 0},
+};
 
 #endif

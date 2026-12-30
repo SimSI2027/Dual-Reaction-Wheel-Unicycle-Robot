@@ -42,7 +42,7 @@ static void fresh(void)
     upright();
     settings_init();
     control_init();
-    (void)control_hold_choose(1); /* 3.4.0: set 5 is on after switch-on; the tests written before it are of set 1, as 67 01 01 chooses it (f25_rides is set 5's) */
+    (void)control_hold_choose(1); /* 3.4.0: set 5 is on after switch-on; the tests written before it are of set 1, as 67 01 01 chooses it (f25_rides is set 5's, f26_laws set 6's) */
 }
 
 static void motors(fw_mode_t mode)
@@ -789,13 +789,14 @@ static void rolls(int n) { for (int k = 0; k < n; k++) { roll_tick(); } }
 static void f20_sets_lab_arc_sprint(void)
 {
     upright(); settings_init(); control_init();
-    CHECK_EQ(control_hold(), 5);                 /* after switch-on, 3.4.0: the algorithm that always answers and brakes as hard as it speeds up (until 3.3.0: set 1) */
-    CHECK(control_answers()); CHECK(control_rides());
+    CHECK_EQ(control_hold(), 5);                 /* after switch-on, 3.4.0: the algorithm that always answers and brakes as hard as it speeds up (until 3.3.0: set 1); 3.5.0: still 5, set 6 is a choice */
+    CHECK(control_answers()); CHECK(control_rides()); CHECK(!control_laws());
     fresh();
     CHECK_EQ(control_hold(), 1);
     CHECK(!control_hold_choose(HOLD_SETS));      /* 3.2.0: the old law without and with the hum, the algorithm without and with it; 3.3.0: and the one that always answers; 3.4.0: and rides */
-    CHECK_EQ(HOLD_SETS, 6);
-    CHECK(control_hold_choose(5)); CHECK_EQ(control_hold(), 5); CHECK(control_answers()); CHECK(control_rides());
+    CHECK_EQ(HOLD_SETS, 7);                      /* 3.5.0: and the one whose arcs are under the law */
+    CHECK(control_hold_choose(6)); CHECK_EQ(control_hold(), 6); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws());
+    CHECK(control_hold_choose(5)); CHECK_EQ(control_hold(), 5); CHECK(control_answers()); CHECK(control_rides()); CHECK(!control_laws());
     CHECK(control_hold_choose(4)); CHECK_EQ(control_hold(), 4); CHECK(control_answers()); CHECK(!control_rides());
     CHECK(control_hold_choose(3)); CHECK_EQ(control_hold(), 3); CHECK(!control_answers());
     CHECK(control_hold_choose(1));
@@ -1030,6 +1031,44 @@ static void f25_rides(void)
     (void)done;                                  /* (the black box's plan speed ends at 31.75 counts a tick, so this wheel is slower than the plan and says nothing of the place: brake.py does) */
 }
 
+/* 3.5.0 (F26), CT-52: under set 6 an arc at speed is a plan. Its course goes round by a rate that comes on and goes off smoothly, and ends by itself on the
+   asked angle, whatever the body does (here the heading stands still: the rules of set 5 wait for it, the plan does not); with wheels that are full on the side
+   the arc winds them to, the plan is cut before it begins and says so (note 5), and the rest is owed. */
+static void f26_laws(void)
+{
+    int ended[2] = {0, 0}, spent[2] = {0, 0};
+    for (int set = 5; set <= 6; set++) {
+        for (int full = 0; full < 2; full++) {
+            fresh();
+            settings_t s = *settings_get();
+            s.belt[BELT_SLACK] = 10;
+            CHECK(settings_apply(&s));
+            rolled_rest = 0;
+            CHECK(control_hold_choose((uint8_t)set));
+            in.enc_fly_a = in.enc_fly_b = (int16_t)(full ? -700 : -240); /* A + B at -70: a turn to the left takes it further down */
+            motors(MODE_RUNNING);
+            ticks(400);
+            CHECK(control_choose(1, 3));
+            CHECK(control_arc_radius(20)); rolls(2);
+            CHECK(control_go(28));
+            rolls(200);
+            CHECK(out.box.plan_speed_q > 4 * 20);
+            CHECK(control_turn_by(full ? 3600 : 900));
+            int k = 0, notes = 0;
+            for (; k < 600; k++) {
+                roll_tick();
+                if (out.box.note == NOTE_SPENT) { notes++; }
+                if (k > 2 && !control_arcs()) { break; }
+            }
+            if (!full) { ended[set - 5] = k; } else { spent[set - 5] = notes; }
+        }
+    }
+    if (!(ended[1] > 100 && ended[1] < 300 && spent[1] >= 1)) { printf("  spent: %d and %d notes\n", spent[0], spent[1]); printf("  an arc of 90 deg with the heading standing still: set 5 ends after %d ticks, set 6 after %d\n", ended[0], ended[1]); }
+    CHECK(ended[1] > 100 && ended[1] < 300);     /* 90 deg at about 100 deg/s, a quarter of a second to come on and one to go off, four ticks ahead */
+    CHECK(spent[1] >= 1);                        /* a full circle with 70 units in the wheels already: cut before it began */
+    CHECK(alg_turn_price(20.0f) > alg_turn_price(36.0f) && alg_turn_price(36.0f) > 0.2f && alg_turn_price(20.0f) < 2.0f); /* units of A + B a degree: cheaper the faster it rolls */
+}
+
 int main(void)
 {
     srand(1);
@@ -1052,6 +1091,7 @@ int main(void)
     f20_arc_and_sprint();
     f21_hum_and_simple();
     f25_rides();
+    f26_laws();
     balance_point();
     calibration();
     gains();

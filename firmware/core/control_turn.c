@@ -13,6 +13,8 @@
  */
 #include "control_parts.h"
 
+#include "control_alg.h"
+
 #include <string.h>
 
 #define YAW_PER_ACC     2.07f   /* deg/s2 per unit/s2 of A + B (negative: the body turns against the wheels), data pack: kz */
@@ -786,6 +788,7 @@ float turn_winds(void) { return t.pull >= 0.0f ? 1.0f : -1.0f; }
 
 
 float turn_strayed(void) { return t.steering ? fabsf(t.strayed) : 0.0f; }
+float turn_beside(void) { return t.strayed; }
 
 float turn_rolls(void)
 {
@@ -1733,11 +1736,183 @@ static void pull_known(const view_t *v) /* the drive is over */
     t.pull_rose = 0.0f;
 }
 
+/* ---- 3.5.0 (F26), set 6: an arc is planned, and the law steers it (control_alg.c: alg_side; algorithm/turn.py; docs/ALGORITHM.md, chapters 6 and 8) ----
+   The plan is a turn rate that rises smoothly to the rate of the asked circle (no faster than PLAN_LEAN deg of lean allow), cruises and comes off smoothly, so
+   that its angle is the asked one. Lean, A - B and A + B follow from it by the model (alg_side_plan). Before it begins the planner counts what the arc costs in
+   A + B (a degree for a price, the tie; the pull pays or costs by the second) and never asks for more than is left: a left arc that the pull can pay for is made
+   slower, any other is made shorter, and what was cut is owed on the spot, as under set 4. The plan runs ALG_AHEAD ticks ahead of the course: a command acts that
+   much later. Below ALG_HAND_OVER the tyre is no linear thing and the rules of set 5 keep the arc; they also take it back when a wheel is nearly spent. */
+#ifndef PLAN_RAMP
+#define PLAN_RAMP       0.25f   /* s: so fast the plan's rate comes on and goes off, at least ... */
+#endif
+#ifndef PLAN_LEANS
+#define PLAN_LEANS      25.0f   /* deg/s: ... and no faster than the lean may change: leaning in is paid by A - B, 1.4 units for each deg/s (1 / kr) */
+#endif
+#ifndef PLAN_LEAN_RATE
+#define PLAN_LEAN_RATE  8215.0f /* deg/s times counts a tick: the turn rate at which it leans 11 deg, g tan(11 deg) / v */
+#endif
+#ifndef PLAN_SLOWS
+#define PLAN_SLOWS      2.0f    /* a left arc may take this many times as long, so that the pull pays for it */
+#endif
+#ifndef PLAN_FOLLOWS
+#define PLAN_FOLLOWS    150.0f  /* deg/s2: so fast the cruising rate follows the wheel's speed round the asked circle */
+#endif
+#ifndef PLAN_DEARER
+#define PLAN_DEARER     1.3f    /* times the computed price of a degree: what full circles cost on the simulated robots (0.74 units a degree at 0.41 m/s for the computed 0.56) */
+#endif
+#ifndef PLAN_OWES
+#define PLAN_OWES       1       /* what a plan cuts is owed and made on the spot once the drive is over, as under set 4 (0: the figure is shorter. Simulated: no fewer falls, and the eight scores 9 less) */
+#endif
+#ifndef PLAN_KEEPS
+#define PLAN_KEEPS      8.0f    /* units of A + B the plan leaves in the wheels beyond what it reckons */
+#endif
+#ifndef PLAN_ROOM
+#define PLAN_ROOM       160.0f  /* units of A + B, either way: so far a plan takes the wheels (two wheels at 80; an arc's rules end at ARC_WHEEL - ARC_SPENT = 84 a wheel) */
+#endif
+#ifndef PLAN_LEAST
+#define PLAN_LEAST      4.0f    /* deg: less than this is no plan */
+#endif
+#ifndef PLAN_BACK
+#define PLAN_BACK       0.6f    /* of ALG_HAND_OVER: slower than this, the rules have the arc back */
+#endif
+static struct {
+    bool  on, gave;             /* the law steers this arc; the rules have it back until a newer order */
+    bool  ticked;               /* ... and its step was made in this tick (a drive that ended makes none) */
+    uint8_t began;
+    uint8_t phase;              /* 0: the rate comes on; 1: it cruises; 2: it goes off; 3 and more: over, and the last of it is still on its way */
+    float at;                   /* s in this phase, at the tick ALG_AHEAD ahead */
+    float from, peak;           /* deg/s it began at (in phase 2: the rate it goes off from), and cruises at */
+    float ramp;                 /* s: how long the rate takes to come on, and to go off */
+    float togo;                 /* deg the plan has still to tell */
+    float told[ALG_AHEAD];      /* the plan's rate as told 1, 2, ... ticks ago: the oldest is the course's of this tick */
+    float left, asked;          /* t.arc as the plan left it and t.arc_asked as it found it: other values are a newer order */
+    float rate, rate1, rate2;   /* ahead: the plan's rate and its first two derivatives */
+} plan;
+
+/* deg/s: the rate of the asked circle at the speed the wheel has, no faster than the lean allows */
+static float plan_round(float rolls)
+{
+    const float per_count = t.arc_cm != 0u ? ARC_CM_PER_COUNT / (float)t.arc_cm : ARC_PER_COUNT[variant_turn()];
+    return fminf(fminf(ARC_RATE_MOST, per_count * 200.0f * rolls), PLAN_LEAN_RATE / rolls);
+}
+
+static void plan_rate(float rolls)
+{
+    if (plan.phase == 1u) { /* it cruises: round the asked circle at the speed the wheel has now, until what is left is what going off takes */
+        const float was = plan.peak;
+        plan.peak = towards(plan.peak, plan.peak > 0.0f ? plan_round(rolls) : -plan_round(rolls), PLAN_FOLLOWS * DT);
+        plan.rate = plan.peak; plan.rate1 = (plan.peak - was) * (1.0f / DT); plan.rate2 = 0.0f;
+        if (fabsf(plan.togo) <= 0.5f * plan.ramp * fabsf(plan.peak) + fabsf(plan.peak) * DT) { plan.phase = 2u; plan.from = plan.peak; plan.at = 0.0f; }
+    } else if (plan.phase >= 3u) {
+        plan.rate = plan.rate1 = plan.rate2 = 0.0f;
+        if (plan.phase < 250u) { plan.phase++; }
+    } else {
+        const bool up = plan.phase == 0u;
+        const float per = 1.0f / plan.ramp, x = (up ? plan.at : plan.ramp - plan.at) * per, by = up ? plan.peak - plan.from : plan.from;
+        plan.rate = (up ? plan.from : 0.0f) + by * x * x * x * (10.0f + x * (-15.0f + 6.0f * x));   /* 10 x3 - 15 x4 + 6 x5: flat at both ends, in rate and in its change */
+        plan.rate1 = (up ? by : -by) * 30.0f * per * x * x * (1.0f + x * (-2.0f + x));
+        plan.rate2 = by * 60.0f * per * per * x * (1.0f + x * (-3.0f + 2.0f * x));
+        plan.at += DT;
+        if (plan.at >= plan.ramp) { plan.phase = up ? 1u : 3u; }
+    }
+    plan.togo -= plan.rate * DT;
+}
+
+/* The arc as the purse allows it, from the rate `from`. False: nothing of it can be planned. */
+static bool plan_make(const view_t *v, float deg, float from)
+{
+    const float rolls = v->drive_calm, way = deg > 0.0f ? 1.0f : -1.0f;
+    float left = fabsf(deg), peak = plan_round(rolls);
+    /* (the price at the speed the drive is on its way to: a degree is cheaper the faster it rolls, and the drive's own way waits while it arcs) */
+    /* the lean that goes with the rate, in deg: 57.3 x 2.366e-5 x counts a tick x deg/s (small angles), 1.875 times its mean rate at the steepest of the ramp */
+    const float ramp = fmaxf(PLAN_RAMP, (1.875f * 1.3556e-3f / PLAN_LEANS) * fmaxf(rolls, v->top) * peak);
+    /* The purse. A degree has its price at the speed the wheel has now (cheaper the faster it rolls; that it will speed up is not counted on). The room is what
+       the fuller wheel has left: a wheel carries half of A + B and half of A - B, and the rules end an arc at ARC_WHEEL - ARC_SPENT a wheel. */
+    const float price = PLAN_DEARER * alg_turn_price(rolls), pays = way * alg_pull(), seconds = left / peak + ramp;
+    const float room = fminf(PLAN_ROOM, 2.0f * (ARC_WHEEL - ARC_SPENT) - PLAN_KEEPS - fabsf(v->opposed)) + way * v->common;
+    if (left * price - pays * seconds > room) {
+        const float slow = pays > 1.0f ? (left * price - room) / pays : 1.0e9f;
+        if (slow <= PLAN_SLOWS * seconds) { peak = left / (slow - ramp); }
+        else {
+            const float each = price - pays / peak, can = each > 0.0f ? fmaxf(0.0f, (room + pays * ramp) / each) : left;
+            if (can < left) {
+                if (PLAN_OWES) { t.owed += way * (left - can); }
+                t.net -= way * (left - can);
+                left = can; t.arc = way * left; t.arc_cut = true;
+                t.note = NOTE_SPENT; t.note_a = 0.5f * v->common;
+            }
+        }
+    }
+    if (left < PLAN_LEAST) { return false; }
+    float p = way * peak;
+    if ((way * left - 0.5f * (from + 2.0f * p) * ramp) * way < 0.0f) { p = way * left / ramp - 0.5f * from; } /* too short to cruise: on and off again, as high as its angle asks */
+    plan.from = from; plan.peak = p; plan.ramp = ramp; plan.togo = way * left; plan.at = 0.0f; plan.phase = 0u;
+    return true;
+}
+
+/* One tick of an arc under the law. False: the rules have this tick. */
+static bool plan_step(const view_t *v, float heading)
+{
+    const float rolls = v->drive_calm;
+    plan.ticked = true;
+    if (!control_laws() || t.arc == 0.0f) { plan.on = plan.gave = false; return false; }
+    if (plan.gave && plan.asked != t.arc_asked) { plan.gave = false; }
+    if (!plan.on) {
+        if (plan.gave || rolls < ALG_HAND_OVER) { return false; }
+        const float from = t.curve_rate;
+        if (!plan_make(v, t.arc, from)) {
+            if (fabsf(t.arc) >= PLAN_LEAST) { plan.gave = true; plan.asked = t.arc_asked; return false; } /* (a few degrees: the rules) */
+            t.net -= t.arc; t.arc = 0.0f; t.arc_rate = 0.0f; t.arc_goes = false; /* nothing of it: its wheels are spent before it began; what was cut is owed */
+            control_event(EVENT_TURN_ENDED, 10.0f * (heading - t.course), (float)CANCELLED, 0.0f);
+            return true;
+        }
+        for (int i = 0; i < ALG_AHEAD; i++) { plan.told[i] = from; }
+        plan.on = true; plan.began = 1u;
+        if (!t.arc_goes) { t.moment = BB_KIND_ARC; }
+        t.arc_goes = true;
+    } else if (t.arc != plan.left) { /* a newer order while this one runs: planned again, from what is already told */
+        float ahead = 0.0f;
+        for (int i = 0; i < ALG_AHEAD; i++) { ahead += plan.told[i] * DT; }
+        if (!plan_make(v, t.arc - ahead, plan.told[0])) { plan.phase = 2u; plan.from = plan.told[0]; plan.at = 0.0f; }
+    }
+    plan.asked = t.arc_asked;
+    const float way = t.arc > 0.0f ? 1.0f : -1.0f;
+    if (rolls < PLAN_BACK * ALG_HAND_OVER || (fastest_wheel(v) > ARC_WHEEL - ARC_SPENT && v->common * way < 0.0f)) { plan.on = false; plan.gave = true; return false; }
+    plan_rate(rolls);
+    const float now = plan.told[ALG_AHEAD - 1];
+    for (int i = ALG_AHEAD - 1; i > 0; i--) { plan.told[i] = plan.told[i - 1]; }
+    plan.told[0] = plan.rate;
+    const bool over = plan.phase >= 3u + ALG_AHEAD;
+    const float step = over ? t.arc : now * DT;
+    t.arc -= step;
+    t.course += step;
+    t.curve_rate = t.curve_was = t.arc_rate = over ? 0.0f : now;
+    if (over) {
+        plan.on = false;
+        t.arc = 0.0f; t.arc_ends = false; t.arc_goes = false; t.arc_whole = !t.arc_cut && fabsf(t.arc_asked) >= 180.0f;
+        control_event(EVENT_TURN_ENDED, 10.0f * (heading - t.course), (float)REACHED, 0.0f);
+    }
+    plan.left = t.arc;
+    return true;
+}
+
+/* 0: no plan; 1: one began in this tick; 2: one runs. The plan's turn rate ALG_AHEAD ticks ahead, deg/s, and its first two derivatives. */
+uint8_t turn_planned(float *rate, float *rate1, float *rate2)
+{
+    if (!plan.on || !plan.ticked) { return 0u; }
+    *rate = plan.rate; *rate1 = plan.rate1; *rate2 = plan.rate2;
+    const uint8_t began = plan.began;
+    plan.began = 0u;
+    return began != 0u ? 1u : 2u;
+}
+
 float turn_step(const view_t *v)
 {
     const float heading = v->att->heading_deg, rate = v->att->turn_rate, lets_to = t.lets_to;
     float acc = 0.0f;
     const bool ready_set = t.ready_set;
+    if (!plan.ticked) { plan.on = false; }
+    plan.ticked = false;
     t.lets_to = 0.0f; /* asked anew in every tick */
     t.ready_set = t.hurries = false;
     if (v->running) { t.rolling += 0.0025f * (200.0f * fabsf(v->drive) - t.rolling); }
@@ -1785,7 +1960,8 @@ float turn_step(const view_t *v)
                 if (rolls > ARC_FROM) { t.arc_goes = true; }
                 else { if (control_answers()) { t.owed += t.arc; } t.net -= t.arc; t.arc = 0.0f; t.arc_rate = 0.0f; t.arc_cut = true; control_event(EVENT_TURN_ENDED, 10.0f * (heading - t.course), (float)CANCELLED, 0.0f); }
             }
-            if (t.arc != 0.0f) {
+            if (plan_step(v, heading)) { /* 3.5.0, set 6: planned, and steered by the law */
+            } else if (t.arc != 0.0f) {
                 /* 3.1.0: an arc. The circle asks for a rate: as fast as the wheel rolls round it, slower as its end comes and as the wheels run out. The lean
                    goes by that rate (control.c), and the body is steered by its lean, as a rider steers: at the rate at which the curve holds the lean it
                    has, g tan(lean) / v, less while it leans too little and more while it leans too much. So the lean falls in by itself and is caught by

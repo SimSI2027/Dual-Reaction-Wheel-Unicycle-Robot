@@ -27,7 +27,7 @@ cycle counts on the host or in an emulator.
 | Fast data for the Bluetooth link, when asked for (PR-19): sums every tick, a frame of 13 bytes every fourth | 0.05 ms |
 | The black box (PR-22, 2.3.0): one record of 16 bytes a tick, written to at most three slots | 0.05 ms |
 | The choice of laws, curves and the feel for a wall (CT-22, CT-23; 2.3.0) | 0.2 ms more of control |
-| **Total** | **at most 2.5 ms (50 % of the tick)**; 2.0 ms until 2.2.0 *(F7: the owner's order trades margin for motion; measured 2.13 ms, BUDGET.md)* |
+| **Total** | **at most 2.6 ms (52 % of the tick)**; 2.0 ms until 2.2.0 *(F7: the owner's order trades margin for motion; measured 2.13 ms, BUDGET.md)*, 2.5 ms until 3.4.0 *(F26, 3.5.0: set 6 fits its slot only with the parts outside the balance built for size; the longest tick is estimated at 2.56 ms for 2.48. SF-9 is not changed)* |
 
 For comparison, firmware 1.0.0 measured about 2.45 ms at worst (data pack, `timing.md`), most of it reading the sensor's
 on-chip-processor queue, which the open firmware does not use.

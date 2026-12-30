@@ -19,6 +19,7 @@ import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from elftools.elf.elffile import ELFFile
@@ -45,6 +46,12 @@ HEADER = 512
 SLOT_SIZE = 0x1B800
 PLACES = {"firmware_a": (0x08009000 + HEADER, SLOT_SIZE - HEADER), "firmware_b": (0x08024800 + HEADER, SLOT_SIZE - HEADER),
           "bootloader": (0x08000000, 0x8000), "bench_look": (0x08000000, 0x8000), "bench_push": (0x08000000, 0x8000)}
+# 3.5.0 (F26): the firmware's parts that are not named in QUICK are built with -fno-inline-functions, each by itself. The compiler copied functions that are not
+# marked `inline` into their callers, and the firmware was larger for it than its slot (114,460 bytes with set 6, where a slot holds 112,128); the small helpers that
+# are marked `static inline` are still inlined. QUICK is what a balancing tick spends its time in: built as before, since budget.py found the longest tick 0.5 ms
+# longer with everything built small. The bootloader and the bench programs are built as they were: their sums stay.
+SMALL = ["-fno-inline-functions"]
+QUICK = ("core/control.c", "core/control_alg.c", "core/attitude.c", "hal/stm32f1/soft_float.c")
 FLAGS = ["-target", "thumb-freestanding-eabi", "-mcpu=cortex_m3", "-std=c11", "-Os", "-g", "-ffreestanding", "-fno-builtin-printf",
          "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-fno-stack-protector", "-fno-sanitize=all", "-fno-unwind-tables",
          "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Wno-unused-command-line-argument"]
@@ -62,9 +69,17 @@ def link(name: str, robot: bool = False, defines: tuple[str, ...] = (), out: Pat
         board = ["-DFW_BENCH", *(["-DBENCH_MOTORS"] if name == "bench_push" else [])]
     else:
         board = ["-DFW_ROBOT_BUILD" if robot else "-DFW_INVENTED_BOARD"]
-    cmd = [sys.executable, "-m", "ziglang", "cc", *FLAGS, *board, *defines,
-           *[f"-I{d}" for d in ("core", "boot", board_at, "hal", "bench", "hal/stm32f1/include", "tests")], *SOURCES[name], "-static", "-nostartfiles", "-Wl,-e,start_up", "-Wl,--gc-sections",
-           "-T", os.path.relpath(script, FW), "-o", os.path.relpath(elf, FW)]
+    common = [sys.executable, "-m", "ziglang", "cc", *FLAGS, *board, *defines, *[f"-I{d}" for d in ("core", "boot", board_at, "hal", "bench", "hal/stm32f1/include", "tests")]]
+    sources = list(SOURCES[name])
+    if name.startswith("firmware"):
+        small = [n for n in sources if n not in QUICK]
+        made = [os.path.relpath(out / "small" / name / (n.replace("/", "_")[:-2] + ".o"), FW) for n in small]
+        (out / "small" / name).mkdir(parents=True, exist_ok=True)
+        with ThreadPoolExecutor(os.cpu_count()) as pool:
+            for done in pool.map(lambda pair: subprocess.run([*common, *SMALL, "-c", pair[0], "-o", pair[1]], cwd=FW), zip(small, made)):
+                done.check_returncode()
+        sources = [*[n for n in sources if n in QUICK], *made]
+    cmd = [*common, *sources, "-static", "-nostartfiles", "-Wl,-e,start_up", "-Wl,--gc-sections", "-T", os.path.relpath(script, FW), "-o", os.path.relpath(elf, FW)]
     subprocess.run(cmd, cwd=FW, check=True)
     return elf
 
