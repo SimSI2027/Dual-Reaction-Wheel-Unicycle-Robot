@@ -21,6 +21,7 @@ Finished bench days, session logs, reviews and plans, as they were written. **No
 - [FLIGHT-7-LOG](FLIGHT-7-LOG.md): Flight 7: log
 - [FLIGHT-8-LOG](FLIGHT-8-LOG.md): Flight 8: log
 - [FLIGHT-9-LOG](FLIGHT-9-LOG.md): Flight 9: log
+- [FLIGHT-10-LOG](FLIGHT-10-LOG.md): Flight 10: log
 - [BENCH-DAY-2-READINESS](BENCH-DAY-2-READINESS.md): Bench day 2: ready for the day?
 - [BENCH-DAY-2-REVIEW-F1](BENCH-DAY-2-REVIEW-F1.md): F1: safety review of bench day 2, and GO / NO GO for the first start of 2.0.0
 - [BENCH-DAY-2](BENCH-DAY-2.md): Bench day 2

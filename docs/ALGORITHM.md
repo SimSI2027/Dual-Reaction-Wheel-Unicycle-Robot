@@ -19,7 +19,7 @@ repository. **The project's CI runs it on a fresh Linux machine at every push** 
 
 **Flown and simulated are never mixed.** FLOWN means read from recordings of the real robot (flights 6 to 8, in
 `docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm flew for
-the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): better than the old law in seven of the lab's eight pairs, no fall in eight runs; the figures below are from before it. What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
+the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): better than the old law in seven of the lab's eight pairs, no fall in eight runs. **On 2026-12-30 its later sets flew** ([flight 10](firmware/history/FLIGHT-10-LOG.md)): 26 minutes, two falls and two hits at the wall. The figures below are from before both unless a line says FLOWN. What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
 
 | | |
 |---|---|
@@ -379,11 +379,22 @@ is priced before it begins and slowed or cut. That part is arithmetic and rules,
 - **Any drive from 12 to 96 ms** (`law.robust`: thirteen time constants from 20 % below the model before's 15 ms to 20 % above the fitted 80 ms,
   the law unchanged): at the worst of them the loop still bears **15 ms more delay** and a command **0.41 to 1.98 times** as strong.
 
-- **The sensitivity peak** (F26; `python algorithm/limit.py`): the largest factor by which the closed loop makes a disturbance larger, at any frequency. At the motors'
-  command: **1.31** front to back while a drive is planned (1.16 standing), **1.08** sideways. Each sensor's own loop, broken alone: the angle 1.31 and **1.80**; the
-  gyro 3.74 (2.51 standing) and 2.46; the encoder 3.14 and 2.26. Under 2 is the usual bound; the gyro's and the encoder's loops are above it, and the proof says so
-  (a KNOWN FAIL): a reading that is wrong at 2 to 4 Hz is made up to 3.7 times larger. The owner's own figures are "at most 1.97 front to back, 1.80 sideways";
-  the 1.80 is the angle's loop sideways, the 1.97 is not reproduced.
+- **The sensitivity peaks** (`python algorithm/limit.py`): the largest factor by which the closed loop makes a disturbance larger, at any frequency; under 2 is the usual
+  bound. The disturbance enters **at the motor, and the observer is not told of it**; the friction it finds is fed forward through the firmware's own half second.
+
+  | | at the motor | the angle | the gyro | the encoder |
+  |---|---|---|---|---|
+  | Driving, a drive of 15 ms (14.6) | **1.97** | 1.19 | 2.94 | 2.41 |
+  | Driving, 34 ms (the law is computed for it) | **1.49** | 1.19 | 2.18 | 2.59 |
+  | Driving, 80 ms (fitted to flights 6 to 8) | **1.44** | 1.31 | 2.54 | 3.08 |
+  | Driving, 125 ms (with flight 9) | **1.55** | 1.52 | 3.04 | 3.78 |
+  | Standing, the same four | 1.97, 1.49, 1.43, 1.49 | up to 1.47 | up to 2.94 | up to 3.52 |
+  | Sideways | **1.80** | 1.80 | 2.46 | 2.26 |
+
+  The motor's and the angle's are within 2 for every drive. **The gyro's and the encoder's are not** (each sensor's loop broken alone; a KNOWN FAIL in the proof): a wrong
+  reading is made up to 3.8 times larger, most with the slowest drive. With flight 10 the drive is fitted at 146 ms: 1.85, 1.66, 3.61 and 4.26 while driving.
+  **Corrected on 2026-12-30.** F26 had 1.31 front to back and 1.08 sideways at the motors' command: there the disturbance entered with the command, which the observer is
+  told, so it knew the disturbance; and the friction was fed forward at once. The owner's own calculation found it; the two agree to 0.02.
 
 The first two margins hold **if the model's form is right**. A drive that answers in 15 ms instead of 80 is not "20 % off"; the last line is there
 for that, and chapter 11 says what it does not cover.
@@ -477,7 +488,7 @@ The rest of this chapter is 3.2.0's:
   2.68 ms in its longest tick (found tonight; the 2.13 ms in the books was an older version's). The algorithm adds 0.08 ms; a word-wise memory
   copy and a search that no longer repeats its square roots took off more.
 
-### 3.4.0: the set that rides (F25; simulated, not flown)
+### 3.4.0: the set that rides (F25; flown inside 3.5.0 on flight 10)
 
 **Set 5, on after switch-on** ([CT-51](firmware-spec/03-control.md), [the log](firmware/F25-LOG.md)). The law, its observer and its gains are those of 3.2.0, untouched; sets 0 to 4 are 3.3.0's tick for tick
 (`python algorithm/live/same.py`). New is what the law is given, front to back:
@@ -498,7 +509,11 @@ Simulated, 100 robots on each judge (the model with play, with the numbers of fl
 once, a drive brakes hard once its arc is over), which beat the old ones in simulation: arcs of the slalom within 4° in 97 and 92 of 100 for 47 and 41, the slalom's score 94 and 89 for 78 and 78. The
 eight is worse (70 and 69 for 77 and 80). An observer for the heading with the lean tied to it by tan(phi) = v omega / g is the next step, not this one.
 
-### 3.5.0: arcs under the law (set 6, F26; simulated, not flown)
+### 3.5.0: arcs under the law (set 6, F26; flown on flight 10)
+
+**FLOWN** ([the log](firmware/history/FLIGHT-10-LOG.md)), run B, set 5 against set 6: the slalom's arcs within 4° 6 of 11 against 8 of 15 (simulated 94 and 100 in 100: **not as simulated**); quarter curves 2 of 4 against **4 of 4, all within 0.7°**;
+full circles whole 2 of 4 against none of 4. All arcs but the circles 8 of 15 against 12 of 19: 6 in 10 sure, so **the law does not yet beat the rules in turning; in quarter curves it does**. Most slalom arcs were asked below 0.2 m/s, where both sets are
+the same rules. The eight did not fall under either set. One circle that began with its wheels wound to the far side (A + B at −124) was whole.
 
 **Set 6 is set 5 with its arcs under chapter 6's feedback.** An arc is a turn asked for while a drive rolls at 0.2 m/s or more. ([CT-52](firmware-spec/03-control.md),
 [F26's log](firmware/F26-LOG.md).) **Set 5 is still the set after switch-on; set 6 is a choice** (`67 01 06`).
@@ -519,9 +534,9 @@ fast eight set 6 fell 5 times in 48 on one judge, set 5 once**; why is not found
 | | law (computed from the model) | rule (written by hand) | flown |
 |---|---|---|---|
 | Standing, front to back and sideways | the regulator and the observer | the guard that falls back to the old law | 3.3.0, flight 9 |
-| A drive's speed and its lean | the lean for an acceleration, read by the robot itself | the plan's shape, its stopping distance | not flown (3.4.0) |
-| An arc at 0.2 m/s or more | set 6: the plan's references, the feedback without the tie | sets 0 to 5; under set 6 the purse and the hand-over | not flown (3.5.0) |
-| A full circle, ten spins | | what the wheels cannot pay is cut and owed | not whole in any flight |
+| A drive's speed and its lean | the lean for an acceleration, read by the robot itself | the plan's shape, its stopping distance | 3.5.0, flight 10: the stop as simulated (0.6 to 0.8 s), the leg slower (3.5 to 5.1 s); two falls with the drive at its limit |
+| An arc at 0.2 m/s or more | set 6: the plan's references, the feedback without the tie | sets 0 to 5; under set 6 the purse and the hand-over | flight 10: quarter curves within 0.7°, the slalom no better than the rules |
+| A full circle, ten spins | | what the wheels cannot pay is cut and owed | 15 cm: six whole on flight 9; on flight 10 two of four under set 5, none under set 6 |
 | Turns on the spot, sweeps, the heading's hold on a straight line, "come home" | | all of it | 3.3.0 |
 | Every stop | | all of it | 3.3.0 |
 
@@ -614,6 +629,12 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on the ot
   - **The model**: this flight, which no number had seen, is F23's model and not the one before (the wheel's speed a quarter of a second ahead: 1.80 counts a tick for 3.12). With or without play it cannot tell. Above 0.2 m/s the drive answers slower than fitted: 125 ms for 80.
     Those numbers are in [`params-flight9.json`](../algorithm/params-flight9.json) and no law uses them: the gains would move by 1 to 3 % and bear robots 20 % off worse.
   - **A degree of turn at speed costs less than the model says**: 0.46 units of A + B for 0.76 at 0.3 m/s, 0.37 for 0.50 above it (few turns).
+- **FLOWN on 2026-12-30 with 3.5.0** ([the log](firmware/history/FLIGHT-10-LOG.md); `python algorithm/flight10.py`), 26 minutes:
+  - **The drive has too little left at speed.** About 30 times its command was at the limit, mostly at 0.5 to 0.65 m/s, as the body tipped forward by 4° at the end of an arc; twice that ended in a fall backwards, with the command still pushing forward at 8° back. Not simulated so.
+  - **It does not know where the wall is, and its own count of its place or direction was wrong**: twice it hit its right side while it believed itself on its line. No law here corrects that.
+  - **Rougher than flight 9**: jagged in 9 % of the standing seconds (3), and the old law took it back 27 times (3).
+  - **The model**: its drive is slower still at speed (146 ms for 80; the wheel's speed a quarter of a second ahead 1.85 counts a tick for 2.71), a degree of turn at speed costs 0.55 and 0.38 units at 0.3 and 0.45 m/s (0.76, 0.50). In
+    [`params-flight10.json`](../algorithm/params-flight10.json); no law uses them.
 - **Set 4 (3.3.0) bets more on the model than set 2**: it starts hard, runs its wheels closer to what they can do, and its guard is wider. On the three faces of the new model it falls less often than set 2; on the model before F23 it falls as often in flight 9's day
   (53 for 50 of 576 runs) and less often in random orders (4 for 14 of 100). Its margins are the weakest robot's of a map that is itself simulated: how fast the drive answers at 0.5 m/s had never been measured with a known push until flight 9 (above: slower than fitted).
 - **The gamble is what the model leaves out.** The drive's play is in it now and explains half of the robot's roughness (chapter 3); the other
@@ -629,7 +650,7 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on the ot
   of drives. Three flown shares are thin evidence for any of it. The prediction for the floor is therefore a range: under the algorithm 0 to 4 %
   of the standing seconds are jagged where the old law has 4 to 25 %, if any face of the new model is the robot; and with play the body tips
   somewhat faster while it stands (3.4 for 2.4 °/s), which the owner may see as a slow rocking where the old law buzzed.
-- **The heading is under the law only in arcs, only in set 6, and only simulated.** Turns on the spot, sweeps, the hold on a straight line, "come home" and
+- **The heading is under the law only in arcs, and only in set 6.** Turns on the spot, sweeps, the hold on a straight line, "come home" and
   everything below 0.2 m/s are held by rules; so are all arcs under the set after switch-on, set 5. This line used to end: "The rank result (chapter 6) says why a
   full law for the heading needs a planner, not a feedback." Corrected in F26: the rank result says that one sum cannot be regulated; a feedback over everything
   else works (chapter 6), and the planner is needed for the purse, not for the steering.

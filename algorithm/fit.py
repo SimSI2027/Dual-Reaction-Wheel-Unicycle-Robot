@@ -4,6 +4,7 @@
 
     python algorithm/fit.py            # all stages (about two minutes), prints each and writes algorithm/params.json
     python algorithm/fit.py --check    # fits again and compares with params.json; exit status 1 if a number moved by more than 2 %
+    python algorithm/fit.py --with-flight10   # flights 9 and 10 as well: params-flight10.json, fit-notes-flight10.json, in the same way
     python algorithm/fit.py --with-flight9    # the same with flight 9's recording too: writes params-flight9.json and fit-notes-flight9.json beside them. The law in
                                        # the firmware is computed from params.json and stays so until a clean-room session takes the new numbers over
 
@@ -58,6 +59,8 @@ def falls(part="fit") -> list[tuple[dict, int]]:
         if b["kind"] != "end":
             continue
         off = np.nonzero(b["running"] == 0)[0]
+        if b["session"] in data.BUMPS_OUT and (b["bumped"] > 0).any():
+            continue
         if len(off) >= 60 and off[0] > 0:
             out.append((b, int(off[0])))
     return out
@@ -151,6 +154,8 @@ def windows(part="fit", length=60, stride=30, kinds=None) -> dict:
         if kinds and b["kind"] not in kinds:
             continue
         run = b["running"] == 1
+        if b["session"] in data.BUMPS_OUT:
+            run &= np.cumsum(b["bumped"] > 0) == 0
         n = len(run)
         for i in range(0, n - length, stride):
             if run[i:i + length].all() and np.abs(b["pitch"][i:i + length]).max() < 14 and np.abs(b["roll"][i:i + length] - 2.4).max() < 12:
@@ -620,14 +625,15 @@ def table(P: dict, n: dict) -> dict:
 
 
 if __name__ == "__main__":
-    data.WITH_LATER = "--with-flight9" in sys.argv
+    later = next((n for n in (9, 10) if f"--with-flight{n}" in sys.argv), None)
+    data.WITH = {None: (), 9: data.FLIGHT_9, 10: data.FLIGHT_10}[later]
     P, notes = fit_all()
-    if data.WITH_LATER:
+    if later:
         numbers = table(P, notes)
-        numbers["_about"] = numbers["_about"].replace("flights 6 to 8", "flights 6 to 9") + " Beside params.json, which the firmware's law is computed from; no law uses these yet."
-        (model.HERE / "fit-notes-flight9.json").write_text(json.dumps(notes, indent=1) + "\n", encoding="utf-8")
-        (model.HERE / "params-flight9.json").write_text(json.dumps(numbers, indent=1) + "\n", encoding="utf-8")
-        print("written: params-flight9.json, fit-notes-flight9.json")
+        numbers["_about"] = numbers["_about"].replace("flights 6 to 8", f"flights 6 to {later}") + " Beside params.json, which the firmware's law is computed from; no law uses these yet."
+        (model.HERE / f"fit-notes-flight{later}.json").write_text(json.dumps(notes, indent=1) + "\n", encoding="utf-8")
+        (model.HERE / f"params-flight{later}.json").write_text(json.dumps(numbers, indent=1) + "\n", encoding="utf-8")
+        print(f"written: params-flight{later}.json, fit-notes-flight{later}.json")
         sys.exit(0)
     if "--check" in sys.argv:
         old = model.load()

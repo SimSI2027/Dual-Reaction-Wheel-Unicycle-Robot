@@ -1088,3 +1088,14 @@ eight." Built in F26 for firmware 3.5.0 (row 31 of [APP-CHANGES](../firmware/APP
   what its wheels can pay, the drive rolls out where that leaves it, and with run A's eight the block was 114 cm wide to the left in 9 of 10 simulated robots, on a landing
   that has 100.
 - **Not done**: the app does not say when an arc was cut (note 5) or note 29; the page of the app in the browser does not have flight 10.
+
+## 77. A block that falls twice is left out, and the free ride goes round (2026-12-30)
+
+The owner's additions to flight 10, made before the day's sentence was typed (row 32 of [APP-CHANGES](../firmware/APP-CHANGES.md); [the plan](../firmware/FLIGHT-10.md)): "Falls are
+data. After a fall the run goes on at the next block. A block that falls twice is left out of that run." "Run C goes round until the app no longer arms or I say stop."
+
+- `SafetyController` counts, for each block of a run in blocks, how often a fall or a stop ended it; a block that broke twice is passed over when the run goes on. A lost link and a refused
+  start are not counted. The count begins anew when a run begins at its first step.
+- A run in blocks is never dropped from the later rounds because a round of it broke off, and a run played to its end leaves nothing to resume.
+- Tried in two new tests of `Flight10RehearsalTests`, and flown on 2026-12-30: "the ride" broke twice and was left out ([the log](../firmware/history/FLIGHT-10-LOG.md)).
+- **Seen on the day**: with the ride left out, run C was one minute of turns on the spot. For a run whose blocks are the same block, leaving it out leaves nothing worth flying.

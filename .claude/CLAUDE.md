@@ -260,7 +260,7 @@ are about the bike; for the unicycle:
   The robot's own 15° stay ("The 15 degree stop stays as it is: that is my decision", the same day) until the owner says otherwise.
   **Flight 9's patterns are now** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the lab in pairs, the same orders with set 2 and with set 4, to and fro at full speed, hard stops, the slalom, curves and the eight at speed; then the fast ones round after
   round until the battery no longer arms; each with its starting place and "come home", under the rules of every flight pattern. Flight 9 is flown with 3.3.0 or later; F23's nine stay in the list, the weight and the tuning are not in the day.
-- **Open firmware 3.4.0, the set that rides, and flight 10's long runs** (the owner's order F25, 2026-12-29; built in F25, not on the robot until flight 10 writes it; `docs/firmware/F25-LOG.md`).
+- **Open firmware 3.4.0, the set that rides, and flight 10's long runs** (the owner's order F25, 2026-12-29; built in F25, flown inside 3.5.0 on flight 10; `docs/firmware/F25-LOG.md`).
   His approvals, word for word: "The robot's own lean stop: 20 degrees front to back ONLY while it brakes (rolling one way, leaning the other); 15 degrees everywhere else and always sideways."
   "The app's lean stop no longer cuts in before the robot's own front to back while it brakes." "One run may last up to 12 minutes." "All other stops stay as they are."
   And: "The new behaviour is a set of its own, on after switch-on; sets 0 to 4 stay tick for tick, so that we can go back without writing." "After a fall or a stop the run goes on at the NEXT block: the owner only stands the robot up."
@@ -273,7 +273,7 @@ are about the bike; for the unicycle:
   **Flight 10's patterns** (`docs/firmware/FLIGHT-10.md`, `TestPattern.Flight10Day`): run A at speed (hard stops, to and fro, the slalom, tight curves, the eight, circles, turns on the spot in between), run B old and new (sets 5, 4, 4, 5,
   the same orders and the same turning), run C the free ride, flown again until the battery no longer arms; each begun "back right, 40 centimetres from the wall, half a metre in front of the wall behind", every block said aloud and ended with "come home",
   under the rules of every flight pattern. Flight 10 is flown with 3.4.0 or later; flight 9's patterns stay in the list.
-- **Open firmware 3.5.0, arcs under the law, and flight 10's run B** (the owner's order F26, 2026-12-30; built in F26, not on the robot until flight 10 writes it; `docs/firmware/F26-LOG.md`).
+- **Open firmware 3.5.0, arcs under the law, and flight 10's run B** (the owner's order F26, 2026-12-30; built in F26, on the robot since flight 10; `docs/firmware/F26-LOG.md`).
   His words: "TURNING UNDER THE LAW: firmware 3.5.0, a new set 6." "Set 6 is on after switch-on only if it beats set 5; otherwise ship it as a choice and say so. Sets 1, 4 and 5 stay tick for
   tick. Sets 0, 2 and 3 may go ... No stop changes." "FLIGHT 10 becomes 3.5.0's: the same three long runs, but run B flies set 5 and set 6 in pairs (5, 6, 6, 5) on the slalom, tight curves and
   the eight. Every block within the landing for 9 in 10."
@@ -329,7 +329,7 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 3.3.0** (written on flight 9, 2026-12-29; before it 3.1.1, flight 8, 3.0.0, flight 7, 2.9.4, flight 6, 2.9.2, flight 5, 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
+- **The robot's firmware is the open 3.5.0** (written on flight 10, 2026-12-30; before it 3.3.0, flight 9, 3.1.1, flight 8, 3.0.0, flight 7, 2.9.4, flight 6, 2.9.2, flight 5, 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
   needs the owner's approval on the day: from F7 on the one typed sentence that approves the flight day and everything in its plan.
 - **The owner's stop at the robot is Space on a wireless keyboard** (owner, 2026-12-23); there is no game controller. Plans and checklists say Space, never a controller's button.
 - **Runs are made without the USB cable** (owner, 2026-12-21: the cable causes most of the twist). USB is plugged in only to write firmware; the plug is changed only with the switch off,

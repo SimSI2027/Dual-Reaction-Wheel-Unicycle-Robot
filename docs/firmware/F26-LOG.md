@@ -112,7 +112,9 @@ These replace the goals of 3.5 s and 0.5 s: 0.5 s was below what the model allow
 back, with the body still leaning; that is not a stop to standing, and the limit for it is no limit (0.04 s: the wheel can stand against a body that then falls).
 My program has the friction on the motor's side whichever way it rolls, so it is a little below the owner's.
 
-**The sensitivity peak** (the largest factor by which the closed loop makes a disturbance larger, at any frequency):
+**The sensitivity peak** (the largest factor by which the closed loop makes a disturbance larger, at any frequency). **Corrected on 2026-12-30: this table told the observer of the disturbance and fed
+the friction forward at once; the owner was right. The right peaks, 1.97 / 1.49 / 1.44 / 1.55 at the motor for a drive of 15, 34, 80 and 125 ms and 1.80 sideways, are in
+[ALGORITHM.md, chapter 7](../ALGORITHM.md).** As it stood:
 
 | | front to back, a drive planned | front to back, standing | sideways |
 |---|---|---|---|
@@ -164,6 +166,6 @@ times under set 6 (a curve, the slalom, the eight) and once under set 5 (the sla
 - The eight is not at 85: the planner does not start wound to the far side. That needs the figure to be known before its drive begins.
 - Why set 6 falls in the fast eight on `play9` is not found.
 - Gains by speed are not interpolated; the observer is computed for 0.35 m/s and told the rest as a known push.
-- The owner's 1.97 for the sensitivity front to back is not reproduced.
+- The owner's 1.97 for the sensitivity front to back is not reproduced. (It is since 2026-12-30: see the correction in part 5.)
 - Sets 0, 2 and 3 were not removed: the smaller build made room without it.
 - The tick's budget went from 2.5 to 2.6 ms: the owner may want that back, at the price of removing sets.

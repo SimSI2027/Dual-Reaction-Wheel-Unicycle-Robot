@@ -1,6 +1,6 @@
 # Flight 10: open firmware 3.5.0: three long runs, one start each
 
-**Not flown.** The owner's order F25 (2026-12-29: "we need to make testing longer, and less start and stop"), made in [F25](F25-LOG.md), and F26 (2026-12-30: "FLIGHT 10
+**Flown on 2026-12-30: [the log](history/FLIGHT-10-LOG.md).** What follows is the plan as it stood. The owner's order F25 (2026-12-29: "we need to make testing longer, and less start and stop"), made in [F25](F25-LOG.md), and F26 (2026-12-30: "FLIGHT 10
 becomes 3.5.0's: the same three long runs, but run B flies set 5 and set 6 in pairs (5, 6, 6, 5) on the slalom, tight curves and the eight"), made in [F26](F26-LOG.md);
 what the firmware does: [CONTROL.md](CONTROL.md#350-arcs-under-the-law-f26). One page; the evening is: write and fly. No Space test, no ritual, no video, no tape, nothing
 told by hand. The tension wheel stays. One sentence approves the day, the write of 3.5.0 and every run below; typed once to the session and once in the app:

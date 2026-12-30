@@ -152,11 +152,14 @@ def algorithm() -> None:
     subprocess.run([*zig, *map(str, (*sources, *objects)), "-o", str(here / "robot.wasm"), "-lm", "-Wl,--strip-all"], check=True)
 
 
+FLOWN = {"3.5.0": "30 December 2026"}      # flown since firmware/scripts/versions.py was last written (only a clean-room session writes there): goes out once it is in there
+
+
 def firmwares() -> list[dict]:
     """Today's first, then the older ones, newest first. ran: the day it ran on the real robot."""
     number = int(re.search(r"#define FW_VERSION\s+(\d+)", (FW / "core" / "fw_defs.h").read_text(encoding="utf-8"))[1])
     today = f"{number // 100}.{number // 10 % 10}.{number % 10}"
-    out = [{"id": today, "file": "robot.wasm", "ran": versions.VERSIONS.get(today, (None, None, None))[2]}]
+    out = [{"id": today, "file": "robot.wasm", "ran": versions.VERSIONS.get(today, (None, None, None))[2] or FLOWN.get(today)}]
     return out + [{"id": v, "file": f"robot-{v}.wasm", "ran": ran} for v, (_, _, ran) in reversed(versions.VERSIONS.items()) if v != today]
 
 

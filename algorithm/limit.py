@@ -19,8 +19,9 @@ first. That is linear in (pitch, its rate, v, the place) with v' as the input, s
 The smallest N for which it has a solution is the limit: no law, plan or tuning on this model can be faster within those three bounds. It is a lower bound
 in a second way too: the reaction wheels, the play in the drive, the driver's lag and the sensors' noise are left out, and each only costs time.
 
-The sensitivity peak: the largest factor by which the closed loop makes a disturbance at the motor's command larger, over all frequencies (1: it never
-does; 2 is the usual bound for a robust loop, and it means that the loop's curve stays at least 0.5 away from the point of instability).
+The sensitivity peak: the largest factor by which the closed loop makes a disturbance larger at the place where it comes in, over all frequencies (1: it never does; 2 is
+the usual bound for a robust loop, and it means that the loop's curve stays at least 0.5 away from the point of instability). At the motor, where the observer is not told
+of it, and on each sensor (closed(), peak()).
 """
 from __future__ import annotations
 
@@ -119,55 +120,78 @@ def limits(P: dict | None = None) -> dict:
     }
 
 
-def peak(d: dict, points: int = 4000) -> tuple[float, float]:
-    """(the largest |S|, its frequency in Hz): S = 1 / (1 + L) at the command, L the loop as the firmware runs it (law.loop: the plant, the commands on their way,
-    the observer). With M the closed loop's matrix, row its command and e the place where a command enters: S(z) = 1 + row (z I - M)^-1 e."""
-    M = law.loop(d)
-    n = d["A"].shape[0]
-    row, e = M[n, :].copy(), np.zeros(M.shape[0])
-    e[n] = 1.0
-    best = (0.0, 0.0)
-    eye = np.eye(M.shape[0])
-    for w in np.geomspace(0.02, 0.5 / DT, points):           # Hz, up to half the tick's rate
-        z = np.exp(2j * np.pi * w * DT)
-        s = abs(1.0 + row @ np.linalg.solve(z * eye - M, e))
-        if s > best[0]:
-            best = (float(s), float(w))
-    return best
+DRIVES = (law.TAU_BEFORE, 0.034, 0.080, 0.125)   # s: the drive's time constant: the model before F23 (14.6 ms), the one the law is computed for, F23's fit, the fit with flight 9
 
 
-def sensor_peaks(d: dict, points: int = 3000) -> list[tuple[float, float]]:
-    """The same for each sensor's own loop, broken alone (the angle, the gyro, the encoder): a disturbance n on that reading reaches the command of the same
-    tick through the observer's correction (xc = xp + M (y + n - C xp)) and stays in the observer; S_i(z) = 1 + Cp_i (z I - M)^-1 B_i."""
-    M = law.loop(d)
+def closed(d: dict) -> dict:
+    """The closed loop as the firmware runs it (law.loop: the plant, the commands on their way, the observer), with two things put right (the owner's check, flight 10's order):
+
+    - the friction the observer finds is not fed forward at once: it goes through the firmware's own slow filter (control_alg.c, ALG_FRICTION_LEARNS, 0.5 s) first.
+      One more state g: g = g + (DT / 0.5 s) (friction - g), then the command has gain * g. Its limits (0 to twice the friction) are left out: this is the loop inside them;
+    - a disturbance enters at the motor (`motor`: Bp, the plant's own input, behind the commands on their way) and nobody tells the observer. Until F26 it entered at the
+      command, which the observer is told: it then knew the disturbance, and the peak came out too small (1.31).
+
+    Returns the matrix, where each disturbance enters (motor; the angle, the gyro, the encoder) and what is read for each loop."""
+    bare = {**d, "forward": {}}
+    M = law.loop(bare)
     n, N, D = d["A"].shape[0], M.shape[0], d["delay"]
-    K, Mf, Ao, Cp = d["K"], d["M"], d["Ao"], d["Cp"]
-    kx = K[0, :K.shape[1] - D]
-    Bn = np.zeros((N, Mf.shape[1]))
+    Mf, C, Cp, Ao, K = d["M"], d["C"], d["Cp"], d["Ao"], d["K"]
+    no = Ao.shape[0]
+    xc = np.zeros((no, N))                               # the corrected estimate over the state, and over the sensors' disturbances
+    xc[:, :n], xc[:, n + D:] = Mf @ Cp, np.eye(no) - Mf @ C
+    sensors = np.zeros((N, Mf.shape[1]))
     for j, col in enumerate(d["feedback"]):
         if col is not None:
-            Bn[n, :] -= kx[j] * Mf[col, :]
-    for col, g in d.get("forward", {}).items():
-        Bn[n, :] += g * Mf[col, :]
-    Bn[n + D:, :] = Ao @ Mf
-    Cx = np.zeros((Cp.shape[0], N))
-    Cx[:, :n] = Cp
-    best = [(0.0, 0.0)] * Cp.shape[0]
-    eye = np.eye(N)
-    for w in np.geomspace(0.02, 0.5 / DT, points):
-        z = np.exp(2j * np.pi * w * DT)
-        S = np.eye(Cp.shape[0]) + Cx @ np.linalg.solve(z * eye - M, Bn)
-        for i in range(Cp.shape[0]):
-            if abs(S[i, i]) > best[i][0]:
-                best[i] = (float(abs(S[i, i])), float(w))
+            sensors[n, :] -= K[0, j] * Mf[col, :]
+    sensors[n + D:, :] = Ao @ Mf
+    ahead = d.get("forward", {})
+    if ahead:
+        (col, gain), share = next(iter(ahead.items())), DT / law.FRICTION_LEARNS
+        big = np.zeros((N + 1, N + 1))
+        big[:N, :N] = M
+        big[N, :N], big[N, N] = share * xc[col], 1.0 - share
+        big[n, :] += gain * big[N, :]                    # this tick's command has this tick's g (alg_pitch: a.fed is moved first, then used)
+        more = np.vstack([sensors, share * Mf[col][None, :]])
+        more[n, :] += gain * more[N, :]
+        M, sensors, N = big, more, N + 1
+    motor = np.zeros(N)
+    motor[:n] = d["B"][:, 0]
+    felt = np.zeros(N)
+    felt[n + D - 1] = 1.0                                # the command the motor gets in this tick
+    read = np.zeros((Cp.shape[0], N))
+    read[:, :n] = Cp
+    return {"M": M, "motor": motor, "felt": felt, "sensors": sensors, "read": read}
+
+
+def peak(d: dict, points: int = 3000) -> dict:
+    """The largest |S| over all frequencies and where it is (Hz), for the motor and for each sensor's own loop broken alone (the angle, the gyro, the encoder).
+    S(z) = 1 + read (z I - M)^-1 enter: how large a disturbance is at the place where it comes in, once the loop has answered it."""
+    c = closed(d)
+    M, eye = c["M"], np.eye(c["M"].shape[0])
+    if law.spectral(M) >= 1.0:
+        raise RuntimeError("this loop is not stable: it has no sensitivity peak")
+    best = {k: (0.0, 0.0) for k in ("motor", "angle", "gyro", "encoder")}
+    enter = np.column_stack([c["motor"], c["sensors"]])
+    out = np.vstack([c["felt"], c["read"]])
+    for w in np.geomspace(0.02, 0.5 / DT, points):       # Hz, up to half the tick's rate
+        S = 1.0 + np.einsum("ij,ji->i", out, np.linalg.solve(np.exp(2j * np.pi * w * DT) * eye - M, enter))
+        for name, s in zip(best, np.abs(S)):
+            if s > best[name][0]:
+                best[name] = (float(s), float(w))
     return best
 
 
-def peaks(P: dict | None = None) -> dict:
+def peaks(P: dict | None = None, drives=DRIVES) -> dict:
+    """The law that flies, against a drive as quick or as slow as each of the four models of it (the friction fed forward only while it drives), and sideways."""
     P = model.load() if P is None else P
     D = law.design_all(P)
-    loops = {"front to back": D["pitch"], "front to back, standing": {**D["pitch"], "forward": {}}, "sideways": D["roll"]}
-    return {name: {"command": peak(d), "sensors": sensor_peaks(d)} for name, d in loops.items()}
+    out = {}
+    for ahead, name in ((D["pitch"]["forward"], "driving"), ({}, "standing")):
+        for tau in drives:
+            A, B = law.discrete(*law.part(dict(P, tau=tau), law.PITCH, [0]))
+            out[f"{name}, drive of {1000 * tau:.0f} ms"] = peak({**D["pitch"], "A": A, "B": B, "forward": ahead})
+    out["sideways"] = peak(D["roll"])
+    return out
 
 
 def main() -> int:
@@ -178,9 +202,9 @@ def main() -> int:
           f"(it leans {m['leg']['lean']:.1f} deg and reaches {m['leg']['top']:.2f} m/s); without the motor's bound {m['leg_no_motor']['s']:.2f} s; with 15 deg {m['leg_15']['s']:.2f} s")
     print(f"The fastest stop from {FROM} m/s to standing upright, the same bounds: {m['stop']['s']:.2f} s (it leans {m['stop']['lean']:.1f} deg, and speeds up to {m['stop']['top']:.2f} m/s first); "
           f"without the motor's bound {m['stop_no_motor']['s']:.2f} s; with 15 deg {m['stop_15']['s']:.2f} s")
+    print("The sensitivity peaks, at the motor (the observer is not told) and for each sensor's own loop:")
     for name, k in peaks(P).items():
-        print(f"The sensitivity peak {name}: {k['command'][0]:.2f} at {k['command'][1]:.1f} Hz at the command; each sensor's own loop (angle, gyro, encoder): "
-              + ", ".join(f"{s:.2f} at {w:.1f} Hz" for s, w in k["sensors"]))
+        print(f"  {name:26s}" + "   ".join(f"{where} {s:.2f} at {w:4.1f} Hz" for where, (s, w) in k.items()))
     return 0
 
 

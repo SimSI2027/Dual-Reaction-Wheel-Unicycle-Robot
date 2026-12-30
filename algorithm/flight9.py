@@ -71,7 +71,7 @@ def robot(part: str, say=print) -> dict:
 
 
 def main() -> int:
-    data.WITH_LATER = True
+    data.WITH = data.FLIGHT_9
     for part in ("all", "test"):
         drive(part)
         robot(part)

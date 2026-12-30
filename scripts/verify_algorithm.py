@@ -493,13 +493,19 @@ def rides(full: bool) -> None:
           "; ".join(f"{kind}: the leg {m[5]['leg_s']:.2f} s for {lim['leg']['s']:.2f} ({100 * (m[5]['leg_s'] / lim['leg']['s'] - 1):.0f} % more); the whole stop at the leg's end, from {stops[kind][1]:.2f} m/s as the body begins "
                     f"to tip back until it stands within 1.5 deg, {stops[kind][0]:.2f} s for the {lim['stop']['s']:.2f} from 0.5 m/s ({100 * (stops[kind][0] / lim['stop']['s'] - 1):.0f} % more); the wheel itself first stands after "
                     f"{m[5]['stop_s']:.2f} s of an order to go back, with the body still leaning" for kind, m in got.items()))
+    # Flight 10's order: the disturbance enters at the motor and the observer is not told of it (until then it was told, and the peak came out as 1.31); the friction found is fed
+    # forward through the firmware's own 0.5 s. The owner's own figures, driving, at the motor / the gyro / the encoder, for a drive of 15, 34, 80 and 125 ms, and sideways at the motor:
+    said = {"driving, drive of 15 ms": (1.97, 2.94, 2.41), "driving, drive of 34 ms": (1.49, 2.18, 2.59), "driving, drive of 80 ms": (1.44, 2.54, 3.07), "driving, drive of 125 ms": (1.55, 3.04, 3.78)}
     pk = limit.peaks()
-    check("the sensitivity peak: at the motors' command the closed loop makes no disturbance more than twice as large, at any frequency, front to back or sideways",
-          all(k["command"][0] <= 2.0 for k in pk.values()),
-          "; ".join(f"{name}: {k['command'][0]:.2f} at {k['command'][1]:.1f} Hz" for name, k in pk.items()) + " (the owner's own: at most 1.97 and 1.80)")
-    check("... and no sensor's own loop, broken alone, more than twice (the angle, the gyro, the encoder)", all(s <= 2.0 for k in pk.values() for s, _ in k["sensors"]),
-          "; ".join(f"{name}: " + ", ".join(f"{s:.2f}" for s, _ in k["sensors"]) for name, k in pk.items())
-          + ". The angle's loop is within 2 (sideways 1.80, as the owner has it); the gyro's and the encoder's are not: a reading that is wrong at 2 to 4 Hz is made up to 3.7 times larger. The observer leans on each of them where the other two say little", known=True)
+    check("the sensitivity peak at the motor: a disturbance that comes in there, and of which the observer is not told, is made at most twice as large at any frequency, front to back with a "
+          "drive of 15, 34, 80 or 125 ms and sideways", all(k["motor"][0] <= 2.0 for k in pk.values()), "; ".join(f"{name}: {k['motor'][0]:.2f} at {k['motor'][1]:.1f} Hz" for name, k in pk.items()))
+    check("... and the owner's own calculation gives the same peaks, to 0.02: at the motor, the gyro and the encoder for the four drives, and 1.80 sideways",
+          all(abs(pk[name][at][0] - x) <= 0.02 for name, row in said.items() for at, x in zip(("motor", "gyro", "encoder"), row)) and abs(pk["sideways"]["motor"][0] - 1.80) <= 0.02,
+          "; ".join(f"{name}: " + " / ".join(f"{pk[name][at][0]:.2f}" for at in ("motor", "gyro", "encoder")) for name in said) + f"; sideways {pk['sideways']['motor'][0]:.2f}")
+    check("... and no sensor's own loop, broken alone, more than twice (the angle, the gyro, the encoder)", all(k[at][0] <= 2.0 for k in pk.values() for at in ("angle", "gyro", "encoder")),
+          "; ".join(f"{name}: " + ", ".join(f"{k[at][0]:.2f}" for at in ("angle", "gyro", "encoder")) for name, k in pk.items())
+          + ". The angle's loop is within 2 everywhere; the gyro's and the encoder's are not: a reading that is wrong at 2 to 19 Hz is made up to 3.8 times larger, most with the slowest drive. The observer leans on "
+          "each of them where the other two say little", known=True)
     model = str(fwcore.build(FW / "build" / "model-rides"))
     robots = 32 if full else 12
     met, tight, texts = [], [], []
@@ -621,9 +627,9 @@ def main() -> int:
         the_edge()
         the_chip()
         answers(args.full)
-        print("THE SET THAT RIDES (3.4.0: simulated, not flown)")
+        print("THE SET THAT RIDES (3.4.0: simulated; flown on flight 10, see its log)")
         rides(args.full)
-        print("ARCS UNDER THE LAW (3.5.0, set 6: simulated, not flown)")
+        print("ARCS UNDER THE LAW (3.5.0, set 6: simulated; flown on flight 10, see its log)")
         laws(args.full)
     failed = [r for r in RESULTS if r[0] == "FAIL"]
     known = [r for r in RESULTS if r[0] == "KNOWN FAIL"]
