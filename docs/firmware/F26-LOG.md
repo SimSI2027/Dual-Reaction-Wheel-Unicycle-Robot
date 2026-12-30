@@ -95,14 +95,14 @@ less), nor did a dearer price. Not understood yet: the next thing to look at, wi
 
 ## 5. How good is it, by physics
 
-`python algorithm/limit.py`, and in the proof. Front to back the model is `pitch'' = w2 pitch + c v'`: the body must lean before the wheel may speed up, and to lean it
+`python algorithm/limit.py`, and in the proof (`python scripts/verify_algorithm.py`: 47 checks, 41 pass, 6 are known to fail and say so). Front to back the model is `pitch'' = w2 pitch + c v'`: the body must lean before the wheel may speed up, and to lean it
 the wheel first rolls the other way. Whether a leg of N ticks exists within a lean, a top speed and the motor's push is a linear program; the smallest N is the limit.
 One degree of lean is 0.119 m/s² of speeding up or braking.
 
-| | the limit, lean ≤ 9°, speed ≤ 0.56 m/s | the owner's own program | set 5, simulated (30 robots a judge) |
+| | the limit, lean ≤ 9°, speed ≤ 0.56 m/s | the owner's own program | set 5, simulated (the middle robot) |
 |---|---|---|---|
-| The leg of 1.46 m, standing to standing | **3.27 s** (3.23 without the motor's bound; 3.12 with 15°) | 3.35 s | 4.24 and 4.19 s: 30 and 28 % more (100 robots, F25: 3.9 and 4.2 s) |
-| From 0.5 m/s to standing upright | **0.68 s** (0.65; 0.56 with 15°) | 0.73 s | the whole stop at the leg's end, from 0.57 and 0.51 m/s until it stands within 1.5°: 0.83 and 0.98 s: 23 and 44 % more |
+| The leg of 1.46 m, standing to standing | **3.27 s** (3.23 without the motor's bound; 3.12 with 15°) | 3.35 s | 100 robots a judge (F25): 3.9 and 4.2 s, **19 and 28 % more**; 30 robots: 4.24 and 4.19 s; the proof's 12: 4.59 and 3.86 s |
+| From 0.5 m/s to standing upright | **0.68 s** (0.65; 0.56 with 15°) | 0.73 s | the whole stop at the leg's end, from 0.47 to 0.57 m/s as the body begins to tip back until it stands within 1.5°: 0.83 to 0.98 s, **23 to 46 % more** |
 
 These replace the goals of 3.5 s and 0.5 s: 0.5 s was below what the model allows at 9°. F25's "0.60 s" timed only until the wheel first stands after an order to go
 back, with the body still leaning; that is not a stop to standing, and the limit for it is no limit (0.04 s: the wheel can stand against a body that then falls).

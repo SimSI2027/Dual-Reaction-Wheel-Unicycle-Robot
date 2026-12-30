@@ -476,9 +476,30 @@ def rides(full: bool) -> None:
     check("SIMULATED: set 5 makes the leg of 1.46 m 1.5 s sooner than set 4 and stands from 0.5 m/s 0.15 s sooner, with at most one fall in these runs",
           all(m[4]["leg_s"] - m[5]["leg_s"] >= 1.5 and m[4]["stop_s"] - m[5]["stop_s"] >= 0.15 and m[5]["fell"] <= 1 for m in got.values()), f"{n} robots a judge; {text}")
     # (The 5 cm stood in the line above when it was first run, and failed there: 6.0 cm in 9 of 10 on one judge with 12 robots; 4.5 and 10.5 cm with 100. It is the owner's goal, so it stands here.)
-    check("... the owner's goals to the letter: the leg in 3.5 s, 0.5 m/s to standing in 0.5 s, 9 robots in 10 no more than 5 cm past their place",
-          all(m[5]["leg_s"] <= 3.5 and m[5]["stop_s"] <= 0.5 and m[5]["past_9"] <= 5.0 for m in got.values()),
-          "not met: the wheel must first roll back under the body before it can lean, and the guard on the wheel's speed (SF-5, unchanged) caps the top; the middle robot stops 2.4 cm past its place. docs/firmware/F25-LOG.md", known=True)
+    # F26 (the owner: "add to the proof the fastest leg and stop that the model allows (a linear program over lean, speed and acceleration) ... Show ours beside them;
+    # these replace the goals of 3.5 s and 0.5 s"). Until then this line also asked for the leg in 3.5 s and 0.5 m/s to standing in 0.5 s, and was KNOWN FAIL for them too.
+    check("... the owner's goal: 9 robots in 10 no more than 5 cm past their place", all(m[5]["past_9"] <= 5.0 for m in got.values()),
+          "not met on one judge: " + ", ".join(f"{kind} {m[5]['past_9']:.1f} cm" for kind, m in got.items()) + "; the middle robot stops 2.4 cm past its place. docs/firmware/F25-LOG.md", known=True)
+    import limit
+    lim = limit.limits()
+    stops = {kind: (float(np.median([x["stops"] for x in m[5]["legs"] if not x["over"]])), float(np.median([x["stops_from"] for x in m[5]["legs"] if not x["over"]]))) for kind, m in got.items()}
+    check("by physics: within 9 deg of lean and 0.56 m/s no leg of 1.46 m from standing to standing takes less than 3.2 to 3.4 s, and no stop from 0.5 m/s to standing upright less than "
+          "0.65 to 0.75 s (a linear program on the model's own equation, pitch'' = w2 pitch + c v')",
+          3.2 <= lim["leg"]["s"] <= 3.4 and 0.65 <= lim["stop"]["s"] <= 0.75,
+          f"the leg {lim['leg']['s']:.2f} s (the owner's own program: 3.35), the stop {lim['stop']['s']:.2f} s (0.73); without the motor's bound {lim['leg_no_motor']['s']:.2f} and {lim['stop_no_motor']['s']:.2f} s; "
+          f"with 15 deg of lean {lim['leg_15']['s']:.2f} and {lim['stop_15']['s']:.2f} s; a degree of lean is {lim['per_degree']:.3f} m/s2")
+    check("SIMULATED beside it: set 5 is no faster than the limit (or the limit is wrong), and takes at most half as long again for the leg",
+          all(lim["leg"]["s"] <= m[5]["leg_s"] <= 1.5 * lim["leg"]["s"] and stops[kind][0] >= lim["stop"]["s"] for kind, m in got.items()),
+          "; ".join(f"{kind}: the leg {m[5]['leg_s']:.2f} s for {lim['leg']['s']:.2f} ({100 * (m[5]['leg_s'] / lim['leg']['s'] - 1):.0f} % more); the whole stop at the leg's end, from {stops[kind][1]:.2f} m/s as the body begins "
+                    f"to tip back until it stands within 1.5 deg, {stops[kind][0]:.2f} s for the {lim['stop']['s']:.2f} from 0.5 m/s ({100 * (stops[kind][0] / lim['stop']['s'] - 1):.0f} % more); the wheel itself first stands after "
+                    f"{m[5]['stop_s']:.2f} s of an order to go back, with the body still leaning" for kind, m in got.items()))
+    pk = limit.peaks()
+    check("the sensitivity peak: at the motors' command the closed loop makes no disturbance more than twice as large, at any frequency, front to back or sideways",
+          all(k["command"][0] <= 2.0 for k in pk.values()),
+          "; ".join(f"{name}: {k['command'][0]:.2f} at {k['command'][1]:.1f} Hz" for name, k in pk.items()) + " (the owner's own: at most 1.97 and 1.80)")
+    check("... and no sensor's own loop, broken alone, more than twice (the angle, the gyro, the encoder)", all(s <= 2.0 for k in pk.values() for s, _ in k["sensors"]),
+          "; ".join(f"{name}: " + ", ".join(f"{s:.2f}" for s, _ in k["sensors"]) for name, k in pk.items())
+          + ". The angle's loop is within 2 (sideways 1.80, as the owner has it); the gyro's and the encoder's are not: a reading that is wrong at 2 to 4 Hz is made up to 3.7 times larger. The observer leans on each of them where the other two say little", known=True)
     model = str(fwcore.build(FW / "build" / "model-rides"))
     robots = 32 if full else 12
     met, tight, texts = [], [], []
@@ -500,13 +521,51 @@ def rides(full: bool) -> None:
     check("... and one of 15 cm in a quarter circle", all(t[1] for t in tight), "not met: a quarter circle is over before the curve is that tight; a full circle asked at 15 cm is driven at 13 (docs/firmware/F25-LOG.md)", known=True)
 
 
+def laws(full: bool) -> None:
+    """Arcs under the law, 3.5.0's set 6 (the owner's order F26). Claims: the feedback is the regulator of everything the motors can reach, with the tie taken out
+    and booked on A + B (algorithm/turn.py), so it never works against the one sum no command can change; and on the firmware itself, on both judges, set 6 ends
+    nine arcs in ten within 4 deg, with a push too, where set 5 does not. His goals were written before anything was built; those it does not meet are KNOWN FAIL
+    and stand in docs/firmware/F26-LOG.md."""
+    sys.path.insert(0, str(ROOT / "algorithm" / "live"))
+    import model
+    import turn
+    import turns
+    P = model.load()
+    worst = {"tie": 0.0, "column": 0.0, "second": 0.0, "first": 0.0}
+    for d in turn.gains(P):
+        n = d["Aa"].shape[0]
+        worst["tie"] = max(worst["tie"], float(np.abs(d["l"] @ (d["Aa"] - np.eye(n))).max()), float(np.abs(d["l"] @ d["Ba"]).max()))
+        worst["column"] = max(worst["column"], float(np.abs(d["K"][:, turn.I["c"]]).max()))
+        worst["first"], worst["second"] = max(worst["first"], abs(float(d["poles"][-1]) - 1.0)), max(worst["second"], float(d["poles"][-2]))
+    check("the tie: at every speed one combination of the sideways states is moved by no command (l'(A - I) = 0, l'B = 0), the feedback's column for A + B is zero, "
+          "and the closed loop has that one pole at 1 and every other inside 0.999",
+          worst["tie"] < 1e-8 and worst["column"] < 1e-8 and worst["first"] < 1e-8 and worst["second"] < 0.999,
+          f"speeds {', '.join(f'{v:.2f}' for v in turn.SPEEDS)} m/s: the tie's rest {worst['tie']:.1e}, A + B's column {worst['column']:.1e}, the second pole at most {worst['second']:.4f}")
+    robots = 32 if full else 12
+    got = turns.measure(["play", "play9"], [5, 6], robots, say=lambda *a, **k: None)
+    names = ("the slalom", "the slalom with a push", "curves, 20 cm", "curves, 15 cm", "curves with a push")
+    text = "; ".join(f"{kind}: " + ", ".join(f"{name} {got[(kind, 5, name)]['arcs']:.0f} -> {got[(kind, 6, name)]['arcs']:.0f}" for name in names) for kind in ("play", "play9"))
+    check("SIMULATED, set 5 -> set 6: nine arcs in ten end within 4 deg in the slalom and the quarter curves of 20 and 15 cm, also with a push in every lap, and the slalom scores 90 or more",
+          all(got[(kind, 6, name)]["arcs"] >= 90.0 for kind in ("play", "play9") for name in names) and all(got[(kind, 6, "the slalom")]["score"] >= 90.0 for kind in ("play", "play9")),
+          f"{robots} robots a judge, arcs within 4 deg in 100; {text}; the slalom's score " + ", ".join(f"{got[(kind, 5, 'the slalom')]['score']:.0f} -> {got[(kind, 6, 'the slalom')]['score']:.0f}" for kind in ("play", "play9")))
+    falls = {hold: sum(got[(kind, hold, name)]["fell"] for kind in ("play", "play9") for name in (*names, "the eight", "circles")) for hold in (5, 6)}
+    runs = sum(got[(kind, 6, name)]["runs"] for kind in ("play", "play9") for name in (*names, "the eight", "circles"))
+    check("SIMULATED: in these figures set 6 falls at most 3 times in 100", 100.0 * falls[6] / runs <= 3.0, f"set 5 fell {falls[5]} and set 6 {falls[6]} times in {runs} runs")
+    check("... the owner's goal for the eight: 85 points, or as much as the wheels allow",
+          all(got[(kind, 6, "the eight")]["score"] >= 85.0 for kind in ("play", "play9")),
+          "not met: " + ", ".join(f"{kind} {got[(kind, 5, 'the eight')]['score']:.0f} -> {got[(kind, 6, 'the eight')]['score']:.0f} points, a full circle turned {got[(kind, 5, 'the eight')]['turned']:.0f} -> "
+                                  f"{got[(kind, 6, 'the eight')]['turned']:.0f} deg" for kind in ("play", "play9"))
+          + ". A circle of 15 cm costs 260 to 400 units of A + B and the wheels have 110 to 160 from rest: set 6 cuts it before it begins, set 5 runs into its wheels. Starting wound to the far side "
+            "is not built; and in flight 9's fast eight set 6 fell 5 times in 48 on one judge for set 5's 1, which is why set 5 is still the set after switch-on. docs/firmware/F26-LOG.md", known=True)
+
+
 def the_chip() -> None:
-    """Claims: every set's longest tick stays under the 2.5 ms of the specification (docs/firmware/BUDGET.md, measured on the emulated chip; made again by
+    """Claims: every set's longest tick stays under the 2.6 ms of the specification (2.5 until 3.4.0) (docs/firmware/BUDGET.md, measured on the emulated chip; made again by
     firmware/scripts/budget.py), and the black box gives back what it was given: rates to 0.1 deg/s and the accelerations asked to 1 unit/s2 (tests/host/test_blackbox.c)."""
     import json
     b = json.loads((ROOT / "docs" / "firmware" / "figures" / "budget.json").read_text(encoding="utf-8"))
     ms = {hold: max(each.values()) * 2 / 72000 for hold, each in b["moves"].items()}
-    check("the longest tick of every set of the hold is under 2.5 ms", max(ms.values()) < 2.5, "; ".join(f"set {hold} {v:.2f} ms" for hold, v in ms.items()) + " (docs/firmware/figures/budget.json)")
+    check("the longest tick of every set of the hold is under 2.6 ms (2.5 until 3.4.0: 3.5.0 is built smaller so that set 6 fits its slot)", max(ms.values()) < 2.6, "; ".join(f"set {hold} {v:.2f} ms" for hold, v in ms.items()) + " (docs/firmware/figures/budget.json)")
     r = subprocess.run([sys.executable, str(FW / "scripts" / "host_tests.py"), "--only", "blackbox"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     said = [line for line in r.stdout.splitlines() if "blackbox" in line or "H9" in line or "box" in line]
     check("the black box's 24 bytes a tick come back as they were given, with the three rates and both accelerations", r.returncode == 0, "; ".join(x.strip() for x in said[:3]) or r.stdout[-200:])
@@ -564,6 +623,8 @@ def main() -> int:
         answers(args.full)
         print("THE SET THAT RIDES (3.4.0: simulated, not flown)")
         rides(args.full)
+        print("ARCS UNDER THE LAW (3.5.0, set 6: simulated, not flown)")
+        laws(args.full)
     failed = [r for r in RESULTS if r[0] == "FAIL"]
     known = [r for r in RESULTS if r[0] == "KNOWN FAIL"]
     print(f"\n{sum(r[0] == 'PASS' for r in RESULTS)} PASS, {len(failed)} FAIL, {len(known)} KNOWN FAIL (written down in docs/ALGORITHM.md); {time.time() - began:.0f} s")

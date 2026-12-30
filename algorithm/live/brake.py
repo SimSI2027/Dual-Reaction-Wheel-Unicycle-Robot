@@ -48,7 +48,17 @@ def leg(f: bench.Flight, quarters: int = 28) -> dict:
     up = int(np.argmax(v >= 0.9 * top))
     down = int(np.nonzero(v[:end + 1] >= 0.9 * top)[0][-1]) if (v[:end + 1] >= 0.9 * top).any() else end
     pitch = log[:, C["pitch"]] - np.median(log[-200:, C["pitch"]])
-    return {"fell": bench.fell(log), "over": False, "s": end * DT, "up": up * DT, "brake": (end - down) * DT, "top": top, "peak": float(v.max()), "lean": float(-pitch[down:end + 40].min()) if end > down else 0.0,
+    # F26, to hold against the physical limit (algorithm/limit.py: from a speed, upright, to standing upright): the whole stop. It begins when the body begins to tip
+    # back (the last tick it was within half a degree of its lean in the middle of the leg) and is over when the robot first stands for a quarter of a second: slower than 0.05 m/s
+    # and within 1.5 deg of where it will stand.
+    cruise = float(np.median(pitch[middle])) if middle.any() else 0.0
+    deepest = max(0, down - 100) + int(np.argmin(pitch[max(0, down - 100):end + 40]))        # where it leans back most
+    tips = np.nonzero(pitch[:deepest + 1] >= cruise - 0.5)[0]
+    begin = int(tips[-1]) if len(tips) else down
+    calm = np.convolve(((np.abs(v) <= 0.05) & (np.abs(pitch) <= 1.5)).astype(float), np.ones(50), mode="full")[49:]   # calm[k] = 50: so it is from k on for a quarter of a second
+    stands = np.nonzero(calm[deepest:] >= 50)[0]
+    upright = deepest + int(stands[0]) if len(stands) else len(v)
+    return {"fell": bench.fell(log), "over": False, "stops": max(0, upright - begin) * DT, "stops_from": float(v[begin]), "s": end * DT, "up": up * DT, "brake": (end - down) * DT, "top": top, "peak": float(v.max()), "lean": float(-pitch[down:end + 40].min()) if end > down else 0.0,
             "lean_up": float(pitch[:up + 40].max()), "past": float(100 * (way.max() - goal)), "off": float(100 * (rest - goal)), "busy": busy * DT, "ends": float(100 * (way[-1] - goal))}
 
 
