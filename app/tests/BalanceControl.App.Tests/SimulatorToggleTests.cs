@@ -40,9 +40,9 @@ public sealed partial class SimulatorToggleTests
         var robot = transports.Simulator.Unicycle!;
         var bike = transports.Simulator.Bike;
 
-        var firmware = Button("Open firmware 3.0.0", page);
+        var firmware = Button("Open firmware 3.5.0", page);
         Press(firmware);
-        Assert.Equal(312, robot.FirmwareVersion);
+        Assert.Equal(350, robot.FirmwareVersion);
         Press(firmware);
         Assert.Equal(0, robot.FirmwareVersion);
 
