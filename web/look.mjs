@@ -779,6 +779,21 @@ try {
       await picture(`algorithm-phone-${colours}`);
     }
     check(await page('Promise.all([...document.images].map(async i => { i.loading = "eager"; await i.decode(); return i.naturalWidth > 0; })).then(all => all.every(Boolean))'), 'every picture is there');
+    // F25: a browser without WebGL. The robot is drawn flat, one line says so, and a push still moves it and the plots.
+    const before = errors.length;
+    const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `HTMLCanvasElement.prototype.getContext = (get => function (kind, ...rest) { return /webgl/i.test(kind) ? null : get.call(this, kind, ...rest); })(HTMLCanvasElement.prototype.getContext);` });
+    await open(1280, 900, false, 'dark');
+    const ink = id => page(`(() => { const c = document.getElementById('${id}'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; })()`);
+    const hint = await page('document.querySelector("#push .picture .hint").textContent');
+    check(/^No WebGL in this browser/.test(hint), `without WebGL the algorithm's page says so in one line: "${hint}"`);
+    await page('document.getElementById("push-title").scrollIntoView()');
+    await wait(1);
+    const still = await ink('robot');
+    await press('[data-push="1,0"]');
+    await wait(1.5);
+    check(still > 500 && await ink('robot') > 500 && await page('document.getElementById("status").textContent !== ""') && errors.length === before, 'the robot is drawn flat, a push is taken, and there is no error');
+    await picture('algorithm-flat');
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
   } else if (!part.startsWith('app')) {
     await screen(1280, 900);
     await theme('dark');

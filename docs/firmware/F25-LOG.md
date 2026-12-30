@@ -117,6 +117,7 @@ in 100 in the fast patterns, most of it two weak robots that also fail under set
 2. The leg in 3.5 s (3.9 and 4.2), the stop in 0.5 s (0.6), 0.65 m/s (0.56).
 3. The cause of the early push is narrowed, not proven, and nothing is mended (part 3).
 4. The floor: flight 10's blocks fit 3.3 m by 1.0 m in the middle robot; which ones do not in 9 of 10 stands in the plan.
-5. Part 6: the algorithm page still needs WebGL (VERIFY.md does say now that a slow computer needs over 10 minutes).
+5. Part 6 is done: without WebGL the algorithm page draws the robot flat (its lean sideways and front to back) and says so in one line; pushes, plots and the curve work
+   (`web/look.mjs`, `demo:algorithm`, checks it). VERIFY.md says that a slow computer needs over 10 minutes.
 6. Past its place: 2.4 cm in the middle robot, but 10.5 cm in one of ten on flight 9's numbers (the goal: 5 cm).
 7. Set 5 is not looked at on the older model (the pages' robot), nor at a wall.
