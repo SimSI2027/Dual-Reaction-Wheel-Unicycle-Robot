@@ -55,7 +55,7 @@ DAY = {
 }
 
 
-# ---- Flight 10 (F25, firmware 3.4.0; docs/firmware/FLIGHT-10.md): three long runs, one start each, in blocks. The app's are TestPattern.cs, Flight10Day. ----
+# ---- Flight 10 (F25, firmware 3.4.0; F26: 3.5.0's; docs/firmware/FLIGHT-10.md): three long runs, one start each, in blocks. The app's are TestPattern.cs, Flight10Day. ----
 # A block is said aloud, stands 2 s, tells its laws and its set, makes its moves and comes home: the place is put right before the next one begins.
 # In the app a run that a fall or a stop ended goes on at the next block once the robot is stood up; here a robot that falls is counted and its run ends.
 
@@ -76,6 +76,9 @@ TO_AND_FRO = [*STEP, *LAPS, *HOME, *STEP, *LAPS]
 SLALOM = [{"radius": 30}, roll(12, 0.6), {"arc": 45}, {"arc": -90}, {"arc": 90}, {"arc": -45}, PUSH, *HOME]
 CURVES = [x for r in (20, 15) for x in ({"radius": r}, roll(8, 0.7), {"arc": 90}, PUSH, *HOME)]
 EIGHT = [{"turn": 90}, {"dist": 7}, {"turn": -90}, roll(8, 0.3), {"arc": 360}, {"arc": -360}, *HOME]
+# Run B's eight (F26): a shorter step to the left and a shorter drive. Under set 6 a full circle is cut before it begins to what its wheels can pay (about 150 of 360 deg), the drive rolls out
+# where that leaves it, and with run A's eight the block was 114 cm wide to the left in 9 of 10 (the landing has 100).
+EIGHT_B = [{"turn": 90}, {"dist": 5}, {"turn": -90}, roll(6, 0.3), {"arc": 360}, {"arc": -360}, *HOME]
 CIRCLES = [x for r in (20, 15) for x in ({"radius": r}, {"turn": 90}, {"dist": 6}, {"turn": -90}, roll(10, 0.3), {"arc": 360}, *HOME)]
 SPOT = [{"turn": 90}, {"turn": -180}, {"turn": 90}, {"turn": 360}, {"turn": -360}]                              # calm for the drive's motor between two fast blocks
 ORDERS = orders(5)[3:-2]                                                                                          # flight 9's orders, without their beginning and their way home
@@ -83,15 +86,13 @@ RIDE = [roll(28, 1.6), PUSH, {"rolled": 1}, roll(-28, 1.6), *HOME, *SLALOM, {"tu
         roll(40, 2.2), roll(-10, 1.0), PUSH, *HOME]                # (without the eight: with it the ride was 1.4 m wide in 9 of 10, and the landing is 1.3)
 
 
-def turning(hold: int) -> list[dict]:
-    return block(f"turning, set {hold}", 2, 3, hold, *SLALOM, *CURVES)
-
-
 FLIGHT10 = {
     "A: at speed": [{"stand": 2}, *block("hard stops", 1, 3, 5, *STOPS), *block("turns on the spot", 3, 1, 5, *SPOT), *block("to and fro", 1, 3, 5, *TO_AND_FRO),
                     *block("the slalom", 2, 3, 5, *SLALOM, *SLALOM, *SLALOM), *block("tight curves", 2, 3, 5, *CURVES, *CURVES), *block("turns on the spot", 3, 1, 5, *SPOT),
                     *block("the eight", 3, 3, 5, *EIGHT, *EIGHT), *block("circles", 1, 3, 5, *CIRCLES), {"stand": 1}],
-    "B: old and new": [{"stand": 2}, *[x for hold in (5, 4, 4, 5) for x in block(f"orders, set {hold}", 3, 3, hold, *ORDERS)], *[x for hold in (5, 4, 4, 5) for x in turning(hold)], {"stand": 1}],
+    # F26 (3.5.0; the owner: "run B flies set 5 and set 6 in pairs (5, 6, 6, 5) on the slalom, tight curves and the eight"). Until then: the orders and the turning under sets 5, 4, 4, 5.
+    "B: the rules and the law": [{"stand": 2}, *[x for hold in (5, 6, 6, 5) for x in (*block(f"the slalom, set {hold}", 2, 3, hold, *SLALOM, *SLALOM), *block(f"tight curves, set {hold}", 2, 3, hold, *CURVES),
+                                                                                      *block(f"the eight, set {hold}", 3, 3, hold, *EIGHT_B))], {"stand": 1}],
     "C: the free ride": [{"stand": 2}, *[x for k in range(5) for x in (*block("the ride", 2, 3, 5, *RIDE), *(block("turns on the spot", 3, 1, 5, *SPOT) if k < 4 else []))], {"stand": 1}],
 }
 

@@ -9,7 +9,7 @@ namespace BalanceControl.Core.Tests;
 /// </summary>
 public sealed class Flight10RehearsalTests(ITestOutputHelper output)
 {
-    private const int Version = UnicycleFirmware.FirstThatRides;
+    private const int Version = UnicycleFirmware.FirstWithArcLaw;
 
     private FlightDayRig Day(IReadOnlyList<TestPattern>? list = null, int version = Version) => new(output, version, list ?? TestPattern.Flight10Day);
 
@@ -21,11 +21,10 @@ public sealed class Flight10RehearsalTests(ITestOutputHelper output)
     public void The_day_is_three_long_runs_in_blocks()
     {
         Assert.Equal(["Flight 10: run A, at speed", "Flight 10: run B, old and new", "Flight 10: run C, the free ride"], TestPattern.FlightDay.Select(p => p.Name));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { HasBlocks: true, FirstVersion: 340, CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval }
+        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { HasBlocks: true, FirstVersion: 350, CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval }
             && p.RunLimit == TimeSpan.FromSeconds(720) && p.Place!.StartsWith("back right", StringComparison.Ordinal), p.Name));
         Assert.Equal(["hard stops", "turns on the spot", "to and fro", "the slalom", "tight curves", "turns on the spot", "the eight", "circles"], BlocksOf(TestPattern.Flight10AtSpeed));
-        Assert.Equal(["orders, the new set", "orders, the old set", "orders, the old set", "orders, the new set", "turning, the new set", "turning, the old set", "turning, the old set", "turning, the new set"],
-            BlocksOf(TestPattern.Flight10OldAndNew));
+        Assert.Equal([.. new[] { 5, 6, 6, 5 }.SelectMany(set => new[] { $"the slalom, set {set}", $"tight curves, set {set}", $"the eight, set {set}" })], BlocksOf(TestPattern.Flight10OldAndNew));
         Assert.Equal(["the ride", "turns on the spot", "the ride", "turns on the spot", "the ride", "turns on the spot", "the ride", "turns on the spot", "the ride"], BlocksOf(TestPattern.Flight10FreeRide));
         Assert.All(TestPattern.Flight10DayAgain, p => Assert.Same(TestPattern.Flight10FreeRide, p)); // then on until the battery is low
 
@@ -49,13 +48,13 @@ public sealed class Flight10RehearsalTests(ITestOutputHelper output)
             Assert.Null(run.NextBlock(run.Steps.Count - 1));
         }
 
-        // Old and new in mixed pairs: new, old, old, new; the same moves in each of a pair.
+        // Old and new in mixed pairs (F26): set 5, set 6, set 6, set 5; the same slalom, curves and eight under each.
         static int[] Sets(TestPattern p) => [.. p.Steps.Where(s => s.Action == PatternAction.Hold).Select(s => s.Amount)];
-        Assert.Equal([5, 4, 4, 5, 5, 4, 4, 5], Sets(TestPattern.Flight10OldAndNew));
+        Assert.Equal([5, 5, 5, 6, 6, 6, 6, 6, 6, 5, 5, 5], Sets(TestPattern.Flight10OldAndNew));
         Assert.All(Sets(TestPattern.Flight10AtSpeed).Concat(Sets(TestPattern.Flight10FreeRide)), set => Assert.Equal(5, set));
 
-        // Nothing older than 3.4.0 flies them; flight 9's are still there to be chosen.
-        using var older = Day(version: UnicycleFirmware.FirstThatAnswers);
+        // Nothing older than 3.5.0 flies them (3.4.0 has no set 6); flight 9's are still there to be chosen.
+        using var older = Day(version: UnicycleFirmware.FirstThatRides);
         Assert.False(older.Safety.BeginFlight(TestPattern.FlightDay).Success);
         Assert.Equal(TestPattern.Flight9Day.Skip(3), TestPattern.FlightFrom("Flight 9: to and fro").List);
         Assert.Equal(TestPattern.Flight10Day.Skip(1), TestPattern.FlightFrom("Flight 10: run B, old and new").List);

@@ -1072,3 +1072,19 @@ the owner only stands the robot up"; "The app's lean stop no longer cuts in befo
   (21°): the robot's own stop there is 20° while it brakes and 15° otherwise, so the robot's comes first in both cases. Why 7 and not "no stop": a robot whose own stop failed
   is still switched off by the app one degree later. By hand and in older patterns nothing changes.
 - **Not done**: the app does not say note 29 (the lean the robot read); the page of the app in the browser does not have flight 10.
+
+## 76. Flight 10's run B flies the rules against the law (2026-12-30)
+
+The owner's order F26: "FLIGHT 10 becomes 3.5.0's: the same three long runs, but run B flies set 5 and set 6 in pairs (5, 6, 6, 5) on the slalom, tight curves and the
+eight." Built in F26 for firmware 3.5.0 (row 31 of [APP-CHANGES](../firmware/APP-CHANGES.md)); tried in `Flight10RehearsalTests` on the app's simulator, not on a robot.
+
+- **Set 6** is the hold's set whose arcs are steered by a plan and a law ([CT-52](../firmware-spec/03-control.md)). The frame `79 78 67 01 06` exists since 3.1.1; with the
+  algorithm's firmwares the app sends a set only if that firmware has it, so set 6 goes out only after a 3.5.0 or later was read in the same connection.
+- **Flight 10's three patterns are made for 3.5.0** (`UnicycleFirmware.FirstWithArcLaw`): with 3.4.0, which has no set 6, "Fly the day" says why it cannot start.
+- **Run B** is twelve blocks: for set 5, 6, 6 and 5 the slalom (two laps), tight curves (20 and 15 cm) and the eight, each said with its set ("the slalom, set 6"). Why in
+  pairs that mirror each other: what drifts over ten minutes (the wheels' winding, the battery, the motors' heat) then counts for both sets alike. Until F26 run B flew the
+  orders and the turning under sets 5 and 4; set 4 is still there by hand (`67 01 04`).
+- **Run B's eight is smaller than run A's**: a step of 26 cm to the left and a drive of 31 cm (36 and 42 in run A). Under set 6 a full circle is cut before it begins to
+  what its wheels can pay, the drive rolls out where that leaves it, and with run A's eight the block was 114 cm wide to the left in 9 of 10 simulated robots, on a landing
+  that has 100.
+- **Not done**: the app does not say when an arc was cut (note 5) or note 29; the page of the app in the browser does not have flight 10.

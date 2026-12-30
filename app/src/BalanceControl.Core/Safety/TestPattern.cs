@@ -806,12 +806,12 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     public static IReadOnlyList<TestPattern> Flight9DayAgain { get; } = [.. Enumerable.Repeat(Flight9Wild, 15).SelectMany(wild => wild)];
 
-    // ---- flight 10: open firmware 3.4.0 (the owner's order F25, 2026-12-29): three long runs, one start each, in blocks (docs/firmware/FLIGHT-10.md; the same steps as algorithm/live/day.py, FLIGHT10) ----
+    // ---- flight 10: open firmware 3.5.0 (the owner's orders F25, 2026-12-29, and F26, 2026-12-30): three long runs, one start each, in blocks (docs/firmware/FLIGHT-10.md; the same steps as algorithm/live/day.py, FLIGHT10) ----
 
     private const string RightMetre = "back right, 40 centimetres from the wall, half a metre in front of the wall behind";
 
     private static TestPattern OfFlight10(string name, string place, IReadOnlyList<PatternStep> steps) =>
-        new($"Flight 10: {name}", LongRunLimit, 3, steps) { Approval = FlightApproval, OfFlight4s = true, FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstThatRides, Place = place };
+        new($"Flight 10: {name}", LongRunLimit, 3, steps) { Approval = FlightApproval, OfFlight4s = true, FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstWithArcLaw, Place = place };
 
     /// <summary>A block: its name is said, it stands 2 s, tells its laws and its set, makes its moves and comes home, so that the place is put right before the next one.</summary>
     private static PatternStep[] Block10(string name, int turns, int drives, int set, params PatternStep[] moves) =>
@@ -833,13 +833,13 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     private static readonly PatternStep[] Eight10 = [Turn(90), Way(7), Turn(-90), Roll(8), Arc(360), Arc(-360), .. Home10];
 
+    /// <summary>Run B's eight (F26): a shorter step to the left and a shorter drive. Under set 6 a full circle is cut before it begins to what its wheels can pay, the drive rolls out where that leaves it, and with run A's eight the block was 114 cm wide to the left in 9 of 10 simulated robots (the landing has 100).</summary>
+    private static readonly PatternStep[] Eight10B = [Turn(90), Way(5), Turn(-90), Roll(6), Arc(360), Arc(-360), .. Home10];
+
     private static readonly PatternStep[] Circles10 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Radius(cm), Turn(90), Way(6), Turn(-90), Roll(10), Arc(360) }.Concat(Home10))]; // (a step to the left first: a circle that its wheels cut short rolls out to the right)
 
     /// <summary>Calm for the drive's motor between two fast blocks.</summary>
     private static readonly PatternStep[] Spot10 = Turns(90, -180, 90, 360, -360);
-
-    /// <summary>Flight 9's orders, without their beginning and their way home.</summary>
-    private static readonly PatternStep[] Orders10 = Orders9(5)[4..^2];
 
     /// <summary>The tricks in one: a leg there and back, the slalom, a full turn on the spot, a tight curve, a hard stop.</summary>
     private static readonly PatternStep[] Ride10 =
@@ -856,11 +856,21 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         .. Block10("the eight", 3, 3, 5, [.. Eight10, .. Eight10]), .. Block10("circles", 1, 3, 5, Circles10), Stand(1),
     ]);
 
-    /// <summary>Run B, old and new in mixed pairs (new, old, old, new): the same orders, then the same slalom and curves, under set 5 and under 3.3.0's set 4. About 10 minutes.</summary>
+    /// <summary>
+    /// Run B, old and new in mixed pairs (the owner's order F26: "run B flies set 5 and set 6 in pairs (5, 6, 6, 5) on the slalom, tight curves and the eight"): the same
+    /// slalom, curves and eight under set 5, whose arcs are steered by rules, and under 3.5.0's set 6, whose arcs are under the law. About 10 minutes.
+    /// (Until F26: the orders and the turning under set 5 and 3.3.0's set 4.)
+    /// </summary>
     public static TestPattern Flight10OldAndNew { get; } = OfFlight10("run B, old and new", RightMetre,
     [
-        Stand(2), .. new[] { 5, 4, 4, 5 }.SelectMany(set => Block10(set == 5 ? "orders, the new set" : "orders, the old set", 3, 3, set, Orders10)),
-        .. new[] { 5, 4, 4, 5 }.SelectMany(set => Block10(set == 5 ? "turning, the new set" : "turning, the old set", 2, 3, set, [.. Slalom10, .. Curves10])), Stand(1),
+        Stand(2),
+        .. new[] { 5, 6, 6, 5 }.SelectMany(set => (PatternStep[])
+        [
+            .. Block10(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the slalom, set {set}"), 2, 3, set, [.. Slalom10, .. Slalom10]),
+            .. Block10(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"tight curves, set {set}"), 2, 3, set, Curves10),
+            .. Block10(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the eight, set {set}"), 3, 3, set, Eight10B),
+        ]),
+        Stand(1),
     ]);
 
     /// <summary>Run C, the free ride: every trick four times over, turns on the spot between. About 10 minutes; flown again and again until the battery is low.</summary>

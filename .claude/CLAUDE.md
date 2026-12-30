@@ -273,6 +273,15 @@ are about the bike; for the unicycle:
   **Flight 10's patterns** (`docs/firmware/FLIGHT-10.md`, `TestPattern.Flight10Day`): run A at speed (hard stops, to and fro, the slalom, tight curves, the eight, circles, turns on the spot in between), run B old and new (sets 5, 4, 4, 5,
   the same orders and the same turning), run C the free ride, flown again until the battery no longer arms; each begun "back right, 40 centimetres from the wall, half a metre in front of the wall behind", every block said aloud and ended with "come home",
   under the rules of every flight pattern. Flight 10 is flown with 3.4.0 or later; flight 9's patterns stay in the list.
+- **Open firmware 3.5.0, arcs under the law, and flight 10's run B** (the owner's order F26, 2026-12-30; built in F26, not on the robot until flight 10 writes it; `docs/firmware/F26-LOG.md`).
+  His words: "TURNING UNDER THE LAW: firmware 3.5.0, a new set 6." "Set 6 is on after switch-on only if it beats set 5; otherwise ship it as a choice and say so. Sets 1, 4 and 5 stay tick for
+  tick. Sets 0, 2 and 3 may go ... No stop changes." "FLIGHT 10 becomes 3.5.0's: the same three long runs, but run B flies set 5 and set 6 in pairs (5, 6, 6, 5) on the slalom, tight curves and
+  the eight. Every block within the landing for 9 in 10."
+  **How F26 read them** (until the owner says otherwise). **No new frame.** The hold's **set 6** is set 5 with its arcs (a turn asked while a drive rolls at 0.2 m/s or more) steered by a plan
+  and a law; `67 01 SS` takes 0 to 6 with 3.5.0, and the app sends `67 01 06` only after a 3.5.0 or later was read in the same connection. **Set 5 is still the set after switch-on**: simulated,
+  set 6 beats it in the slalom and the curves and falls more often in the fast eight. Sets 0 to 5 are 3.4.0's tick for tick; none was removed. Every stop is as it was; the app's limits are 3.4.0's.
+  **Flight 10's patterns are made for 3.5.0** (`docs/firmware/FLIGHT-10.md`, `TestPattern.Flight10Day`): runs A and C as in F25, under set 5; run B with set 5, 6, 6 and 5 the slalom, tight
+  curves and the eight, each block said with its set; under the rules of every flight pattern and of a run in blocks. Flight 10 is flown with 3.5.0 or later.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.

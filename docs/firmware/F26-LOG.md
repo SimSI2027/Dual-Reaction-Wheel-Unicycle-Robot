@@ -132,16 +132,16 @@ out further to the left (114 cm in 9 of 10 with run A's eight, and the landing h
 
 | Block | ahead | behind | left | right |
 |---|---|---|---|---|
-| The slalom, set 5 | 267 and 263 | 7 | 59 and 49 | 21 and 14 |
-| The slalom, set 6 | 244 and 241 | 7 | 54 and 53 | 23 and 31 |
-| Tight curves, set 5 | 67 and 70 | 7 | 65 and 66 | 13 and 11 |
-| Tight curves, set 6 | 63 and 59 | 8 | 69 and 69 | 11 and 9 |
+| The slalom, set 5 | 274 and 264 | 7 | 57 and 56 | 19 and 18 |
+| The slalom, set 6 | 245 and 244 | 8 and 7 | 49 and 47 | 27 and 29 |
+| Tight curves, set 5 | 69 and 70 | 6 and 7 | 63 and 65 | 14 and 11 |
+| Tight curves, set 6 | 64 and 59 | 6 and 5 | 74 and 72 | 12 and 10 |
 | The eight, set 5 | 58 and 48 | 29 and 33 | 86 and 75 | 20 and 27 |
 | The eight, set 6 | 62 and 67 | 13 and 8 | **99 and 97** | 10 and 10 |
 
 Every block is within 3.3 m ahead and 1.0 m to the left for 9 in 10; the eight under set 6 has 1 to 3 cm to spare, and the worst robots go to 1.2 m. The run takes
-626 and 588 s in the middle (9 in 10: 674 and 668); 1 robot in 32 on each judge runs into the 720 s in its last block. It fell 0 and 4 times in 32 runs, 3 of the 4
-in an eight.
+626 and 588 s in the middle (9 in 10: 674 and 668); 2 and 1 robots in 32 run into the 720 s in their last blocks. It fell 0 and 4 times in 32 runs: on `play9` three
+times under set 6 (a curve, the slalom, the eight) and once under set 5 (the slalom).
 
 ## 7. What is law, what is a rule, what is flown, what is simulated
 

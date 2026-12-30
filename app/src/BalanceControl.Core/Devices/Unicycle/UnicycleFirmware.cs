@@ -196,6 +196,12 @@ public static class UnicycleFirmware
     /// </summary>
     public const int FirstThatRides = 340;
 
+    /// <summary>
+    /// Open firmware 3.5.0 (the owner's order F26, 2026-12-30): the hold's set 6, set 5 with its arcs steered by a plan and a law; set 5 is still on after switch-on, and
+    /// sets 0 to 5 are 3.4.0's. Flight 10 is flown with nothing older: its run B flies sets 5 and 6 in pairs. No frame is new.
+    /// </summary>
+    public const int FirstWithArcLaw = 350;
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
