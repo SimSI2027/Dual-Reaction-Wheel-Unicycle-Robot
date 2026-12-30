@@ -125,6 +125,7 @@ def one(task: tuple) -> dict:
     rng = np.random.default_rng(880000 + number)
     way = 1.0 if rng.uniform() < 0.5 else -1.0                 # this chip's bias rises or falls as it warms
     state = {"k": 0, "heading": [], "scale": scale / 4000.0}
+    dither = np.random.default_rng(990000 + number)
 
     class Gyro(new_world.World):
         def _imu(self):
@@ -133,7 +134,8 @@ def one(task: tuple) -> dict:
             drift = way * WARM_RATE * warm * (1.0 - math.exp(-max(0.0, t - fly.GO - LIES) / WARM_TAU))      # (it warms from the first start on, through runs and rests alike)
             turn = self.s["wps"] * 16.4
             # the sensor's third axis is the body's z in the simulated sensor (shim.c: roll axis 0, pitch axis 1): its count gets the drift and the scale
-            out[2] = int(max(-32768, min(32767, round(out[2] + drift + state["scale"] * turn))))
+            # (whole counts, as the sensor gives them: rounded by chance, so that a part of a count is there in the mean)
+            out[2] = int(max(-32768, min(32767, out[2] + math.floor(drift + state["scale"] * turn + dither.uniform()))))
             return out
 
     tick = fw.tick

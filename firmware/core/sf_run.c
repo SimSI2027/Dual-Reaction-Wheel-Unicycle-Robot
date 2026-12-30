@@ -283,7 +283,7 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
     int32_t drive = abs32(in->drive);
     bool drive_fast = in_a_row(&s->n_drive_fast, drive > SF5_FAST, SF5_FAST_TICKS);
     bool drive_high = in_a_row(&s->n_drive_high, drive > SF5_HIGH, SF5_HIGH_TICKS);
-    bool drive_cmd = in_a_row(&s->n_drive_cmd, abs32(in->cmd_drive) >= DRIVE_CMD_MAX, SF5_CMD_TICKS);
+    bool drive_cmd = in_a_row(&s->n_drive_cmd, abs32(in->cmd_drive) >= (in->cmd_drive_max > 0 ? in->cmd_drive_max : DRIVE_CMD_MAX), SF5_CMD_TICKS);
     bool in_vain = drive_in_vain(s, in);
 
     bool battery = in_a_row(&s->n_battery, in->battery_mv < SF2_STOP_MV, SF2_TICKS);

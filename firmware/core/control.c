@@ -1796,6 +1796,41 @@ static void learn_drive(float motor, float friction)
 #endif
 static bool lost_stops;
 
+/* 3.6.0 (F27, CT-54; algorithm/room.py, docs/ALGORITHM.md chapter 9): room to catch itself. A body that leans by q deg and tips at r deg/s is caught only by a wheel
+   that gains dv = (w q + r)(1 + w tau) / c of speed: th'' = w2 th - c v', the part of the fall that grows is th + th'/w, a gain of speed dv takes dv c / w off it, and a
+   motor that answers after tau has let it grow by 1 + w tau meanwhile. What the wheel can gain is what its motor has left: top speed less the speed it has. Flight 10 fell
+   twice for it (and the simulated robot with flight 10's numbers the same way): at the end of an arc the plan's top speed went from 31 to 42 counts a tick, the plan sped
+   up at 30 /s, the body tipped 4 to 5 deg forward for it at 0.42 m/s, the catch of that lean alone needed 0.64 m/s and the command stood at 6,000; a third of a second
+   later the leg's hard brake began, which first runs the wheel further ahead. Set 7:
+   - the top speed of a plan is the speed the wheel reaches at DRIVE_CMD_CATCH, by this robot's own motor as it learned it rolling (the battery is in that), less
+     ROOM_DV, what the catch of ROOM_LEAN and ROOM_TIPS takes;
+   - a plan gains speed only as fast as the lean that goes with it fits into what is left below that (a x (1 + w tau) / w counts a tick for a /s), so it comes up to
+     its top speed without a corner; what the body leans beyond the plan's own lean comes off as well;
+   - a brake begins only as hard as the wheel can run ahead for it below DRIVE_CMD_MAX, a body that still falls forward first: it gets harder as the wheel slows down;
+   - the command itself may go beyond DRIVE_CMD_MAX, up to DRIVE_CMD_CATCH, only while the body falls the way the wheel is pushed (the owner, F27: "ONLY to catch a
+     fall, never for a planned speed"): ROOM_OPENS PWM for each count a tick the catch needs. SF-5's clause for a command at its limit counts the limit of that tick. */
+#define ROOM_W            6.6f        /* 1/s: how fast a fall grows (w2 = 44.5, flights 6 to 10) */
+#define ROOM_PER_FALL     0.375f      /* counts a tick for each deg/s of w q + r: (1 + w tau) / c, tau = 0.146 s, c = 5.24 deg/s2 per count a tick per s */
+#define ROOM_RATE         3.36f       /* 1/s: w / (1 + w tau): so many counts a tick per s of plan for each count a tick of room */
+#define ROOM_LEAN         4.0f        /* deg and ... */
+#define ROOM_TIPS         15.0f       /* ... deg/s: the fall that must always be caught (flight 10: 4 to 4.5 deg forward) */
+#define ROOM_DV           ((ROOM_W * ROOM_LEAN + ROOM_TIPS) * ROOM_PER_FALL) /* 15.5 counts a tick, 0.21 m/s */
+#ifndef ROOM_DOWN_LEAST
+#define ROOM_DOWN_LEAST   10.0f       /* counts a tick per s: a brake is never gentler than this (a wall may be ahead) */
+#endif
+#define ROOM_OPENS        250.0f      /* PWM beyond DRIVE_CMD_MAX for each count a tick the catch needs beyond ROOM_FROM */
+#define ROOM_FROM         2.0f        /* counts a tick */
+#define ROOM_CALMS        0.1f        /* the share of a tick's need that is taken (the rate's noise is 5 deg/s) */
+static struct { float need; int32_t limit; } catches = {0.0f, DRIVE_CMD_MAX};
+int32_t control_drive_limit(void) { return catches.limit; }
+static float room_top(void) { return DRIVE_SPEED_PER_PWM * c.strength * ((float)DRIVE_CMD_CATCH - ANS_FRICTION) - ROOM_DV; }
+
+#ifdef FW_PEEK /* only in the simulation (algorithm/room.py): what the plan was about in the last tick */
+static float peek[12];
+void control_peek(float *out);
+void control_peek(float *out) { memcpy(out, peek, sizeof peek); }
+#endif
+
 static float other_goal(const view_t *v, float goal, float *up)
 {
     const uint8_t dv = variant.drive;
@@ -1816,6 +1851,7 @@ static float other_goal(const view_t *v, float goal, float *up)
         if (control_answers()) {
             const float fast = fminf((float)SF5_HIGH, DRIVE_SPEED_PER_PWM * c.strength * ((float)DRIVE_CMD_MAX - ANS_FRICTION));
             top = fminf(top, fmaxf(SPEED_TOP, fast - (!c.bold ? ANS_RESERVE_OLD : ride_knows() ? RIDE_RESERVE : ANS_RESERVE)));
+            if (control_seven() && c.bold) { top = fminf(top, fmaxf(SPEED_TOP, room_top())); } /* 3.6.0 (CT-54) */
             top = fminf(top, fmaxf(ANS_DEEP_LEAST, top - (control_rides() ? RIDE_DEEP_SLOWS : ANS_DEEP_SLOWS) * fmaxf(0.0f, fabsf(v->common) - (control_rides() ? RIDE_DEEP : ANS_DEEP))));
         }
         /* The wheel runs ahead of its plan when the body needs it, and SF-5 ends the run at 25 counts a tick for half a second: what the wheel
@@ -2034,12 +2070,13 @@ float control_law[16];
    3.1.2 (F22, flight 8: "smooth as flight 6"): the firm hold was on from a turn's order to its end, and it hopped wherever the body did not sweep: jagged
    standing seconds 18 of 30 while the wheels wound up and 23 of 40 while they were let down, 8 of 43 in the sweep. So `turn` 0 is firm only in the sweep
    itself; set 3 stays as flight 7 flew it (1: from the order to the end). The lab on the robot chose set 1: it is the firmware's own after switch-on. */
+/* 3.6.0 (F27, for room in flash): what was the same in every row since 3.2.0 is no longer in the table: the standing hold's share of gain 8 beyond PLACE_NEAR counts
+   (HOLD_PLACE), of gain 7 (HOLD_SPEED), the most a kick may be, of gain 9 (HOLD_KICK), a push at a standing wheel that does not grow, and the firm hold only while the
+   body sweeps. The same numbers, tick for tick (algorithm/live/same.py). */
+#define HOLD_PLACE        1.0f
+#define HOLD_SPEED        1.0f
+#define HOLD_KICK         1.6f
 typedef struct {
-    float place, near;   /* standing: times gain 8 beyond `near` counts from its place */
-    float speed;         /* standing: times gain 7 */
-    float kick;          /* standing: the most a kick may be, of gain 9 */
-    bool  grows;         /* standing: a push at a wheel that stands grows (STUCK_GROWS, KICK_UP) when the body leans or tips, as in a turn */
-    uint8_t turn;        /* the firm hold of 3.0.0: 0 while the body sweeps (3.1.2); 1 from a turn's order to its end; 2 never */
     bool  hum;           /* 3.1.1: see above */
     bool  answers;       /* 3.3.0 (F24, the owner: "the robot must never ignore a command because it is busy balancing"): every order is taken in its tick and the newest
                             wins; no wait, no leash, no let-down before a move; what limits it is what the motors have left (algorithm/live/edge.py; ANS_RESERVE, ANS_DEEP, ANS_ARC_STANDS, ANS_ROUND) */
@@ -2054,14 +2091,14 @@ typedef struct {
 /* 3.2.0 (F23, the owner's order: "keep the sets 0 and 1 to compare with and take the others out for space"): the sets 2 to 6 of 3.1.2 (2.9.4 throughout,
    3.0.0 as flown, half as firm, the simple law with and without the hum) are gone, and the simple law with them. Sets 2 and 3 are the algorithm. */
 static const hold_t HOLDS[HOLD_SETS] = {
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false, false, false, false, false},/* 0: the quiet stand of 2.9.4, firm in a sweep */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false, false, false, false, false}, /* 1: ... with the hum (flight 8's lab chose it) */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false, true, false, false, false}, /* 2: the algorithm */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false, true, false, false, false},  /* 3: the algorithm with the hum */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, false, false, false},  /* 4: the algorithm that always answers */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, false, true, false},   /* 5: ... that brakes by leaning, and ends an arc on its heading (3.4.0) */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, true, true, false},    /* 6: ... and turns under the law (3.5.0) */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, true, true, true},     /* 7: ... keeps room to catch itself, keeps its direction, and every arc is under the law (3.6.0) */
+    {false, false, false, false, false, false},/* 0: the quiet stand of 2.9.4, firm in a sweep */
+    {true, false, false, false, false, false}, /* 1: ... with the hum (flight 8's lab chose it) */
+    {false, false, true, false, false, false}, /* 2: the algorithm */
+    {true, false, true, false, false, false},  /* 3: the algorithm with the hum */
+    {false, true, true, false, false, false},  /* 4: the algorithm that always answers */
+    {false, true, true, false, true, false},   /* 5: ... that brakes by leaning, and ends an arc on its heading (3.4.0) */
+    {false, true, true, true, true, false},    /* 6: ... and turns under the law (3.5.0) */
+    {false, true, true, true, true, true},     /* 7: ... keeps room to catch itself, keeps its direction, and every arc is under the law (3.6.0) */
 };
 #ifndef ALG_LEAN_MOST
 #define ALG_LEAN_MOST     6.0f        /* deg from where the algorithm finds the balance point, front to back or sideways: beyond, the old law has the robot back ... */
@@ -2130,9 +2167,12 @@ static const hold_t HOLDS[HOLD_SETS] = {
 #define HUM_BELOW         3.0f        /* counts a tick of the motor */
 #define HOLD_EASES        10.0f       /* a second: so fast the hold on the place changes (5 to 1 in 0.4 s) */
 #ifndef HOLD_FIRST
-#define HOLD_FIRST        5u          /* the set after switch-on, and until the lab or the app chooses another (3.4.0, the owner: "a set of its own, on after switch-on"; until 3.3.0: 1).
+#define HOLD_FIRST        7u          /* the set after switch-on, and until the lab or the app chooses another (3.4.0, the owner: "a set of its own, on after switch-on"; until 3.3.0: 1).
                                          3.5.0 (F26; the owner: "set 6 is on after switch-on only if it beats set 5; otherwise ship it as a choice and say so"): it stays 5. Simulated, set 6
-                                         beats it in the arcs, the slalom and the curves, and falls more often in the fast eight on one of the two judges (5 of 48 for 1) */
+                                         beats it in the arcs, the slalom and the curves, and falls more often in the fast eight on one of the two judges (5 of 48 for 1).
+                                         3.6.0 (F27; the owner: "set 7 is on after switch-on if it beats set 5 by the numbers"): it is 7. Simulated with flight 10's numbers, 48 robots
+                                         each (algorithm/live/turns.py): arcs within 4 deg 94 in 100 for 90 in the slalom, 93 for 66 with a push, 94 for 85 to 87 in the curves; falls
+                                         in the slalom 0 for 2 and 0 for 7; circles and the eight are set 5's own (the rules), 36 to 41 in 100 for 43 to 45 */
 #endif
 static struct { uint8_t set; float place, near, speed; bool told, up; float hum; } grip; /* (up, hum: the hum's side, and what it adds in this tick) */
 
@@ -2211,7 +2251,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const float limit = (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille;
     const bool moving = c.speed != 0.0f;
     const hold_t *hs = &HOLDS[grip.set];
-    const bool firm_turn = hs->turn == 0u ? turn_sweeps() : hs->turn == 1u && control_turning();
+    const bool firm_turn = turn_sweeps(); /* (3.6.0: every set that is left has this, see HOLD_PLACE) */
     const float told = 0.1f * (float)v->belt[BELT_SLACK], step = (float)v->belt[BELT_STEP];
     if (!learnt.known || told != learnt.told) { learnt.told = learnt.slack = told; learnt.known = true; } /* 3.0.0: page 6 is where the learning begins */
     const float slack = learnt.slack;
@@ -2227,10 +2267,10 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     }
     follow_belt(v->drive, slack);
     /* 3.1.0: the hold of this tick. A drive has 3.0.0's hold on its speed, as flown (no second of flight 7's 376 in a drive shook). */
-    grip.place = towards(grip.place, !taut ? 1.0f : firm_turn ? PLACE_FIRM : hs->place, HOLD_EASES * DT);
-    grip.near = firm_turn || !taut ? PLACE_NEAR : hs->near;
-    grip.speed = towards(grip.speed, !taut ? 1.0f : firm_turn || moving ? SPEED_FIRMER : hs->speed, HOLD_EASES * DT);
-    c.kick_most = !taut || firm_turn || moving ? KICK_MOST : hs->kick;
+    grip.place = towards(grip.place, !taut ? 1.0f : firm_turn ? PLACE_FIRM : HOLD_PLACE, HOLD_EASES * DT);
+    grip.near = PLACE_NEAR;
+    grip.speed = towards(grip.speed, !taut ? 1.0f : firm_turn || moving ? SPEED_FIRMER : HOLD_SPEED, HOLD_EASES * DT);
+    c.kick_most = !taut || firm_turn || moving ? KICK_MOST : HOLD_KICK;
     const float fastest = 0.5f * (fabsf(v->common) + fabsf(v->opposed));
     const float share = fminf(1.0f, fmaxf(0.0f, fmaxf((DR_FULL - fastest) / DR_OVER, (DR_STRAY - turn_strayed()) / DR_STRAYS)));
     c.may = towards(c.may, v->joy.drive_target == 0 ? 1.0f : share, (v->joy.drive_target == 0 ? 1.0f : DR_EASES) * DT);
@@ -2287,7 +2327,11 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     c.full = fabsf(c.drive) >= RIDE_CMD_FULL * limit ? (uint8_t)(c.full < 250u ? c.full + 1u : c.full) : (uint8_t)(c.full > 2u ? c.full - 2u : 0u);
     const float eased = c.full > RIDE_FULL ? fmaxf(RIDE_FULL_LEAST, 1.0f - (float)(c.full - RIDE_FULL) / RIDE_FULL_SPAN) : 1.0f;
     if (rides && c.speed != 0.0f && goal * c.speed <= 0.0f) { /* (a goal that is only lower, by the governor, the arc or the wheels' room, is come down to as ever: SPRINT_DOWN) */
-        c.plan_acc = towards(c.plan_acc, clampf(RIDE_NEAR * (goal - c.speed), ride_down() * eased), RIDE_JERK * DT);
+        /* 3.6.0 (CT-54), set 7: ... and a brake begins only as hard as the wheel can run ahead for it: a x (1 + w tau) / w counts a tick, below what the motor reaches at
+           DRIVE_CMD_MAX, and after what a body that still falls forward needs. It gets harder as the wheel slows down. */
+        const float can = !hs->seven ? ride_down() * eased
+                        : fminf(ride_down(), fmaxf(ROOM_DOWN_LEAST, (DRIVE_SPEED_PER_PWM * c.strength * ((float)DRIVE_CMD_MAX - ANS_FRICTION) - fabsf(v->drive_calm) - catches.need) * ROOM_RATE));
+        c.plan_acc = towards(c.plan_acc, clampf(RIDE_NEAR * (goal - c.speed), can), RIDE_JERK * DT);
     } else if (control_rides() && go.on && go.braked && !c.bold && !c.bumped && !c.stepping && !lost_stops && v->running && c.speed != 0.0f && goal * c.speed <= 0.0f) {
         /* ... and a hard brake in which the guard gave the robot to the old law goes on at RIDE_DOWN_OLD: at SPRINT_DOWN the leg ended 20 to 58 cm long (simulated) */
         c.plan_acc = towards(c.plan_acc, clampf(RIDE_NEAR * (goal - c.speed), RIDE_DOWN_OLD), RIDE_JERK * DT);
@@ -2316,7 +2360,9 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         /* ... and for a command that nears its end: a motor weaker than the plan thinks (the weakest of 48 simulated robots) ran at full command, the wheel fell behind,
            the body tipped on, and the start swung until it fell forward */
         const float room = fminf(1.0f, fmaxf(0.0f, (RIDE_CMD_FULL * limit - fabsf(c.drive)) / ((RIDE_CMD_FULL - RIDE_CMD_FROM) * limit)));
-        const float cap = ANS_UP * room * fminf(1.0f, fmaxf(0.0f, 1.0f - behind / RIDE_AHEAD_SPAN)), way = c.speed > 0.0f ? 1.0f : -1.0f;
+        /* 3.6.0 (CT-54), set 7: ... and a plan gains speed only as fast as the lean that goes with it fits into the room below its top speed */
+        const float fits = !hs->seven ? 1000.0f : fmaxf(0.0f, room_top() - fmaxf(fabsf(v->drive_calm), fabsf(c.speed))) * ROOM_RATE;
+        const float cap = fminf(fits, ANS_UP * room * fminf(1.0f, fmaxf(0.0f, 1.0f - behind / RIDE_AHEAD_SPAN))), way = c.speed > 0.0f ? 1.0f : -1.0f;
         if (goal * c.speed > 0.0f && way * c.plan_acc > cap) { c.plan_acc = towards(acc_was, way * cap, RIDE_WAIT_JERK * DT); }
     } else if (goal * c.speed > 0.0f && c.plan_acc * c.speed > 0.0f && fabsf(c.speed) - fabsf(v->drive_calm) > fmaxf(PLAN_AHEAD_LEAST, PLAN_AHEAD * fabsf(c.speed))) {
         c.plan_acc *= PLAN_WAITS;
@@ -2331,6 +2377,9 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         if (c.speed_lean != 0.0f || c.acc_led != 0.0f) { (void)alg_pitch_jerk(0.0f, 0.0f, 0.0f, 1.0f); }
         c.speed_lean = c.acc_led = c.place_led = c.jerk_led = 0.0f;
     }
+#ifdef FW_PEEK
+    peek[0] = goal; peek[1] = rides ? 1.0f : 0.0f; peek[2] = c.speed; peek[3] = c.plan_acc; peek[4] = c.speed_lean; peek[5] = c.bold ? 1.0f : 0.0f; peek[6] = (float)c.full; peek[7] = control_arcs() ? 1.0f : 0.0f;
+#endif
     c.speed += c.plan_acc * DT;
     /* 2.7.0: a plan that has come down stands after PLAN_STANDS at the latest, though the wheel still rolls: only a plan that stands lets the trim
        learn why it rolls (flight 3: 14 s at a walk with a plan of nearly nothing, 1.5 m past home). */
@@ -2367,6 +2416,14 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     c.last_pitch_rate = v->att->pitch_rate;
     c.last_drive = c.wheel;
 
+    float open = limit; /* 3.6.0 (CT-54): the command's limit in this tick */
+    if (hs->seven) {
+        const float body = v->att->pitch_deg - zero_pitch_target() - (c.alg_pitch ? alg_pitch_zero() : c.pitch_trim);
+        const float falls = ROOM_W * body + v->att->pitch_rate, way = c.speed > 0.0f ? 1.0f : c.speed < 0.0f ? -1.0f : falls > 0.0f ? 1.0f : -1.0f;
+        catches.need += ROOM_CALMS * (fmaxf(0.0f, way * falls) * ROOM_PER_FALL - catches.need);
+        open = 0.001f * (float)in->sup->authority_permille * ((float)DRIVE_CMD_MAX + fminf((float)(DRIVE_CMD_CATCH - DRIVE_CMD_MAX), ROOM_OPENS * fmaxf(0.0f, fabsf(falls) * ROOM_PER_FALL - ROOM_FROM)));
+    }
+    catches.limit = hs->seven ? (int32_t)open : DRIVE_CMD_MAX;
     /* Standing, every reference is zero. Driving, the lean and the command that go with the speed. */
     const float steady = c.speed / DRIVE_SPEED_PER_PWM;
     const float leans = lean / FIRM_LEAN, tips = rate / FIRM_RATE;
@@ -2411,7 +2468,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     feel_wall(v, friction, lean);
     const float rolling = c.moved_age < FRICTION_TICKS ? friction * c.moved : 0.0f; /* standing still it gets none: the kick is for that */
     /* on a slack belt a push that grows fast is a blow (M9); 3.1.0: and standing outside a turn it is what hopped (the hold's set says) */
-    c.urgent = taut && (c.speed != 0.0f || ((firm_turn || hs->grows) && (fabsf(lean) > URGENT_LEAN || fabsf(rate) > URGENT_RATE)));
+    c.urgent = taut && (c.speed != 0.0f || (firm_turn && (fabsf(lean) > URGENT_LEAN || fabsf(rate) > URGENT_RATE)));
     const bool quietly = taut && c.speed == 0.0f && !c.bumped && c.touch == 0u && in->sup->held_stage != SF_STAGE_IN_HAND; /* 3.1.1: here alone the hum and the simple law hold */
     const bool hums = quietly && hs->hum && fabsf(v->drive) < HUM_BELOW;
     const float loose = 0.5f * slack - dir * c.gap;
@@ -2470,8 +2527,8 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         bool on = hs->alg && may && c.alg_bad == 0u && c.alg_trips < alg_trips_most();
         if (on && !c.alg_pitch) { alg_pitch_from(pitch, c.pitch_trim + c.hold_pitch); }
         ride_learns(v, pitch - alg_pitch_zero());
-        const float asks = c.acc_led != 0.0f || c.speed_lean != 0.0f || c.place_led != 0.0f ? alg_pitch(pitch, v->att->pitch_rate, v->drive, c.speed - RIDE_LEADS * DT * c.acc_led, c.acc_led, c.position - c.place_led, limit)
-                                                                                                : alg_pitch(pitch, v->att->pitch_rate, v->drive, c.speed, c.plan_acc, c.position, limit);
+        const float asks = c.acc_led != 0.0f || c.speed_lean != 0.0f || c.place_led != 0.0f ? alg_pitch(pitch, v->att->pitch_rate, v->drive, c.speed - RIDE_LEADS * DT * c.acc_led, c.acc_led, c.position - c.place_led, open)
+                                                                                                : alg_pitch(pitch, v->att->pitch_rate, v->drive, c.speed, c.plan_acc, c.position, open);
         c.alg_shook = alg_shakes(v->att->pitch_rate, v->roll_rate, ALG_SHAKE_MOST, c.alg_leans > 0u ? ALG_SWAY_ARC : ALG_SWAY_MOST);
         const bool proving = c.quiet_ticks >= QUIET_LONG && c.proven < PROVES; /* (on the model before F23 the algorithm swings up within a quarter of a second to two seconds, or never) */
         if (control_answers()) {
@@ -2500,7 +2557,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     /* The prediction counts on what the motor gets, not on what was asked for. A kick is no push of the law's: it stays as asked. */
     remember(c.pitch_past, 3, asked - lacks);
     c.torque_now += DRIVE_LAG * (c.drive - c.torque_now);
-    out->drive = -fw_round(clampf(c.drive + grip.hum, limit)); /* HW-5: positive = backward */
+    out->drive = -fw_round(clampf(c.drive + grip.hum, open)); /* HW-5: positive = backward */
 }
 
 /* SF-22: every number that lasts, and what came in. A comparison with a number that is none is false, so a limit may hide it. */

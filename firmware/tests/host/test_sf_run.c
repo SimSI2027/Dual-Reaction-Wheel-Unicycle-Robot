@@ -149,6 +149,10 @@ static void test_drive(void)
     TRIPS_AT(in.cmd_drive = 6000, SF5_CMD_TICKS, REASON_DRIVE_CMD);
     TRIPS_AT(in.cmd_drive = -6000, SF5_CMD_TICKS, REASON_DRIVE_CMD);
     NEVER(in.cmd_drive = 5999, 199); /* S11: longer is the clause below */
+    /* 3.6.0 (CT-54): the clause follows the limit of the tick. Under set 7 a catch may have 7,000: 6,500 is then no command at its limit, 7,000 is */
+    NEVER((in.cmd_drive = 6500, in.cmd_drive_max = 7000), 199);
+    TRIPS_AT((in.cmd_drive = 7000, in.cmd_drive_max = 7000), SF5_CMD_TICKS, REASON_DRIVE_CMD);
+    TRIPS_AT((in.cmd_drive = -6000, in.cmd_drive_max = 6000), SF5_CMD_TICKS, REASON_DRIVE_CMD);
 }
 
 /* S11, Q29: SF-5's third clause. The drive motor works at 5000 or more and the pitch stays where it was. */

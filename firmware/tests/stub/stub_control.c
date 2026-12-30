@@ -45,6 +45,7 @@ bool control_lab_on(void) { return false; }
 bool control_answers(void) { return false; }
 bool control_hold_choose(uint8_t set) { return set == 0u; }
 uint8_t control_hold(void) { return 0; }
+int32_t control_drive_limit(void) { return DRIVE_CMD_MAX; }
 void control_variants(uint8_t *turn_variant, uint8_t *drive_variant) { *turn_variant = *drive_variant = 0; }
 void control_told(control_told_t *out) { memset(out, 0, sizeof *out); out->grip = 80; out->strength = 50; }
 

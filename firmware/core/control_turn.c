@@ -1074,7 +1074,11 @@ static void requests(const view_t *v)
     }
     if (t.ask && (!t.by_angle || t.own) && !t.by_key && variant_turn() != 0u && variant_drive() != 0u && (t.arc != 0.0f || v->arcs_may)) { /* 3.1.0: an arc */
         t.ask = false;
-        if (control_answers() && t.arc * t.ask_deg < 0.0f) { t.net -= t.arc; t.arc = 0.0f; } /* 3.3.0: the other way round than the arc under way: the newest order wins, from where the body is */
+#ifndef ARC_MADE_UP
+#define ARC_MADE_UP 1
+#endif
+        /* 3.6.0 (CT-55), set 7: ... but what the arc under way had left is made up: the new one is that much shorter or longer, and the course ends where the orders add up to */
+        if (control_answers() && t.arc * t.ask_deg < 0.0f && !(ARC_MADE_UP && control_seven())) { t.net -= t.arc; t.arc = 0.0f; } /* 3.3.0: the other way round than the arc under way: the newest order wins, from where the body is */
         if (t.arc == 0.0f) { t.arc_cut = false; t.arc_asked = 0.0f; }
         t.arc_asked += t.ask_deg;
         if (t.arc == 0.0f) { t.moment = BB_KIND_TURN; control_event(EVENT_TURN_BEGUN, 10.0f * (t.course + t.ask_deg), 10.0f * v->att->heading_deg, 0.5f * v->common); }
@@ -1772,11 +1776,16 @@ static void pull_known(const view_t *v) /* the drive is over */
 #ifndef PLAN_LEAST
 #define PLAN_LEAST      4.0f    /* deg: less than this is no plan */
 #endif
+#define PLAN_MOST       180.0f  /* deg: from here on an arc under set 7 is the rules' */
+#ifndef PLAN_WAITS
+#define PLAN_WAITS      300u    /* ticks (1.5 s): so long an arc under set 7 waits for the law's speed */
+#endif
 #ifndef PLAN_BACK
 #define PLAN_BACK       0.6f    /* of ALG_HAND_OVER: slower than this, the rules have the arc back */
 #endif
 static struct {
     bool  on, gave;             /* the law steers this arc; the rules have it back until a newer order */
+    uint16_t waited;            /* 3.6.0, set 7: ticks this arc has waited for the speed at which the law takes it */
     bool  ticked;               /* ... and its step was made in this tick (a drive that ended makes none) */
     uint8_t began;
     uint8_t phase;              /* 0: the rate comes on; 1: it cruises; 2: it goes off; 3 and more: over, and the last of it is still on its way */
@@ -1855,9 +1864,16 @@ static bool plan_step(const view_t *v, float heading)
 {
     const float rolls = v->drive_calm;
     plan.ticked = true;
-    if (!control_laws() || t.arc == 0.0f) { plan.on = plan.gave = false; return false; }
+    if (!control_laws() || t.arc == 0.0f) { plan.on = plan.gave = false; plan.waited = 0u; return false; }
     if (plan.gave && plan.asked != t.arc_asked) { plan.gave = false; }
+    /* 3.6.0 (CT-55), set 7: a circle is still the rules': the law pays a degree with A + B (flown: 0.55 units at 0.3 m/s, 0.38 at 0.45), a whole circle costs more than the
+       wheels have from rest (simulated with flight 10's numbers: 147 deg of 360 under set 6, 343 by the rules, which let the lean steer), and winding them to the far side
+       first is not built. */
+    if (control_seven() && !plan.on && fabsf(t.arc_asked) >= PLAN_MOST) { return false; }
     if (!plan.on) {
+        /* 3.6.0 (CT-55), set 7: an arc asked while the drive is still slower than the law's hand-over waits for its speed, up to PLAN_WAITS, so that the law steers it from
+           its first degree (flight 10: the slalom's arcs were asked below 0.2 m/s, the rules began them, and the law had what was left) */
+        if (control_seven() && !plan.gave && !t.arc_goes && !v->arc_late && rolls < ALG_HAND_OVER && rolls > 0.0f && v->joy.drive_target > 0 && plan.waited < PLAN_WAITS) { plan.waited++; return true; }
         if (plan.gave || rolls < ALG_HAND_OVER) { return false; }
         const float from = t.curve_rate;
         if (!plan_make(v, t.arc, from)) {

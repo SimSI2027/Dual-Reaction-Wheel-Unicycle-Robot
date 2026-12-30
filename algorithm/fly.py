@@ -120,9 +120,9 @@ def arc_ends(sent: list, flags: list, yaw_deg: np.ndarray) -> list[dict]:
 
 def one(task: tuple) -> dict:
     name, steps, number, late, kind, off, told = task
-    if kind in ("new", "quick", "play", "play9"):      # play: the new model with play between motor and wheel (model.with_play); quick: with the drive at 15 ms throughout (model.quick); play9: play, flight 9's numbers
+    if kind in ("new", "quick", "play", "play9", "play10"):      # play: the new model with play between motor and wheel (model.with_play); quick: with the drive at 15 ms throughout (model.quick); play9: play, flight 9's numbers; play10: play, the numbers of flights 9 and 10 (the drive at 146 ms)
         m = new_world.model
-        p = new_world.robot(number, off, m.with_play() if kind == "play" else m.with_play(m.load("params-flight9.json")) if kind == "play9" else m.quick() if kind == "quick" else None)
+        p = new_world.robot(number, off, m.with_play() if kind == "play" else m.with_play(m.load("params-flight9.json")) if kind == "play9" else m.with_play(m.load("params-flight10.json")) if kind == "play10" else m.quick() if kind == "quick" else None)
         start = p["start"]
         world = new_world.World
     else:
@@ -159,6 +159,8 @@ def one(task: tuple) -> dict:
     out["top"] = float(speed.max()) if len(speed) else 0.0
     out["fast_s"] = float((np.abs(np.convolve(np.diff(rolled) * 200.0, np.ones(20) / 20, mode="valid")) > 0.3).sum() * DT)
     out["score"] = score(rec.notes.get("sent", []), rec.flags, truth[:, 2], rolled, how == "whole")
+    out["walls"] = sum(1 for x in rec.told if x[1] == 2)       # F27: how often the firmware said "a wall" (note 2); the simulated floor has none
+    out["back"] = sum(1 for x in rec.told if x[1] == 25)       # F27: how often the old law took the robot back from the algorithm (note 25)
     out["arc_ends"] = arc_ends(rec.notes.get("sent", []), rec.flags, truth[:, 2])
     yaw = np.radians(truth[:, 2] - truth[min(len(truth) - 1, round(GO / DT)), 2])
     x, y = np.cumsum(counts[:, 2] * M * np.cos(yaw)), np.cumsum(counts[:, 2] * M * np.sin(yaw))
@@ -247,7 +249,7 @@ def jagged(kind: str, runs: int, say=print) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("what", choices=("jagged", "day", "sets", "lab"))
-    ap.add_argument("--world", choices=("new", "play", "play9", "quick", "old"), default="new", help="new: the fitted model; play: the same with play between motor and wheel; play9: play with the numbers fitted again with flight 9; quick: the same with the drive at 15 ms; old: the model before F23")
+    ap.add_argument("--world", choices=("new", "play", "play9", "play10", "quick", "old"), default="new", help="new: the fitted model; play: the same with play between motor and wheel; play9: play with the numbers fitted again with flight 9; quick: the same with the drive at 15 ms; old: the model before F23")
     ap.add_argument("--runs", type=int, default=16)
     ap.add_argument("--first", type=int, default=7000)
     ap.add_argument("--off", type=float, default=0.2, help="how far each robot's numbers are from the fitted ones (the new world)")

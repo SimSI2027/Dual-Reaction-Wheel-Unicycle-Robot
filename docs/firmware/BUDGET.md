@@ -11,30 +11,31 @@ chosen high; bench test B7 measures the real time. The longest tick found in eac
 
 | State | Instructions | Estimate |
 |---|---|---|
-| Motors off, standing ready | 38,716 | 1.08 ms |
-| Balancing | 81,351 | 2.26 ms |
-| Turning by 90° | 90,692 | 2.52 ms |
-| Balancing, 32 bytes of commands in every tick | 85,403 | 2.37 ms |
-| The same, with the fast data on at 50 frames a second (PR-19) | 88,432 | 2.46 ms |
-| Turning by 90° with the fast data on | 83,191 | 2.31 ms |
+| Motors off, standing ready | 42,548 | 1.18 ms |
+| Balancing | 82,559 | 2.29 ms |
+| Turning by 90° | 92,227 | 2.56 ms |
+| Balancing, 32 bytes of commands in every tick | 86,866 | 2.41 ms |
+| The same, with the fast data on at 50 frames a second (PR-19) | 89,808 | 2.49 ms |
+| Turning by 90° with the fast data on | 84,249 | 2.34 ms |
 
 The longest tick of each set of the hold (command `67 01 SS`; the fast data on, the robot with its tension wheel, a sprint with an arc and a turn
 ordered in the middle of it):
 
 | Set | Standing | A turn by 90° | A sprint with an arc | A drive back |
 |---|---|---|---|---|
-| 1 | 2.24 ms | 2.32 ms | 2.51 ms | 2.46 ms |
-| 4 | 2.26 ms | 2.35 ms | 2.54 ms | 2.46 ms |
-| 5 | 2.26 ms | 2.36 ms | 2.52 ms | 2.47 ms |
-| 6 | 2.27 ms | 2.36 ms | 2.56 ms | 2.47 ms |
+| 1 | 2.24 ms | 2.32 ms | 2.52 ms | 2.46 ms |
+| 4 | 2.28 ms | 2.37 ms | 2.50 ms | 2.49 ms |
+| 5 | 2.28 ms | 2.37 ms | 2.50 ms | 2.50 ms |
+| 6 | 2.29 ms | 2.38 ms | 2.51 ms | 2.51 ms |
+| 7 | 2.31 ms | 2.40 ms | 2.59 ms | 2.52 ms |
 
-The limit is 2.6 ms of the 5 ms (05-timing; 2.5 until 3.4.0: 3.5.0 is built smaller, not faster, so that set 6 fits its slot); the longest tick takes 2.56 ms. Where an average balancing
+The limit is 2.6 ms of the 5 ms (05-timing; 2.5 until 3.4.0: 3.5.0 is built smaller, not faster, so that set 6 fits its slot, and 3.6.0 builds the attitude filter small as well, for set 7); the longest tick takes 2.59 ms. Where an average balancing
 tick goes:
 
 | Part | Instructions | Estimate |
 |---|---|---|
-| Soft-float arithmetic (attitude filter and control law) | 45,457 | 1.26 ms |
-| Everything else | 21,121 | 0.59 ms |
+| Soft-float arithmetic (attitude filter and control law) | 46,528 | 1.29 ms |
+| Everything else | 21,602 | 0.60 ms |
 | Reading the sensor over its two wires | 13,528 | 0.38 ms |
 
 Nearly all of the sensor's share is the bus itself: 156 bits at 360 kHz (400 is the most it may have, Q35) take 0.43 ms, whatever the program does. If the
@@ -56,7 +57,7 @@ The watchdog resets the chip after 2.0 s without a feed. The longest times witho
 
 | Program | Flash | Limit | Variables | Stack used |
 |---|---|---|---|---|
-| Firmware | 110,096 B | 112,128 B (one slot) | 41,588 B | 1,740 B |
+| Firmware | 111,988 B | 112,128 B (one slot) | 41,660 B | 1,748 B |
 | Bootloader | 19,760 B | 32,768 B | 1,064 B | not measured |
 
 The chip has 49,152 B of RAM.

@@ -51,7 +51,8 @@ PLACES = {"firmware_a": (0x08009000 + HEADER, SLOT_SIZE - HEADER), "firmware_b":
 # are marked `static inline` are still inlined. QUICK is what a balancing tick spends its time in: built as before, since budget.py found the longest tick 0.5 ms
 # longer with everything built small. The bootloader and the bench programs are built as they were: their sums stay.
 SMALL = ["-fno-inline-functions"]
-QUICK = ("core/control.c", "core/control_alg.c", "core/attitude.c", "hal/stm32f1/soft_float.c")
+# 3.6.0 (F27): attitude.c is built small too: with set 7 the firmware was 92 bytes larger than its slot, and built small this file is 232 bytes shorter (budget.py has the tick).
+QUICK = ("core/control.c", "core/control_alg.c", "hal/stm32f1/soft_float.c")
 FLAGS = ["-target", "thumb-freestanding-eabi", "-mcpu=cortex_m3", "-std=c11", "-Os", "-g", "-ffreestanding", "-fno-builtin-printf",
          "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-fno-stack-protector", "-fno-sanitize=all", "-fno-unwind-tables",
          "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Wno-unused-command-line-argument"]

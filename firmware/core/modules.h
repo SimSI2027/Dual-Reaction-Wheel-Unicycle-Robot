@@ -110,7 +110,8 @@ int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the 
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
 #define HOLD_SETS 8 /* 3.6.0: 7 the one that keeps room to catch itself, keeps its direction and turns every arc under the law; 3.5.0: 6 the one that turns under the law; before: 3.2.0: 0 and 1 the old law without and with the hum, 2 and 3 the algorithm without and with it; 3.3.0: 4 the algorithm that always answers; 3.4.0: 5 the one that brakes by leaning (after switch-on) */
-bool control_seven(void);                          /* 3.6.0: the hold's set is one that keeps room to catch itself and keeps its direction (7) */
+bool control_seven(void);
+int32_t control_drive_limit(void); /* 3.6.0 (CT-54): the drive command's limit of the last tick: DRIVE_CMD_MAX, and under set 7 up to DRIVE_CMD_CATCH while it catches a fall */                          /* 3.6.0: the hold's set is one that keeps room to catch itself and keeps its direction (7) */
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
 bool control_answers(void);     /* 3.3.0: the set in use is the one that always answers */
 bool control_laws(void);        /* 3.5.0: ... and whose arcs are planned and steered by the law of sideways and round together (set 6) */

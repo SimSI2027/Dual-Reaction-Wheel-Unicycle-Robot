@@ -97,7 +97,31 @@ FLIGHT10 = {
 }
 
 
-def flight10(worlds: str, robots: int, only: list[str] | None, wrong: bool) -> int:
+# ---- Flight 11 (F27, firmware 3.6.0; docs/firmware/FLIGHT-11.md): three long runs under set 7; the slalom also under set 5, in pairs. The app's: TestPattern.cs, Flight11Day. ----
+# Begun "back, in the middle": 65 cm from either side wall, half a metre in front of the wall behind (3.15 m ahead). Every figure is flown to the left and to the right
+# (as many turns one way as the other in each block: a gyro whose scale is off then adds nothing up); no push between two arcs; the long legs are 1.66 m, not 2.08.
+def mirror(steps: list[dict]) -> list[dict]:
+    return [{**x, **{k: -x[k] for k in ("arc", "turn") if k in x}} for x in steps]
+
+
+SLALOM_L = [{"radius": 30}, roll(12, 0.6), {"arc": 45}, {"arc": -90}, {"arc": 90}, {"arc": -45}, *HOME]      # (left and right by itself: 135 deg each way)
+CURVES_L = [x for r in (20, 15) for x in ({"radius": r}, roll(6, 0.5), {"arc": 90}, *HOME)]                # (31 cm, not 42: what is left after the arc rolls out sideways)
+EIGHT_11 = [{"turn": -90}, {"dist": 3}, {"turn": 90}, {"radius": 15}, roll(6, 0.3), {"arc": 360}, {"arc": -360}, *HOME]   # (16 cm to the right first: its first circle lies to the left)                                              # from the middle: no step to the side first
+CIRCLE_L = [{"radius": 20}, roll(10, 0.3), {"arc": 360}, *HOME]
+STOPS_11 = [x for t in (1.4, 1.8, 2.2) for x in (roll(32, t), roll(-10, 1.0), *HOME)]
+LAPS_11 = [x for _ in range(2) for x in (roll(28, 1.6), PUSH, {"rolled": 1}, roll(-28, 1.6), PUSH, {"rolled": 1})]
+RIDE_L = [roll(28, 1.6), {"rolled": 1}, roll(-28, 1.6), *HOME, *SLALOM_L, {"turn": 360}, {"radius": 20}, roll(6, 0.5), {"arc": 90}, *HOME, roll(32, 2.2), roll(-10, 1.0), *HOME]
+FLIGHT11 = {
+    "A: arcs and room": [{"stand": 2}, *block("turns on the spot", 3, 1, 7, *SPOT), *block("the slalom", 2, 3, 7, *SLALOM_L, *SLALOM_L, *SLALOM_L),
+                         *block("tight curves", 2, 3, 7, *CURVES_L, *mirror(CURVES_L)), *block("to and fro", 1, 3, 7, *LAPS_11, *HOME, *LAPS_11),
+                         *block("hard stops", 1, 3, 7, *STOPS_11), *block("the eight", 3, 3, 7, *EIGHT_11), *block("circles", 1, 3, 7, *CIRCLE_L, *mirror(CIRCLE_L)), {"stand": 1}],
+    "B: set 7 and set 5": [{"stand": 2}, *[x for hold in (7, 5, 5, 7) for x in block(f"the slalom, set {hold}", 2, 3, hold, *SLALOM_L, *SLALOM_L)], *block("turns on the spot", 3, 1, 7, *SPOT),
+                           *block("tight curves", 2, 3, 7, *CURVES_L, *mirror(CURVES_L)), {"stand": 1}],
+    "C: the free ride": [{"stand": 2}, *[x for k in range(4) for x in (*block("the ride", 2, 3, 7, *(RIDE_L if k % 2 == 0 else mirror(RIDE_L))), *(block("turns on the spot", 3, 1, 7, *SPOT) if k < 3 else []))], {"stand": 1}],
+}
+
+
+def flight10(worlds: str, robots: int, only: list[str] | None, wrong: bool, table: dict | None = None, hold: int | None = None) -> int:
     import os
 
     os.environ["FLY_RUN_S"] = "720"            # the owner's approval of 2026-12-29: "One run may last up to 12 minutes"
@@ -105,10 +129,12 @@ def flight10(worlds: str, robots: int, only: list[str] | None, wrong: bool) -> i
     from monte_carlo import fwcore
 
     library = str(fwcore.build(fwcore.FW / "build" / "model-day"))
-    day = {k: v for k, v in FLIGHT10.items() if not only or any(x in k for x in only)}
+    day = {k: v for k, v in (table or FLIGHT10).items() if not only or any(x in k for x in only)}
+    if hold is not None:
+        day = {k: [{"hold": hold} if "hold" in x else x for x in v] for k, v in day.items()}
     for world in worlds.split(","):
         rows = fly.fly(day, library, world, robots)
-        print(f"== {world}, SIMULATED, {robots} robots")
+        print(f"== {world}, SIMULATED, {robots} robots" + (f", every block under set {hold}" if hold is not None else ""))
         for name in day:
             r = [x for x in rows if x["pattern"] == name]
             whole = [x for x in r if x["how"] == "whole"]
@@ -124,6 +150,8 @@ def flight10(worlds: str, robots: int, only: list[str] | None, wrong: bool) -> i
             print(f"{'':18s} the floor it uses: {room[:, 1].max():.0f} cm ahead, {-room[:, 0].min():.0f} behind, {room[:, 3].max():.0f} left, {-room[:, 2].min():.0f} right (the worst robot); "
                   f"as a block begins it is truly {np.median(off):.0f} cm from its start (9 in 10: {np.percentile(off, 90):.0f}, worst {off.max():.0f}), faces {np.median(faces):.0f} deg off ({np.percentile(faces, 90):.0f}, {faces.max():.0f}), "
                   f"A + B at {np.median(wound):.0f} ({np.percentile(wound, 90):.0f}); PWM (root mean square) {np.median(duty[:, 0]):.0f}, {np.median(duty[:, 1]):.0f} and the drive {np.median(duty[:, 2]):.0f}")
+            print(f"{'':18s} standing: jagged {sum(x.get('jagged', 0) for x in r):.0f} of {sum(x.get('stood', 0) for x in r):.0f} s ({100 * sum(x.get('jagged', 0) for x in r) / max(1, sum(x.get('stood', 0) for x in r)):.0f} %); "
+                  f"the old law took it back {sum(x.get('back', 0) for x in r) / max(1, len(r)):.1f} times a run; 'a wall' was said {sum(x.get('walls', 0) for x in r)} times in {len(r)} runs (there is none)")
             names = list(dict.fromkeys(b[0] for x in r for b in x["rooms"]))
             for what in names:
                 b = np.array([b[1:] for x in r for b in x["rooms"] if b[0] == what])
@@ -143,9 +171,10 @@ def main() -> int:
     ap.add_argument("--hold", type=int, help="every run with this set in place of its own (2: the algorithm of 3.2.0)")
     ap.add_argument("--wrong", action="store_true", help="say what was wrong in each run")
     ap.add_argument("--flight10", action="store_true", help="flight 10's three long runs in place of flight 9's day")
+    ap.add_argument("--flight11", action="store_true", help="flight 11's three long runs (3.6.0, set 7)")
     args = ap.parse_args()
-    if args.flight10:
-        return flight10(args.world, args.robots, args.only, args.wrong)
+    if args.flight10 or args.flight11:
+        return flight10(args.world, args.robots, args.only, args.wrong, FLIGHT11 if args.flight11 else None, args.hold)
 
     import fly
     from monte_carlo import fwcore

@@ -790,13 +790,14 @@ static void rolls(int n) { for (int k = 0; k < n; k++) { roll_tick(); } }
 static void f20_sets_lab_arc_sprint(void)
 {
     upright(); settings_init(); control_init();
-    CHECK_EQ(control_hold(), 5);                 /* after switch-on, 3.4.0: the algorithm that always answers and brakes as hard as it speeds up (until 3.3.0: set 1); 3.5.0: still 5, set 6 is a choice */
-    CHECK(control_answers()); CHECK(control_rides()); CHECK(!control_laws());
+    CHECK_EQ(control_hold(), 7);                 /* 3.6.0: set 7 (it beats set 5 by the numbers). After switch-on, 3.4.0: the algorithm that always answers and brakes as hard as it speeds up (until 3.3.0: set 1); 3.5.0: still 5, set 6 is a choice */
+    CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());
     fresh();
     CHECK_EQ(control_hold(), 1);
     CHECK(!control_hold_choose(HOLD_SETS));      /* 3.2.0: the old law without and with the hum, the algorithm without and with it; 3.3.0: and the one that always answers; 3.4.0: and rides */
     CHECK_EQ(HOLD_SETS, 8);                      /* 3.5.0: and the one whose arcs are under the law; 3.6.0: and the one that keeps room to catch itself and its direction */
-    CHECK(control_hold_choose(6)); CHECK_EQ(control_hold(), 6); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws());
+    CHECK(control_hold_choose(7)); CHECK_EQ(control_hold(), 7); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());
+    CHECK(control_hold_choose(6)); CHECK_EQ(control_hold(), 6); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(!control_seven());
     CHECK(control_hold_choose(5)); CHECK_EQ(control_hold(), 5); CHECK(control_answers()); CHECK(control_rides()); CHECK(!control_laws());
     CHECK(control_hold_choose(4)); CHECK_EQ(control_hold(), 4); CHECK(control_answers()); CHECK(!control_rides());
     CHECK(control_hold_choose(3)); CHECK_EQ(control_hold(), 3); CHECK(!control_answers());

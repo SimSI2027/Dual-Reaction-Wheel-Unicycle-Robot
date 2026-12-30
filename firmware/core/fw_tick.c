@@ -164,6 +164,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     sin.s.cmd_a = last_motors.fly_a;
     sin.s.cmd_b = last_motors.fly_b;
     sin.s.cmd_drive = last_motors.drive;
+    sin.s.cmd_drive_max = (int16_t)control_drive_limit();
     memcpy(sin.s.gyro_raw, in->gyro, sizeof sin.s.gyro_raw);
     sin.s.driving = sup.dir_active && joy_map(sup.dir_angle).drive_target != 0;
     sin.s.swept = last_swept;

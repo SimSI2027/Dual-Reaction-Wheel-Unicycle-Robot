@@ -458,8 +458,8 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                         pattern["begun"], pattern["asked"] = True, t
                         sent("turn_by", step["arc"])
                         rec.notes.setdefault("arcs", []).append([t, step["arc"], None])
-                    elif step.get("more"):
-                        over = t - pattern["asked"] >= 0.2
+                    elif step.get("more"):                                # (a number: so many seconds after it the next is asked, whatever it has turned by then)
+                        over = t - pattern["asked"] >= (0.2 if step["more"] is True else step["more"])
                     else:
                         over = t - pattern["asked"] > 0.4 and not turning
                         if over:

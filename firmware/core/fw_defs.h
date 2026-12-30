@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          350u   /* 3.5.0, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
+#define FW_VERSION          360u   /* 3.6.0, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
                                       robot's own program, which shows no version there.) */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
@@ -84,6 +84,7 @@ typedef enum {
 /* Output limits (HW-4, HW-5). */
 #define FLY_CMD_MAX           3500
 #define DRIVE_CMD_MAX         6000
+#define DRIVE_CMD_CATCH       7000   /* 3.6.0 (the owner, F27): of 7,200, only to catch a fall and only under the hold's set 7 (CT-54) */
 
 /* SF-1 tilt. */
 #define SF1_TILT_CD           1500   /* more than 15.00 deg from the zeros */

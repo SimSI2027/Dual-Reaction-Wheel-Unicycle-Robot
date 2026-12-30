@@ -320,7 +320,7 @@ void sup_gate_outputs(const sup_t *sup, int32_t fly_a, int32_t fly_b, int32_t dr
     }
     out->fly_a = clamp16(fly_a, FLY_CMD_MAX);
     out->fly_b = clamp16(fly_b, FLY_CMD_MAX);
-    out->drive = clamp16(drive, DRIVE_CMD_MAX);
+    out->drive = clamp16(drive, DRIVE_CMD_CATCH); /* 3.6.0: the law itself keeps DRIVE_CMD_MAX except while set 7 catches a fall (CT-54) */
     out->enable = true;
 }
 

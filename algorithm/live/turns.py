@@ -29,6 +29,8 @@ def figures(hold: int) -> dict:
     return {
         "the slalom": [*begin(2, 3, hold), *[x for _ in range(3) for x in ({"radius": 30}, roll(12, 0.6), {"arc": 45}, {"arc": -90}, {"arc": 90}, {"arc": -45}, *END)]],
         "the slalom with a push": [*begin(2, 3, hold), *[x for _ in range(3) for x in ({"radius": 30}, roll(20, 0.6), {"arc": 45}, {"arc": -90}, PUSH, {"arc": 90}, {"arc": -45}, *END)]],
+        # F27: the same arcs asked early (0.3 s after the drive's order: the wheel is slower than the law's hand-over) and each cut by the next after 0.7 s
+        "the slalom, early and cut": [*begin(2, 3, hold), *[x for _ in range(3) for x in ({"radius": 30}, roll(20, 0.3), {"arc": 45, "more": 0.7}, {"arc": -90, "more": 0.7}, {"arc": 90, "more": 0.7}, {"arc": -45}, *END)]],
         "curves, 20 cm": [*begin(2, 3, hold), *[x for _ in range(3) for x in ({"radius": 20}, roll(8, 0.7), {"arc": 90}, *END)]],
         "curves, 15 cm": [*begin(2, 3, hold), *[x for _ in range(3) for x in ({"radius": 15}, roll(8, 0.7), {"arc": 90}, *END)]],
         "curves with a push": [*begin(2, 3, hold), *[x for r in (20, 15, 20) for x in ({"radius": r}, roll(12, 0.7), PUSH, {"arc": 90}, *END)]],
@@ -61,6 +63,10 @@ def measure(worlds: list[str], sets: list[int], robots: int, only: list[str] | N
                        "radius": float(np.median([100 * a["radius"] for a in made])) if made else float("nan"), "turned": float(np.median([abs(a["all"]) for a in made])) if made else float("nan"),
                        "lean": float(np.median([x["lean"] for x in r]))}
                 out[(world, hold, name)] = one
+                if "cut" in name:   # the four orders add up to nothing: how far off the heading is when the last has ended
+                    alls = [abs(a["all"] - a["deg"]) for a in made]
+                    say(f"{world:6s} set {hold} {name:24s} the four arcs' sum is off by {np.median(alls):.1f} deg in the middle, 9 in 10 within {np.percentile(alls, 90):.1f}, within 4 deg {100 * np.mean(np.array(alls) <= 4):.0f} in 100 ({len(alls)} legs); fell {one['fell']} of {one['runs']}, whole {one['whole']}", flush=True)
+                    continue
                 say(f"{world:6s} set {hold} {name:24s} arcs within 4 deg {one['arcs']:3.0f} in 100 ({within} of {asked}; off {one['miss']:.1f}, 9 in 10 within {one['miss9']:.1f} deg); score {one['score']:3.0f}; "
                     f"fell {one['fell']} of {one['runs']}, whole {one['whole']}; radius {one['radius']:.0f} cm, turned {one['turned']:.0f} deg, leans {one['lean']:.1f} deg, wheels {one['wheels']:.0f}", flush=True)
             say(f"   {world}, set {hold}: {time.time() - began:.0f} s", flush=True)

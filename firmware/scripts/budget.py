@@ -241,7 +241,7 @@ def report(r: dict) -> str:
         "|---|---|---|---|---|",
         *[f"| {hold} | " + " | ".join(f"{milliseconds(each[k]):.2f} ms" for k in ("stands", "turns", "drives", "back")) + " |" for hold, each in r["moves"].items()],
         "",
-        f"The limit is {TICK_LIMIT_MS:.1f} ms of the 5 ms (05-timing; 2.5 until 3.4.0: 3.5.0 is built smaller, not faster, so that set 6 fits its slot); the longest tick takes {milliseconds(worst):.2f} ms. Where an average balancing",
+        f"The limit is {TICK_LIMIT_MS:.1f} ms of the 5 ms (05-timing; 2.5 until 3.4.0: 3.5.0 is built smaller, not faster, so that set 6 fits its slot, and 3.6.0 builds the attitude filter small as well, for set 7); the longest tick takes {milliseconds(worst):.2f} ms. Where an average balancing",
         "tick goes:",
         "",
         "| Part | Instructions | Estimate |",
@@ -280,7 +280,7 @@ def main() -> int:
     result = measure()
     library, robot = str(fwcore.build(fwcore.FW / "build" / "model-budget")), tight_robot()
     with multiprocessing.Pool(3) as pool:      # (0 is 1 without the hum, 3 is 2 with it)
-        result["moves"] = dict(zip(("1", "4", "5", "6"), pool.map(moves, [(hold, library, robot) for hold in (1, 4, 5, 6)])))
+        result["moves"] = dict(zip(("1", "4", "5", "6", "7"), pool.map(moves, [(hold, library, robot) for hold in (1, 4, 5, 6, 7)])))
     (DOCS / "figures").mkdir(parents=True, exist_ok=True)
     (DOCS / "figures" / "budget.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     (DOCS / "BUDGET.md").write_text(report(result), encoding="utf-8", newline="\n")
