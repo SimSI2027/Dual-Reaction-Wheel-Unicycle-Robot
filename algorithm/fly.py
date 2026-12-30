@@ -94,6 +94,30 @@ def score(sent: list, flags: list, yaw_deg: np.ndarray, rolled: np.ndarray, whol
     return right, asked, wrong
 
 
+def arc_ends(sent: list, flags: list, yaw_deg: np.ndarray) -> list[dict]:
+    """3.4.0 (F25): how each arc ended, as the score looks at it: 0.1 s after the robot said that it no longer turns, how far the body has turned since the order beyond
+    what was asked (deg, + is too far), how late it began (s until 3 deg), and how fast it still turned as it said so. An arc that the next order cut off is not in it."""
+    orders = [(round(t / DT), n, v) for t, n, v in sent if n in ("turn_by", "forward_by", "back_by", "home")]
+    end, out, drive = len(flags), [], None
+    for k, (i, name, value) in enumerate(orders):
+        if name != "turn_by":
+            drive = next((j for j in range(i + 10, end) if flags[j] & 16384), None) if name != "home" else None
+            drive = next((j for j in range(drive, end) if not flags[j] & 16384), end) if drive is not None else None
+            continue
+        if drive is None or i >= drive:
+            continue
+        nxt = orders[k + 1][0] if k + 1 < len(orders) else end
+        on = next((j for j in range(i + 10, min(nxt, end)) if flags[j] & 32), None)
+        off = next((j for j in range(on, min(nxt, end)) if not flags[j] & 32), None) if on is not None else None
+        if off is None:
+            continue
+        way, j = (1 if value > 0 else -1), min(end - 1, off + 20)
+        moves = way * (yaw_deg[i:off] - yaw_deg[i]) >= 3.0
+        out.append({"deg": value, "miss": float(way * (yaw_deg[j] - yaw_deg[i] - value)), "late": float(np.argmax(moves)) * DT if moves.any() else None,
+                    "rate": float(way * (yaw_deg[off] - yaw_deg[off - 10]) * 20.0), "later": float(way * (yaw_deg[min(end - 1, off + 200)] - yaw_deg[i] - value))})
+    return out
+
+
 def one(task: tuple) -> dict:
     name, steps, number, late, kind, off, told = task
     if kind in ("new", "quick", "play", "play9"):      # play: the new model with play between motor and wheel (model.with_play); quick: with the drive at 15 ms throughout (model.quick); play9: play, flight 9's numbers
@@ -135,6 +159,7 @@ def one(task: tuple) -> dict:
     out["top"] = float(speed.max()) if len(speed) else 0.0
     out["fast_s"] = float((np.abs(np.convolve(np.diff(rolled) * 200.0, np.ones(20) / 20, mode="valid")) > 0.3).sum() * DT)
     out["score"] = score(rec.notes.get("sent", []), rec.flags, truth[:, 2], rolled, how == "whole")
+    out["arc_ends"] = arc_ends(rec.notes.get("sent", []), rec.flags, truth[:, 2])
     yaw = np.radians(truth[:, 2] - truth[min(len(truth) - 1, round(GO / DT)), 2])
     x, y = np.cumsum(counts[:, 2] * M * np.cos(yaw)), np.cumsum(counts[:, 2] * M * np.sin(yaw))
     out["ends_m"] = float(np.hypot(x[-1], y[-1]))
@@ -146,6 +171,9 @@ def one(task: tuple) -> dict:
     if i1 > i0:
         out["duty"] = [float(np.sqrt(np.mean(cmd[i0:i1, k] ** 2))) for k in range(3)]       # PWM, root mean square: A, B, the drive
     out["room"] = [float(100 * v) for v in (x.min(), x.max(), y.min(), y.max())]
+    if os.environ.get("FLY_PATH"):      # for a look at one run: where it was every quarter of a second (s, cm ahead, cm to the left, deg), and what was sent
+        out["path"] = [(round(i * DT - GO, 2), float(100 * x[i]), float(100 * y[i]), float(np.degrees(yaw[i]))) for i in range(round(GO / DT), len(x), 50)]
+        out["sent"] = [(round(t - GO, 2), n, v) for t, n, v in rec.notes.get("sent", [])]
     made, asked = [], rec.notes.get("arcs", [])
     if len(asked) > 1 and asked[0][2] is None and asked[-1][2] is not None:
         asked = [[asked[0][0], sum(a[1] for a in asked), asked[-1][2]]]

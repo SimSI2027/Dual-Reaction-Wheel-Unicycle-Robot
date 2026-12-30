@@ -808,7 +808,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     // ---- flight 10: open firmware 3.4.0 (the owner's order F25, 2026-12-29): three long runs, one start each, in blocks (docs/firmware/FLIGHT-10.md; the same steps as algorithm/live/day.py, FLIGHT10) ----
 
-    private const string RightMetre = "back right, a foot from the wall, one metre in front of the wall behind";
+    private const string RightMetre = "back right, 40 centimetres from the wall, half a metre in front of the wall behind";
 
     private static TestPattern OfFlight10(string name, string place, IReadOnlyList<PatternStep> steps) =>
         new($"Flight 10: {name}", LongRunLimit, 3, steps) { Approval = FlightApproval, OfFlight4s = true, FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstThatRides, Place = place };
@@ -820,17 +820,20 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     private static readonly PatternStep[] Home10 = [Rolled, ComeHome];
 
     /// <summary>Full speed for longer each time, then the order to go back: the wheel turns round as hard as it can. A push on the way back, then home.</summary>
-    private static readonly PatternStep[] Stops10 = [.. new[] { 1.4, 1.8, 2.2, 2.6 }.SelectMany(t => new[] { Roll(40, t), Roll(-20, 2.0), Push }.Concat(Home10))];
+    private static readonly PatternStep[] Stops10 = [.. new[] { 1.4, 1.8, 2.2, 2.6 }.SelectMany(t => new[] { Roll(40, t), Roll(-10, 1.0), Push }.Concat(Home10))];
 
-    private static readonly PatternStep[] ToAndFro10 = [.. Enumerable.Repeat(new[] { Roll(28, 1.6), Push, Push, Rolled, Roll(-28, 1.6), Push, Push, Rolled }, 6).SelectMany(s => s)];
+    private static readonly PatternStep[] Laps10 = [.. Enumerable.Repeat(new[] { Roll(28, 1.6), Push, Push, Rolled, Roll(-28, 1.6), Push, Push, Rolled }, 3).SelectMany(s => s)];
 
-    private static readonly PatternStep[] Slalom10 = [Radius(30), Roll(20, 0.6), Arc(45), Arc(-90), Push, Arc(90), Arc(-45), Roll(-40, 2.2), Push, .. Home10];
+    /// <summary>A step to the left, three laps, home, and the same again: three laps drift 40 to 50 cm to the right (simulated), and the wall is a foot away.</summary>
+    private static readonly PatternStep[] ToAndFro10 = [Turn(90), Way(8), Turn(-90), .. Laps10, .. Home10, Turn(90), Way(8), Turn(-90), .. Laps10];
 
-    private static readonly PatternStep[] Curves10 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Radius(cm), Roll(12, 1.1), Arc(90), Push }.Concat(Home10))];
+    private static readonly PatternStep[] Slalom10 = [Radius(30), Roll(12, 0.6), Arc(45), Arc(-90), Arc(90), Arc(-45), Push, .. Home10]; // (no push between two arcs: it twists the body, and the arc after it is scored from there; back by "come home", not 2 m backwards along a heading that a cut arc left off)
 
-    private static readonly PatternStep[] Eight10 = [Turn(90), Way(8), Turn(-90), Roll(8), Arc(360), Arc(-360), .. Home10];
+    private static readonly PatternStep[] Curves10 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Radius(cm), Roll(8, 0.7), Arc(90), Push }.Concat(Home10))]; // (after 42 cm: after 62 it ended 1.0 to 1.2 m to the left, simulated)
 
-    private static readonly PatternStep[] Circles10 = [.. new[] { 30, 20, 15 }.SelectMany(cm => new[] { Radius(cm), Roll(10), Arc(360) }.Concat(Home10))];
+    private static readonly PatternStep[] Eight10 = [Turn(90), Way(7), Turn(-90), Roll(8), Arc(360), Arc(-360), .. Home10];
+
+    private static readonly PatternStep[] Circles10 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Radius(cm), Turn(90), Way(6), Turn(-90), Roll(10), Arc(360) }.Concat(Home10))]; // (a step to the left first: a circle that its wheels cut short rolls out to the right)
 
     /// <summary>Calm for the drive's motor between two fast blocks.</summary>
     private static readonly PatternStep[] Spot10 = Turns(90, -180, 90, 360, -360);
@@ -838,11 +841,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flight 9's orders, without their beginning and their way home.</summary>
     private static readonly PatternStep[] Orders10 = Orders9(5)[4..^2];
 
-    /// <summary>Every trick in one: a leg there and back, the slalom, a full turn on the spot, a tight curve, a hard stop, the eight.</summary>
+    /// <summary>The tricks in one: a leg there and back, the slalom, a full turn on the spot, a tight curve, a hard stop.</summary>
     private static readonly PatternStep[] Ride10 =
     [
-        Roll(28, 1.6), Push, Rolled, Roll(-28, 1.6), Rolled, .. Slalom10, Turn(360), Radius(20), Roll(12, 1.1), Arc(90), .. Home10,
-        Roll(40, 2.2), Roll(-20, 2.0), Push, .. Home10, .. Eight10,
+        Roll(28, 1.6), Push, Rolled, Roll(-28, 1.6), .. Home10, .. Slalom10, Turn(360), Radius(20), Roll(8, 0.7), Arc(90), .. Home10,
+        Roll(40, 2.2), Roll(-10, 1.0), Push, .. Home10, // (without the eight: with it the ride was 1.4 m wide in 9 of 10 simulated robots, and the landing is 1.3)
     ];
 
     /// <summary>Run A, at speed: hard stops, to and fro, the slalom, tight curves, the eight and circles, with turns on the spot between the fast ones. About 9.5 minutes.</summary>
@@ -863,7 +866,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Run C, the free ride: every trick four times over, turns on the spot between. About 10 minutes; flown again and again until the battery is low.</summary>
     public static TestPattern Flight10FreeRide { get; } = OfFlight10("run C, the free ride", RightMetre,
     [
-        Stand(2), .. Enumerable.Range(0, 4).SelectMany(k => k < 3 ? [.. Block10("the ride", 2, 3, 5, Ride10), .. Block10("turns on the spot", 3, 1, 5, Spot10)] : Block10("the ride", 2, 3, 5, Ride10)), Stand(1),
+        Stand(2), .. Enumerable.Range(0, 5).SelectMany(k => k < 4 ? [.. Block10("the ride", 2, 3, 5, Ride10), .. Block10("turns on the spot", 3, 1, 5, Spot10)] : Block10("the ride", 2, 3, 5, Ride10)), Stand(1),
     ]);
 
     /// <summary>What flight 10 flies (the owner's order F25): three runs of about ten minutes, one start each.</summary>

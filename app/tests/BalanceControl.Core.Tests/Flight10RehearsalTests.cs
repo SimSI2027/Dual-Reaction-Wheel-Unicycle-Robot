@@ -26,7 +26,7 @@ public sealed class Flight10RehearsalTests(ITestOutputHelper output)
         Assert.Equal(["hard stops", "turns on the spot", "to and fro", "the slalom", "tight curves", "turns on the spot", "the eight", "circles"], BlocksOf(TestPattern.Flight10AtSpeed));
         Assert.Equal(["orders, the new set", "orders, the old set", "orders, the old set", "orders, the new set", "turning, the new set", "turning, the old set", "turning, the old set", "turning, the new set"],
             BlocksOf(TestPattern.Flight10OldAndNew));
-        Assert.Equal(["the ride", "turns on the spot", "the ride", "turns on the spot", "the ride", "turns on the spot", "the ride"], BlocksOf(TestPattern.Flight10FreeRide));
+        Assert.Equal(["the ride", "turns on the spot", "the ride", "turns on the spot", "the ride", "turns on the spot", "the ride", "turns on the spot", "the ride"], BlocksOf(TestPattern.Flight10FreeRide));
         Assert.All(TestPattern.Flight10DayAgain, p => Assert.Same(TestPattern.Flight10FreeRide, p)); // then on until the battery is low
 
         foreach (var run in TestPattern.FlightDay)
@@ -129,7 +129,7 @@ public sealed class Flight10RehearsalTests(ITestOutputHelper output)
     {
         using var day = Day([TestPattern.Flight10FreeRide, TestPattern.Flight10FreeRide]);
         day.Begin();
-        day.Until(() => day.Said.Count(s => s == "the ride.") == 4, 720);
+        day.Until(() => day.Said.Count(s => s == "the ride.") == 5, 720);
         day.Idle(3000);
         day.Robot.TipOver();
         day.Until(() => !day.Safety.Status.IsRunning, 15);

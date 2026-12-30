@@ -65,16 +65,22 @@ def block(name: str, turns: int, drives: int, hold: int, *moves: dict) -> list[d
 
 
 HOME = [{"rolled": 1}, {"home": 1}]
-STOPS = [x for t in (1.4, 1.8, 2.2, 2.6) for x in (roll(40, t), roll(-20, 2.0), PUSH, *HOME)]                     # full speed, then the order to go back: the wheel turns round as hard as it can
-TO_AND_FRO = [x for _ in range(6) for x in (roll(28, 1.6), PUSH, PUSH, {"rolled": 1}, roll(-28, 1.6), PUSH, PUSH, {"rolled": 1})]
-SLALOM = [{"radius": 30}, roll(20, 0.6), {"arc": 45}, {"arc": -90}, PUSH, {"arc": 90}, {"arc": -45}, roll(-40, 2.2), PUSH, *HOME]
-CURVES = [x for r in (20, 15) for x in ({"radius": r}, roll(12, 1.1), {"arc": 90}, PUSH, *HOME)]
-EIGHT = [{"turn": 90}, {"dist": 8}, {"turn": -90}, roll(8, 0.3), {"arc": 360}, {"arc": -360}, *HOME]
-CIRCLES = [x for r in (30, 20, 15) for x in ({"radius": r}, roll(10, 0.3), {"arc": 360}, *HOME)]
+STOPS = [x for t in (1.4, 1.8, 2.2, 2.6) for x in (roll(40, t), roll(-10, 1.0), PUSH, *HOME)]                     # full speed, then the order to go back: the wheel turns round as hard as it can
+# The floor is 3.3 m ahead and 1.0 m to the left of "back right", a foot from the wall on the right (simulated, 9 in 10; the numbers are in docs/firmware/FLIGHT-10.md):
+# three laps and home, twice, each begun a step to the left (three laps drift 40 to 50 cm to the right); no push between two arcs (it twists the body, and the arc after it is
+# measured from there); the slalom comes home by "come home", not 2 m backwards along a heading that an arc cut short has left tens of degrees off (1.0 to 1.4 m to the side);
+# a curve after 42 cm, not 62 (it ended 1.0 to 1.2 m to the left); the eight and the circles begin a step to the left (a circle that its wheels cut short rolls out to the right).
+STEP = [{"turn": 90}, {"dist": 8}, {"turn": -90}]
+LAPS = [x for _ in range(3) for x in (roll(28, 1.6), PUSH, PUSH, {"rolled": 1}, roll(-28, 1.6), PUSH, PUSH, {"rolled": 1})]
+TO_AND_FRO = [*STEP, *LAPS, *HOME, *STEP, *LAPS]
+SLALOM = [{"radius": 30}, roll(12, 0.6), {"arc": 45}, {"arc": -90}, {"arc": 90}, {"arc": -45}, PUSH, *HOME]
+CURVES = [x for r in (20, 15) for x in ({"radius": r}, roll(8, 0.7), {"arc": 90}, PUSH, *HOME)]
+EIGHT = [{"turn": 90}, {"dist": 7}, {"turn": -90}, roll(8, 0.3), {"arc": 360}, {"arc": -360}, *HOME]
+CIRCLES = [x for r in (20, 15) for x in ({"radius": r}, {"turn": 90}, {"dist": 6}, {"turn": -90}, roll(10, 0.3), {"arc": 360}, *HOME)]
 SPOT = [{"turn": 90}, {"turn": -180}, {"turn": 90}, {"turn": 360}, {"turn": -360}]                              # calm for the drive's motor between two fast blocks
 ORDERS = orders(5)[3:-2]                                                                                          # flight 9's orders, without their beginning and their way home
-RIDE = [roll(28, 1.6), PUSH, {"rolled": 1}, roll(-28, 1.6), {"rolled": 1}, *SLALOM, {"turn": 360}, {"radius": 20}, roll(12, 1.1), {"arc": 90}, *HOME,
-        roll(40, 2.2), roll(-20, 2.0), PUSH, *HOME, *EIGHT]
+RIDE = [roll(28, 1.6), PUSH, {"rolled": 1}, roll(-28, 1.6), *HOME, *SLALOM, {"turn": 360}, {"radius": 20}, roll(8, 0.7), {"arc": 90}, *HOME,
+        roll(40, 2.2), roll(-10, 1.0), PUSH, *HOME]                # (without the eight: with it the ride was 1.4 m wide in 9 of 10, and the landing is 1.3)
 
 
 def turning(hold: int) -> list[dict]:
@@ -86,7 +92,7 @@ FLIGHT10 = {
                     *block("the slalom", 2, 3, 5, *SLALOM, *SLALOM, *SLALOM), *block("tight curves", 2, 3, 5, *CURVES, *CURVES), *block("turns on the spot", 3, 1, 5, *SPOT),
                     *block("the eight", 3, 3, 5, *EIGHT, *EIGHT), *block("circles", 1, 3, 5, *CIRCLES), {"stand": 1}],
     "B: old and new": [{"stand": 2}, *[x for hold in (5, 4, 4, 5) for x in block(f"orders, set {hold}", 3, 3, hold, *ORDERS)], *[x for hold in (5, 4, 4, 5) for x in turning(hold)], {"stand": 1}],
-    "C: the free ride": [{"stand": 2}, *[x for k in range(4) for x in (*block("the ride", 2, 3, 5, *RIDE), *(block("turns on the spot", 3, 1, 5, *SPOT) if k < 3 else []))], {"stand": 1}],
+    "C: the free ride": [{"stand": 2}, *[x for k in range(5) for x in (*block("the ride", 2, 3, 5, *RIDE), *(block("turns on the spot", 3, 1, 5, *SPOT) if k < 4 else []))], {"stand": 1}],
 }
 
 
