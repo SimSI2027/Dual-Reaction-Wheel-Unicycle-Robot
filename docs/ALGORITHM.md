@@ -29,6 +29,8 @@ the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): b
 | The drive's play against the flown recordings | [`algorithm/play.py`](../algorithm/play.py) |
 | The law: gains, margins, rank | [`algorithm/law.py`](../algorithm/law.py) |
 | The planner's arithmetic | [`algorithm/planner.py`](../algorithm/planner.py) |
+| Arcs under the law: the feedback without the tie, its plan, its check (F26) | [`algorithm/turn.py`](../algorithm/turn.py); set 5 against set 6 on the firmware: [`algorithm/live/turns.py`](../algorithm/live/turns.py) |
+| The fastest leg and stop the model allows, the sensitivity peaks (F26) | [`algorithm/limit.py`](../algorithm/limit.py) |
 | The firmware's numbers, generated | [`firmware/core/control_alg_gains.h`](../firmware/core/control_alg_gains.h), by [`algorithm/generate.py`](../algorithm/generate.py) |
 | The firmware's code | [`firmware/core/control_alg.c`](../firmware/core/control_alg.c); the lab: [`firmware/core/control_lab.c`](../firmware/core/control_lab.c) |
 | Random orders, shoves, every rule on trial, the edge of falling, flight 9's day with its score (F24) | [`algorithm/live`](../algorithm/live) |
@@ -335,6 +337,32 @@ lean over and up again. Under the app's stop at 8° about 1.0 s is the best ther
 **Braking has far more room than that table shows** (after flight 9; SIMULATED, the refitted robot with play, full power): it is for a robot that rolls the way it leans. One that leans back to stop from 0.5 m/s has the wheel's whole way down and up again to spend: it can be caught from **36°**, the weakest of 24
 from 29°; at 0.27 m/s from 31° and 24°. So a limit for the lean should depend on the way the wheel rolls. Since flight 9 the app allows 14° with this set; the firmware's plan still brakes with 5°.
 
+### A feedback for the heading, with the tie taken out (3.5.0, F26)
+
+Until F26 this page said that a full law for the heading needs a planner, not a feedback. **That was half wrong**, and the owner's chief of staff showed it with a
+prototype. What is true: at a fixed speed one combination of the sideways states, the tie, is moved by no command, so a regulator that is asked to hold the heading
+and A + B at once has an unsolvable task (its Riccati equation has no stabilising solution, and what one gets by force works against itself). What does not follow:
+that nothing can be regulated. Everything except the tie can.
+
+Sideways the delayed model has the states `x` = (roll, its rate, A − B, its acceleration, heading, its rate, A + B, its acceleration, the tyre's twist) and the commands
+on their way, `x⁺ = A x + B u`, with both accelerations as inputs, 4 ticks late. The tie is the left vector `l` with `l'(A − I) = 0` and `l'B = 0`: `l'x` stays what
+it is whatever is commanded. Let `Z` be an orthonormal basis of `{e : l'e = 0}`. On that subspace the pair `(Z'AZ, Z'B)` can be stabilised, and the linear-quadratic
+regulator `K_z` exists (tolerances: roll 0.5°, its rate 40 °/s, A − B 25, heading 1°, turn rate 40 °/s, A + B 80, both commands 300). The feedback is
+
+    K  =  K_z Z' (I − e_c l' / l_c)
+
+where `e_c` is the unit vector of A + B and `l_c` the tie's entry there: **an error in the tie is booked on A + B, never on the heading.** `K`'s column for A + B comes
+out as zero, the closed loop has one pole at 1 (the tie) and every other inside 0.993, at 0.20, 0.30, 0.40 and 0.50 m/s (`python algorithm/turn.py`; the proof checks
+it). The error is taken against a reference that the model itself can follow: a smooth heading, the lean `atan(v ω / g)` with its rate, the twist
+`(ω − v (lean + camber) / r) lr / v`, and A + B from the tie plus the pull. The twist is not measured; the plan's own is used.
+
+SIMULATED on `model.py`'s equations with the sliding tyre, 60 robots a case, every number up to 20 % off: the slalom at 0.30 to 0.50 m/s with and without a push of
+30 °/s, quarter curves of 20 and 15 cm: every arc within 4°, no fall. Without the factor `(I − e_c l'/l_c)` about 70 arcs in 100 are (the chief of staff's figure).
+That check has no play, no observer, none of the firmware's filters and no limit on the wheels; chapter 9 has the firmware's own flights.
+
+**What the planner is still for: the purse.** The feedback steers; it cannot make A + B that is not there. A degree of heading still has its price (above), so an arc
+is priced before it begins and slowed or cut. That part is arithmetic and rules, not a law.
+
 ## 7. Stability, proved with the delay, for robots 20 % off
 
 (`law.margins`, `law.gain_margin`; all mathematics on the model, nothing flown.)
@@ -350,6 +378,12 @@ from 29°; at 0.27 m/s from 31° and 24°. So a limit for the lean should depend
 - **Gain margin**: the command may be 0.20 to 6.9 times as strong as the model says front to back, 0.27 to 2.6 sideways.
 - **Any drive from 12 to 96 ms** (`law.robust`: thirteen time constants from 20 % below the model before's 15 ms to 20 % above the fitted 80 ms,
   the law unchanged): at the worst of them the loop still bears **15 ms more delay** and a command **0.41 to 1.98 times** as strong.
+
+- **The sensitivity peak** (F26; `python algorithm/limit.py`): the largest factor by which the closed loop makes a disturbance larger, at any frequency. At the motors'
+  command: **1.31** front to back while a drive is planned (1.16 standing), **1.08** sideways. Each sensor's own loop, broken alone: the angle 1.31 and **1.80**; the
+  gyro 3.74 (2.51 standing) and 2.46; the encoder 3.14 and 2.26. Under 2 is the usual bound; the gyro's and the encoder's loops are above it, and the proof says so
+  (a KNOWN FAIL): a reading that is wrong at 2 to 4 Hz is made up to 3.7 times larger. The owner's own figures are "at most 1.97 front to back, 1.80 sideways";
+  the 1.80 is the angle's loop sideways, the 1.97 is not reproduced.
 
 The first two margins hold **if the model's form is right**. A drive that answers in 15 ms instead of 80 is not "20 % off"; the last line is there
 for that, and chapter 11 says what it does not cover.
@@ -398,7 +432,7 @@ need a new frame). SIMULATED (new model, 32 robots): circles turned 350° of 360
 and 313° (on the model before: 360° for 286 and 292; all measured with the law as first computed, for 80 ms: chapter 10 has the final law's); falls as without it; quarter curves, and every run of one drive, as before. **The rest of the planner of curves, circles and spins is 3.1.2's** (it leans into the curve and ends
 an arc whose wheels are spent); it was not rebuilt. Ten spins stay out of reach, as calculated: 270° of 3,600 simulated (340° when the drive sets out wound for them, which the firmware cannot know in a run's first drive).
 
-## 9. In the firmware (3.2.0, 3.3.0 and 3.4.0)
+## 9. In the firmware (3.2.0 to 3.5.0)
 
 **3.3.0 adds set 4, the algorithm that always answers** ([CT-50](firmware-spec/03-control.md)). The law, its observer and its numbers are those of set 2; what is different is what stands between an order and the law: nothing waits, the newest order wins, the
 plan starts hard so that the lean comes first and gravity does the pushing, limits come from what the motors have left (chapter 6), and the guard goes by swinging to and fro instead of by one hard shove. SIMULATED (play, 100 robots, ten
@@ -463,6 +497,48 @@ Simulated, 100 robots on each judge (the model with play, with the numbers of fl
 **Turning is not under this law yet.** Heading, arcs and turns on the spot are steered by rules, as in 3.3.0; set 5 mends three of them (an arc ends by where the heading will be, the asked radius at
 once, a drive brakes hard once its arc is over), which beat the old ones in simulation: arcs of the slalom within 4° in 97 and 92 of 100 for 47 and 41, the slalom's score 94 and 89 for 78 and 78. The
 eight is worse (70 and 69 for 77 and 80). An observer for the heading with the lean tied to it by tan(phi) = v omega / g is the next step, not this one.
+
+### 3.5.0: arcs under the law (set 6, F26; simulated, not flown)
+
+**Set 6 is set 5 with its arcs under chapter 6's feedback.** An arc is a turn asked for while a drive rolls at 0.2 m/s or more. ([CT-52](firmware-spec/03-control.md),
+[F26's log](firmware/F26-LOG.md).) **Set 5 is still the set after switch-on; set 6 is a choice** (`67 01 06`).
+
+- **The plan**: a turn rate that comes on and goes off as a quintic, cruises at the rate of the asked circle at the speed the wheel has, four ticks ahead of the course
+  (the commands are felt four ticks late); from it the lean, its rate, A − B, A + B's acceleration with the pull, and both commands fed forward.
+- **The law**: `K` for four speeds, the nearest row, on the error against the plan. **The observer round**: heading, turn rate, A + B, its acceleration and the pull.
+- **The purse** (rules): the arc's price against the fuller wheel's room, before it begins; too dear, it is flown slower if the pull then pays, else cut, and what was cut
+  is turned on the spot afterwards. **The hand-over** (rules): below 0.2 m/s, and with a wheel beyond 84 units, the old rules have the arc.
+
+SIMULATED on the firmware, 32 robots on each of the two judges, set 5 against set 6, arcs that end within 4° in 100: the slalom 94 and 95 against **100 and 96**; with a
+push in every lap 72 and 70 against **99 and 94**; quarter curves of 20 cm 96 and 94 against 100 and 99, of 15 cm 94 and 89 against 97 and 100. Flight 9's slalom at
+speed scores 79 and 78 against 97 and 96. **Not better: full circles.** A circle of 15 cm costs 260 to 400 units of A + B and the wheels have 110 to 160 from rest: set 6
+cuts it to about 150° before it begins, set 5 runs into its wheels after about 275°; the eight scores 72 and 70 against 74 and 76, where the owner asked for 85 or what
+the wheels allow. Starting wound to the far side would pay for more, and is not built: the firmware learns of an arc when its drive already rolls. **Worse: in flight 9's
+fast eight set 6 fell 5 times in 48 on one judge, set 5 once**; why is not found, and it is the reason set 6 is not the set after switch-on.
+
+| | law (computed from the model) | rule (written by hand) | flown |
+|---|---|---|---|
+| Standing, front to back and sideways | the regulator and the observer | the guard that falls back to the old law | 3.3.0, flight 9 |
+| A drive's speed and its lean | the lean for an acceleration, read by the robot itself | the plan's shape, its stopping distance | not flown (3.4.0) |
+| An arc at 0.2 m/s or more | set 6: the plan's references, the feedback without the tie | sets 0 to 5; under set 6 the purse and the hand-over | not flown (3.5.0) |
+| A full circle, ten spins | | what the wheels cannot pay is cut and owed | not whole in any flight |
+| Turns on the spot, sweeps, the heading's hold on a straight line, "come home" | | all of it | 3.3.0 |
+| Every stop | | all of it | 3.3.0 |
+
+### How good is it, by physics (F26)
+
+Front to back the model is `pitch'' = w2 pitch + c v'` (chapter 2, small angles): the body must lean before the wheel may speed up, and to lean it the wheel first rolls
+the other way. So "is there a leg of N ticks within a lean, a top speed and the motor's push?" is a linear program in the wheel's acceleration, and the smallest N with a
+solution is a limit that no law, plan or tuning on this model can beat (`python algorithm/limit.py`; the reaction wheels, the play and the noise are left out, and each
+only costs time). One degree of lean is 0.119 m/s². Within 9° and 0.56 m/s:
+
+| | the limit | set 5, SIMULATED |
+|---|---|---|
+| A leg of 1.46 m, from standing to standing | **3.27 s** (the owner's own program: 3.35) | 3.9 and 4.2 s (100 robots on each judge): 19 and 28 % more |
+| From 0.5 m/s to standing upright | **0.68 s** (0.73) | the whole stop at a leg's end, until it stands within 1.5°: 0.83 to 0.98 s, 23 to 46 % more |
+
+These are the goals now; the 3.5 s and 0.5 s of F25 are gone (0.5 s was below what the model allows at 9°). With 15° of lean the limits are 3.12 and 0.56 s: more
+lean buys little on the leg and much on the stop. F25's "0.60 s" was the time until the wheel first stands after an order to go back, with the body still leaning.
 
 ## 10. Simulated: new beside 3.1.2
 
@@ -553,8 +629,10 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on the ot
   of drives. Three flown shares are thin evidence for any of it. The prediction for the floor is therefore a range: under the algorithm 0 to 4 %
   of the standing seconds are jagged where the old law has 4 to 25 %, if any face of the new model is the robot; and with play the body tips
   somewhat faster while it stands (3.4 for 2.4 °/s), which the owner may see as a slow rocking where the old law buzzed.
-- **The heading is not under the new law.** Turns, arcs and spins are planned and held by 3.1.2's rules; the algorithm does the standing, the
-  driving and the lean that a curve asks for. The rank result (chapter 6) says why a full law for the heading needs a planner, not a feedback.
+- **The heading is under the law only in arcs, only in set 6, and only simulated.** Turns on the spot, sweeps, the hold on a straight line, "come home" and
+  everything below 0.2 m/s are held by rules; so are all arcs under the set after switch-on, set 5. This line used to end: "The rank result (chapter 6) says why a
+  full law for the heading needs a planner, not a feedback." Corrected in F26: the rank result says that one sum cannot be regulated; a feedback over everything
+  else works (chapter 6), and the planner is needed for the purse, not for the steering.
 - **A grabbed or lifted robot is seen later under the algorithm.** SIMULATED (`fault_campaign.py`, a test build with the algorithm as the set
   after switch-on, both of the campaign's drives): of 778 robots grabbed or lifted, the motors went off in every case; grabbed after 1.2 to 1.7 s
   in the middle where the old law takes 1.0 to 1.1 s, lifted after 0.6 to 0.9 s as under the old law; but **in 15 of 778 after more than 3.0 s

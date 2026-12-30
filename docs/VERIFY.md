@@ -2,7 +2,7 @@
 
 For anyone who wants to know whether [the algorithm](ALGORITHM.md) is what we say it is. You need a PC, no robot. Nothing here talks to a robot or to a chip.
 
-**The state, first.** The law **flew for the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): eight runs, no fall, better than the old law in seven of eight pairs. What the proof below says about the law is still mathematics and simulation; `python algorithm/flight9.py` holds the model against that flight. Two of our own checks do not hold and a third one fails with `--full`; the proof prints them as `KNOWN FAIL` and does not hide them.
+**The state, first.** The law **flew for the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): eight runs, no fall, better than the old law in seven of eight pairs. What the proof below says about the law is still mathematics and simulation; `python algorithm/flight9.py` holds the model against that flight. Six of our own checks do not hold and a seventh fails with `--full`; the proof prints them as `KNOWN FAIL` and does not hide them. **Simulated, not flown**: 3.4.0's set that rides and 3.5.0's arcs under the law.
 
 ## Without installing anything
 
@@ -25,7 +25,7 @@ python -m venv .venv
 | `.venv\Scripts\python scripts/verify_algorithm.py` | `.venv/bin/python scripts/verify_algorithm.py` |
 
 On a fresh copy (Windows 11, a desktop PC): about a minute to install, then **about 3 minutes** for the whole proof on a fast desktop PC with many cores; **a slow computer needs over 10 minutes** (the simulated flights use every core), 17 s with `--quick` (no new fit, no simulated flights). `--full` adds the simulated lab and takes some minutes more. A slower machine takes longer; CI's limit is 25 minutes.
-The last line should read `32 PASS, 0 FAIL, 2 KNOWN FAIL`, and the exit status is 0.
+The last line should read `41 PASS, 0 FAIL, 6 KNOWN FAIL`, and the exit status is 0. (Since 3.5.0 the whole proof takes six to seven minutes on that PC: it also flies sets 4, 5 and 6 on two simulated robots.)
 
 ## What each part proves
 
@@ -39,7 +39,9 @@ Every line says `PASS`, `FAIL` or `KNOWN FAIL`, and under it the numbers it was 
 | THE FIRMWARE (C code on this PC) | compiles the firmware's C and runs it beside the mathematics, tick by tick | the C code computes the law | the timing on the chip: that is measured on an emulated chip ([budget](firmware/BUDGET.md)) |
 | THE ROBOT (simulated) | the whole firmware flies the model | it stands, drives and hands back to the old law when it shakes | anything about the real floor, belt and tyre |
 | THE SET THAT ALWAYS ANSWERS | random orders, stops, turning back, flight 9's day | 3.3.0's rules round the law do what they are for, simulated | the owner's two bounds to the letter: `KNOWN FAIL` |
-| THE SET THAT RIDES | 3.4.0's set 5 beside set 4: a leg of 1.46 m, a stop from 0.5 m/s, the slalom and tight curves, on two simulated robots' worth of numbers (flights 6 to 8, and flight 9) | it brakes harder and sooner, its arcs end on their heading, an asked radius of 20 cm is driven at once; simulated, **not flown** | the owner's goals to the letter (3.5 s, 0.5 s, 15 cm in a quarter circle): `KNOWN FAIL`; that turning is under the law: it is not |
+| THE SET THAT RIDES | 3.4.0's set 5 beside set 4: a leg of 1.46 m, a stop from 0.5 m/s, the slalom and tight curves, on two simulated robots' worth of numbers (flights 6 to 8, and flight 9) | it brakes harder and sooner, its arcs end on their heading, an asked radius of 20 cm is driven at once; simulated, **not flown** | the owner's goals to the letter (5 cm past its place for 9 in 10, 15 cm in a quarter circle): `KNOWN FAIL`; that any of it holds on the floor |
+| (in the same part) **by physics** | a linear program on the model's own equation: the fastest leg of 1.46 m and the fastest stop from 0.5 m/s within 9° of lean and 0.56 m/s; the sensitivity peaks of the loop | no law on this model drives the leg in less than 3.27 s or stops in less than 0.68 s; ours, simulated, take 18 to 40 % and 35 to 46 % longer; at the motors' command no disturbance is made more than 1.31 times larger | that each sensor's own loop is as good: the gyro's and the encoder's peaks are 2.3 to 3.7: `KNOWN FAIL` |
+| ARCS UNDER THE LAW | computes the feedback for the heading again: the one sum no motor moves, its zero column, the poles; then flies 3.5.0's set 5 and set 6 through the slalom and tight curves, with and without a push, on two simulated robots' worth of numbers | the feedback leaves the tie alone and is stable beside it; under set 6 nine arcs in ten end within 4°, also with the push; at most 3 falls in 100; simulated, **not flown** | the eight at 85 points: `KNOWN FAIL` (the wheels cannot pay for a full circle of 15 cm); that set 6 is safer than set 5: in one fast figure it fell more often, so it is a choice, not the set after switch-on |
 
 ## Try to break it
 

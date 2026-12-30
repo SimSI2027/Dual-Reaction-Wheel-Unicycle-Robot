@@ -56,7 +56,7 @@ The watchdog resets the chip after 2.0 s without a feed. The longest times witho
 
 | Program | Flash | Limit | Variables | Stack used |
 |---|---|---|---|---|
-| Firmware | 110,060 B | 112,128 B (one slot) | 41,588 B | 1,740 B |
+| Firmware | 110,096 B | 112,128 B (one slot) | 41,588 B | 1,740 B |
 | Bootloader | 19,760 B | 32,768 B | 1,064 B | not measured |
 
 The chip has 49,152 B of RAM.

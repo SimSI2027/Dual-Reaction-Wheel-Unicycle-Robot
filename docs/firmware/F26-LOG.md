@@ -90,8 +90,12 @@ less), nor did a dearer price. Not understood yet: the next thing to look at, wi
 - **Time.** The longest tick is estimated at 2.56 ms (2.48 in 3.4.0); set 6's own law is 0.02 to 0.04 ms of that, the rest is the smaller build. The budget of
   [05-timing](../firmware-spec/05-timing.md) is 2.6 ms now (2.5). Built wholly for size it would be 2.98 ms; built as before it does not fit. SF-9 is not changed.
 - **No stop is changed.** No frame is new: `67 01 SS` takes 0 to 6.
+- **For the whole chip: 147,452 bytes, SHA-256 `45cd2f9618a6ebb766afb7b26ab286feca298aa0d7c650f4257cf8e60b6b4e1b`** (`fill_and_build.py`, sources of commit `b69804a`; in
+  `firmware/scripts/versions.py`). The proof of the sensor's delay was made again for these sources: no fall, no stop by the firmware up to 10 ms.
 - Tests: the firmware's host tests with `f26_laws` (an arc under set 6 ends by its plan in a second with the heading held still, where set 5's rules wait; a circle with
   wheels at 70 is cut before it begins); `python algorithm/generate.py --check`.
+- **The quick suite, once, at the end: PASS in 9.8 minutes** (host tests, the chip's build, the toolkit's tests, the app's 1,465). The pages build and pass their check
+  with 3.5.0 as the first firmware (their robot flies it with the old law's set, as it did 3.4.0).
 
 ## 5. How good is it, by physics
 
