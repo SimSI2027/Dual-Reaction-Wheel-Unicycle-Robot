@@ -48,14 +48,14 @@ public sealed partial class SimulatedUnicycle
     private bool HasAnswers => _version >= UnicycleFirmware.FirstThatAnswers;
 
     /// <summary>Set 4: an order in the middle of a move takes the move's place.</summary>
-    private bool Answers => HasAnswers && _holdSet == 4;
+    private bool Answers => HasAnswers && _holdSet >= 4;
 
     private int[] PairsHere => HasAnswers ? AnswerOrder : PairOrder;
 
     private bool HasAlgorithm => _version >= UnicycleFirmware.FirstWithAlgorithm;
 
     /// <summary>The sets of the standing wheel's hold this firmware has: seven until 3.1.2, four in 3.2.0, five from 3.3.0 on.</summary>
-    private int HoldSetsHere => HasAnswers ? 5 : HasAlgorithm ? 4 : UnicycleFrameCodec.HoldSets;
+    private int HoldSetsHere => _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : UnicycleFrameCodec.HoldSets;
 
     private double _lab; // seconds the lab still takes; 0: none is under way
     private double _labWhole; // ... and took when it began

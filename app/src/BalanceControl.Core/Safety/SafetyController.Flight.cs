@@ -197,6 +197,7 @@ public sealed partial class SafetyController
             reason = "start refused"; // the app ended it while the robot still waited for its moment (a lean, say): no run was flown
         }
 
+        string? goesOn = null;
         switch (reason)
         {
             case "e-stop" or "disarm" or "closing" or "supervised verification off" or "internal error":
@@ -221,6 +222,14 @@ public sealed partial class SafetyController
                 }
 
                 break; // no run: armed again
+
+            case var _ when _resume is { } resume && ReferenceEquals(resume.Pattern, list[_flightAt]):
+                // Flight 10 (the owner's order F25): a long run goes on at its next block; he only stands the robot up.
+                _flightLinkLost |= reason == "link lost";
+                goesOn = resume.Pattern.Steps[resume.Step].Block;
+                _flightRefusals = 0;
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight: a block broke off, the run goes on at its next block", $"{reason}; next: {goesOn}");
+                break;
 
             default:
                 _flightLinkLost |= reason == "link lost";
@@ -265,7 +274,7 @@ public sealed partial class SafetyController
 
         _flightWaits = true;
         var next = _flightAt < _flightRunsMust ? $"Next: {list[_flightAt].Called}" : "The list is flown. I look at the battery.";
-        if (reason != "start refused" && _flightAt > 0)
+        if (reason != "start refused" && _flightAt > 0 && goesOn is null)
         {
             // The weight (F22): put on, or taken off again, while the robot is switched off. The flight goes on by itself once it is back.
             var weight = WeightSaysLocked(list[_flightAt - 1]);
@@ -282,6 +291,7 @@ public sealed partial class SafetyController
             "link lost" when _link is not null => $"The link is back, but the robot no longer runs. {next}",
             "link lost" when _gapWhy is not null => "Its motors are off now. Reconnecting.",
             "link lost" => "The link dropped. Reconnecting.",
+            _ when goesOn is not null => $"That block broke off. Stand it up again: it goes on with {goesOn}.",
             _ => $"That run broke off. {next}",
         });
     }

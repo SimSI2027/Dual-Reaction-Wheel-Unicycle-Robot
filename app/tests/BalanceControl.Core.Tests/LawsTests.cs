@@ -314,7 +314,7 @@ public sealed class LawsTests
         foreach (var pattern in TestPattern.Flight)
         {
             Assert.True(pattern.NeedsLaws);
-            Assert.Equal(TimeSpan.FromSeconds(420), pattern.RunLimit);
+            Assert.Equal(pattern.HasBlocks ? TestPattern.LongRunLimit : TimeSpan.FromSeconds(420), pattern.RunLimit); // 12 minutes for flight 10's runs in blocks only (the owner's approval F25)
             Assert.False(rig.Safety.IsPatternApproved(pattern));
             Assert.False(rig.Safety.SetPattern(pattern).Success);
         }
@@ -340,7 +340,7 @@ public sealed class LawsTests
                 PatternAction.Kept or PatternAction.Rolled => step.Amount == 0 && step.For == TimeSpan.Zero,
                 PatternAction.Radius => UnicycleFrameCodec.ArcRadii.Contains(step.Amount),
                 PatternAction.Roll => Math.Abs(step.Amount) is >= 1 and <= UnicycleFrameCodec.MostQuarters && step.For <= TimeSpan.FromSeconds(3), // 3.3.0 (F24): back as well, and as a new order in the middle of a drive
-                PatternAction.Hold => step.Amount is 2 or 4,
+                PatternAction.Hold => step.Amount is 2 or 4 or 5, // (3.4.0, F25: the set that rides)
                 PatternAction.Push => step.Amount == 0 && step.For <= TimeSpan.FromSeconds(1),
                 PatternAction.Arc => UnicycleFrameCodec.Turns.Contains(step.Amount) || UnicycleFrameCodec.PatternTurns.Contains(step.Amount),
                 _ => step.For > TimeSpan.Zero,

@@ -73,8 +73,18 @@ public sealed partial class SafetyController
             _balanceSeen = now;
         }
 
-        return Math.Max(Math.Abs(side - _balanceSide), Math.Abs(BalanceRules.AngleChange(pitch, zero.Pitch)));
+        var front = Math.Abs(BalanceRules.AngleChange(pitch, zero.Pitch));
+        return Math.Max(Math.Abs(side - _balanceSide), RidesLocked ? Math.Max(0, front - FrontToBackMore) : front);
     }
+
+    /// <summary>
+    /// Open firmware 3.4.0 (the owner's approval F25, 2026-12-29: "The app's lean stop no longer cuts in before the robot's own front to back while it brakes"):
+    /// the robot's own stop front to back is 20° while it brakes and 15° otherwise, and it acts within 30 ms. In a pattern made for 3.4.0 the app's stop front
+    /// to back is this much further out than sideways (14° there: 21°), so the robot's own always comes first. Sideways nothing changes.
+    /// </summary>
+    public const double FrontToBackMore = 7.0;
+
+    private bool RidesLocked => _patternStep is not null && _pattern is { FirstVersion: >= Devices.Unicycle.UnicycleFirmware.FirstThatRides } && _firmware is { Version: >= Devices.Unicycle.UnicycleFirmware.FirstThatRides };
 
     /// <summary>With another link the robot may have been switched off: its firmware begins again at the stored zero.</summary>
     private void ForgetSideLocked() => (_balanceSide, _balanceSeen, _pullText) = (0, null, null);

@@ -292,7 +292,7 @@ public sealed partial class SafetyController
 
     /// <summary>The sets of the standing wheel's hold the firmware read in this connection has: five from 3.3.0 on (4: the algorithm that always answers), four in 3.2.0 (0 and 1 the old law, 2 and 3 the algorithm), seven before.</summary>
     private int HoldSetsLocked => _firmware is not { Version: >= UnicycleFirmware.FirstWithAlgorithm and var version } ? UnicycleFrameCodec.HoldSets
-        : version >= UnicycleFirmware.FirstThatAnswers ? 5 : 4;
+        : version >= UnicycleFirmware.FirstThatRides ? 6 : version >= UnicycleFirmware.FirstThatAnswers ? 5 : 4;
 
     /// <summary>The robot said which set its lab keeps: held for the runs to come, and said aloud.</summary>
     private void LabKeptLocked(FastNoteFrame note)

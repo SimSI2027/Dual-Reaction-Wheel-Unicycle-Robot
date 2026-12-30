@@ -60,23 +60,23 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
                 "Flight 9: the lab, the pairs", "Flight 9: orders, the first algorithm", "Flight 9: orders, the one that answers", "Flight 9: to and fro", "Flight 9: hard stops",
                 "Flight 9: the slalom at speed", "Flight 9: curves at speed", "Flight 9: the eight at speed",
             ],
-            TestPattern.FlightDay.Select(p => p.Name));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420), p.Name));
-        Assert.All(TestPattern.FlightDay.Skip(1), p => Assert.Equal(330, p.FirstVersion));
-        Assert.All(TestPattern.FlightDay, p => Assert.Equal(PatternAction.Home, p.Steps.Last(s => s.Action is not PatternAction.Stand and not PatternAction.Radius).Action));
+            TestPattern.Flight9Day.Select(p => p.Name));
+        Assert.All(TestPattern.Flight9Day, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420), p.Name));
+        Assert.All(TestPattern.Flight9Day.Skip(1), p => Assert.Equal(330, p.FirstVersion));
+        Assert.All(TestPattern.Flight9Day, p => Assert.Equal(PatternAction.Home, p.Steps.Last(s => s.Action is not PatternAction.Stand and not PatternAction.Radius).Action));
         Assert.Equal(["middle", "back right", "back right", "middle", "middle", "back right", "back right", "back right"],
-            TestPattern.FlightDay.Select(p => p.Place!.Contains("back right", StringComparison.Ordinal) ? "back right" : "middle"));
+            TestPattern.Flight9Day.Select(p => p.Place!.Contains("back right", StringComparison.Ordinal) ? "back right" : "middle"));
         Assert.Equal("Flight 9: curves. Start back right, a hand from the wall.", TestPattern.Flight9Curves.Called);
 
         // The same orders for both algorithms, but for the set; every other run flies the one that answers.
         static int SetOf(TestPattern p) => p.Steps.Single(s => s.Action is PatternAction.Hold).Amount;
         Assert.Equal((2, 4), (SetOf(TestPattern.Flight9OrdersFirst), SetOf(TestPattern.Flight9OrdersAnswers)));
         Assert.Equal(TestPattern.Flight9OrdersFirst.Steps.Where(s => s.Action != PatternAction.Hold), TestPattern.Flight9OrdersAnswers.Steps.Where(s => s.Action != PatternAction.Hold));
-        Assert.All(TestPattern.FlightDay.Skip(3), p => Assert.Equal(4, SetOf(p)));
+        Assert.All(TestPattern.Flight9Day.Skip(3), p => Assert.Equal(4, SetOf(p)));
 
         // Nothing older than 3.3.0; what was planned for 3.2.0 is still there to be chosen.
         using var older = Day(TestPattern.Flight9Earlier, 320);
-        Assert.False(older.Safety.BeginFlight(TestPattern.FlightDay).Success);
+        Assert.False(older.Safety.BeginFlight(TestPattern.Flight9Day).Success);
         Assert.Equal(TestPattern.Flight9Earlier.Skip(4), TestPattern.FlightFrom("Flight 9: curves").List);
     }
 

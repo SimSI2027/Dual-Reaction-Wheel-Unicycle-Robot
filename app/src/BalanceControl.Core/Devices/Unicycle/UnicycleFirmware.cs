@@ -190,6 +190,12 @@ public static class UnicycleFirmware
     /// </summary>
     public const int FirstThatAnswers = 330;
 
+    /// <summary>
+    /// Open firmware 3.4.0 (the owner's order F25, 2026-12-29): the hold's set 5, which brakes every drive hard and is on after switch-on; sets 0 to 4 are 3.3.0's.
+    /// The robot's own tilt stop is 20° front to back while it brakes. Flight 10's long runs in blocks are flown with nothing older. No frame is new.
+    /// </summary>
+    public const int FirstThatRides = 340;
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>

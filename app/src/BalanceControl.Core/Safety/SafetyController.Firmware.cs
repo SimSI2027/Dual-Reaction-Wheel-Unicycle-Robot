@@ -396,7 +396,7 @@ public sealed partial class SafetyController
                 _runStartedAt = now;
                 if (_patternStep is not null)
                 {
-                    EnterStepLocked(0, now);
+                    EnterStepLocked(_patternResumedAt ?? 0, now); // (flight 10: a run that goes on at a block begins there)
                 }
             }
 

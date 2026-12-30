@@ -212,10 +212,10 @@ public sealed partial class RunViewModel : ObservableObject
     [ObservableProperty] public partial bool FlightFifty { get; set; } = true;
 
     public string FlyTheDayHelp => "One click and the checklist once; then it runs itself. It flies "
-        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + "; each run ends at home, and a run that breaks off is not flown again. The lab comes first: the robot compares three ways to balance by itself, and the app says the number of each as it begins. After every other run the app says its score, orders done right out of 100. In curves it leans, up to 12 degrees. You only stand the robot up and let go. Space stops a run and ends the flight. It needs firmware 3.3.0. " + SafetyController.LostLinkPoint;
+        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + "; each run lasts about ten minutes, one start each, in blocks that the app says aloud; every block ends at home. After a fall the run goes on at its next block: you only stand the robot up and let go. After each run the app says its score, orders done right out of 100. It brakes hard and leans up to 12 degrees. After the three the free ride is flown again until the battery is low. Space stops a run and ends the flight. It needs firmware 3.4.0. " + SafetyController.LostLinkPoint;
 
     /// <summary>
-    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-9.md, one run after the other, with no question
+    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-10.md, one run after the other, with no question
     /// between them. The safety controller refuses it without the day's sentence, supervised verification and an open firmware with laws.
     /// </summary>
     [RelayCommand]

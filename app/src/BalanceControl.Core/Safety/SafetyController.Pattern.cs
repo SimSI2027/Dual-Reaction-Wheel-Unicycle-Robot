@@ -35,6 +35,17 @@ public sealed partial class SafetyController
     internal const int PatternTurnTriesMost = 3;
 
     private string? _patternNote;
+
+    /// <summary>
+    /// Flight 10 (the owner's order F25): "After a fall or a stop the run goes on at the NEXT block: the owner only stands the robot up." The pattern in blocks that
+    /// was left, and the step its next block begins with; null once it was played to its end. Gone with the app.
+    /// </summary>
+    private (TestPattern Pattern, int Step)? _resume;
+    private int? _patternResumedAt; // the step this run began with, if it went on in the middle
+    private int? _blockSaidAt; // the block's step whose name was said last in this run: the first step is entered again when the robot takes the start
+
+    /// <summary>A run that goes on at a block stands this long first: the robot has just been let go (no push in the first 5 s, the ledger).</summary>
+    internal static readonly TimeSpan ResumeStand = TimeSpan.FromSeconds(5);
     private readonly List<(string Sentence, DateOnly Day)> _patternApprovals = []; // typed by the owner; never saved: gone with the app, and with the day
 
     /// <summary>Whether a pattern may be switched on now: null, or why not.</summary>
@@ -179,7 +190,7 @@ public sealed partial class SafetyController
             return "The app drops its own link in it: only open firmware 2.9.1 or later holds its place without one.";
         }
 
-        if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true)
+        if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true && !(pattern.HasBlocks && pattern.RunLimit == TestPattern.LongRunLimit && _link?.Profile.Balance is not null))
         {
             return "This robot has no run length for it.";
         }
@@ -256,7 +267,9 @@ public sealed partial class SafetyController
         {
             _patternNote = null;
             _patternFlagsWanted = _pattern.NeedsLaws; // page 5 tells when a drive ended by itself
-            EnterStepLocked(0, now);
+            _patternResumedAt = _resume is { } resume && ReferenceEquals(resume.Pattern, _pattern) ? resume.Step : null;
+            _blockSaidAt = null;
+            EnterStepLocked(_patternResumedAt ?? 0, now);
         }
     }
 
@@ -291,6 +304,11 @@ public sealed partial class SafetyController
         }
 
         _journal.Add(EventCategory.State, EventSeverity.Info, $"Test pattern: step {step + 1} of {_pattern!.Steps.Count}", _pattern.Steps[step].Text);
+        if (_pattern.Steps[step].Block is { } block && _blockSaidAt != step)
+        {
+            _blockSaidAt = step;
+            SayLocked($"{(_patternResumedAt == step ? "It goes on with: " : string.Empty)}{block}."); // each block is announced (the owner's order F25)
+        }
     }
 
     /// <summary>No more steps in this run; a turn of the pattern that is under way ends where the body is.</summary>
@@ -306,6 +324,11 @@ public sealed partial class SafetyController
             {
                 _turn = turn with { Stage = TurnStage.Ending, At = _time.GetTimestamp() };
             }
+        }
+
+        if (_pattern is { HasBlocks: true } blocks && _patternStep is { } left && !(_patternResumedAt == left && _letGoOwed)) // (a start that was not taken leaves it where it was)
+        {
+            _resume = blocks.NextBlock(left) is { } next ? (blocks, next) : null; // played to its end: nothing to go on with
         }
 
         _patternStep = null;
@@ -359,6 +382,11 @@ public sealed partial class SafetyController
             _patternStepAt = now; // its time counts from its first frame, which may have to wait for its place on the line
         }
 
+        if (_patternResumedAt == at && _letGoOwed)
+        {
+            _patternStepAt = now; // a run that goes on at a block: its stand begins once the robot has taken the start, not while his hands still hold it
+        }
+
         var waited = _time.GetElapsedTime(_patternStepAt, now);
         var over = _restOver || step.Action switch
         {
@@ -371,7 +399,7 @@ public sealed partial class SafetyController
             PatternAction.Roam => waited >= step.For && _roam is not { Stage: RoamStage.Leg or RoamStage.Turn },
             PatternAction.Drive => waited >= step.For || (waited > TimeSpan.Zero && DriveEndedLocked(snapshot)), // 2.3.0 ends a drive at a wall by itself
             PatternAction.Align => _alignOver || (waited >= step.For && _turn is null && _intent.IsNeutral),
-            _ => waited >= step.For,
+            _ => waited >= (_patternResumedAt == at && step.For < ResumeStand ? ResumeStand : step.For),
         };
         if (!over && step.Action == PatternAction.Turn && _patternTurnAsked && _turn is null)
         {

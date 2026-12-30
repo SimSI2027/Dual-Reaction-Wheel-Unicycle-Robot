@@ -89,9 +89,15 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
     /// <summary>An arc that more of the same follows: the next one is asked for at once, and the robot adds them up (ten circles as one arc).</summary>
     public bool More { get; init; }
 
+    /// <summary>
+    /// Flight 10 (the owner's order F25, 2026-12-29: "three runs of 8 to 12 minutes, one start each, blocks following each other"): this stand begins a block
+    /// of this name. The app says it aloud; a run that a fall or a stop ended goes on at the next block once the robot is stood up again.
+    /// </summary>
+    public string? Block { get; init; }
+
     public string Text => LinkAway > TimeSpan.Zero
         ? string.Create(CultureInfo.CurrentCulture, $"{Moves} (the app drops its link for {LinkAway.TotalSeconds:0} s)")
-        : Moves;
+        : Block is null ? Moves : $"block \"{Block}\": {Moves}";
 
     private string Moves => Action switch
     {
@@ -147,6 +153,26 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>It uses what only the open firmware 2.3.0 has: a choice of laws, a curve, or roam.</summary>
     public bool NeedsLaws => HasLab || Steps.Any(s => s.Action is PatternAction.Law or PatternAction.Roam or PatternAction.Home or PatternAction.Distance || s.Side != 0);
+
+    /// <summary>The longest run of a pattern in blocks (the owner's approval F25, 2026-12-29: "One run may last up to 12 minutes"). Every other run length is the robot's own list.</summary>
+    public static readonly TimeSpan LongRunLimit = TimeSpan.FromSeconds(720);
+
+    /// <summary>It is made of blocks (flight 10): it may last <see cref="LongRunLimit"/>, and broken off it goes on at its next block.</summary>
+    public bool HasBlocks => Steps.Any(s => s.Block is not null);
+
+    /// <summary>The step with which the block after this step begins; null after the last block, and in a pattern without blocks.</summary>
+    public int? NextBlock(int step)
+    {
+        for (var at = step + 1; at < Steps.Count; at++)
+        {
+            if (Steps[at].Block is not null)
+            {
+                return at;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>It has a step that only the open firmware 3.1.0 has: the lab, the hold's set, an arc or its radius (the owner's approval F20).</summary>
     public bool HasLab => Steps.Any(s => s.Action is PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled
@@ -780,6 +806,72 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     public static IReadOnlyList<TestPattern> Flight9DayAgain { get; } = [.. Enumerable.Repeat(Flight9Wild, 15).SelectMany(wild => wild)];
 
+    // ---- flight 10: open firmware 3.4.0 (the owner's order F25, 2026-12-29): three long runs, one start each, in blocks (docs/firmware/FLIGHT-10.md; the same steps as algorithm/live/day.py, FLIGHT10) ----
+
+    private const string RightMetre = "back right, a foot from the wall, one metre in front of the wall behind";
+
+    private static TestPattern OfFlight10(string name, string place, IReadOnlyList<PatternStep> steps) =>
+        new($"Flight 10: {name}", LongRunLimit, 3, steps) { Approval = FlightApproval, OfFlight4s = true, FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstThatRides, Place = place };
+
+    /// <summary>A block: its name is said, it stands 2 s, tells its laws and its set, makes its moves and comes home, so that the place is put right before the next one.</summary>
+    private static PatternStep[] Block10(string name, int turns, int drives, int set, params PatternStep[] moves) =>
+        [new(PatternAction.Stand, TimeSpan.FromSeconds(2)) { Block = name }, Laws(turns, drives), new(PatternAction.Hold, Amount: set), Radius(0), .. moves, Rolled, ComeHome];
+
+    private static readonly PatternStep[] Home10 = [Rolled, ComeHome];
+
+    /// <summary>Full speed for longer each time, then the order to go back: the wheel turns round as hard as it can. A push on the way back, then home.</summary>
+    private static readonly PatternStep[] Stops10 = [.. new[] { 1.4, 1.8, 2.2, 2.6 }.SelectMany(t => new[] { Roll(40, t), Roll(-20, 2.0), Push }.Concat(Home10))];
+
+    private static readonly PatternStep[] ToAndFro10 = [.. Enumerable.Repeat(new[] { Roll(28, 1.6), Push, Push, Rolled, Roll(-28, 1.6), Push, Push, Rolled }, 6).SelectMany(s => s)];
+
+    private static readonly PatternStep[] Slalom10 = [Radius(30), Roll(20, 0.6), Arc(45), Arc(-90), Push, Arc(90), Arc(-45), Roll(-40, 2.2), Push, .. Home10];
+
+    private static readonly PatternStep[] Curves10 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Radius(cm), Roll(12, 1.1), Arc(90), Push }.Concat(Home10))];
+
+    private static readonly PatternStep[] Eight10 = [Turn(90), Way(8), Turn(-90), Roll(8), Arc(360), Arc(-360), .. Home10];
+
+    private static readonly PatternStep[] Circles10 = [.. new[] { 30, 20, 15 }.SelectMany(cm => new[] { Radius(cm), Roll(10), Arc(360) }.Concat(Home10))];
+
+    /// <summary>Calm for the drive's motor between two fast blocks.</summary>
+    private static readonly PatternStep[] Spot10 = Turns(90, -180, 90, 360, -360);
+
+    /// <summary>Flight 9's orders, without their beginning and their way home.</summary>
+    private static readonly PatternStep[] Orders10 = Orders9(5)[4..^2];
+
+    /// <summary>Every trick in one: a leg there and back, the slalom, a full turn on the spot, a tight curve, a hard stop, the eight.</summary>
+    private static readonly PatternStep[] Ride10 =
+    [
+        Roll(28, 1.6), Push, Rolled, Roll(-28, 1.6), Rolled, .. Slalom10, Turn(360), Radius(20), Roll(12, 1.1), Arc(90), .. Home10,
+        Roll(40, 2.2), Roll(-20, 2.0), Push, .. Home10, .. Eight10,
+    ];
+
+    /// <summary>Run A, at speed: hard stops, to and fro, the slalom, tight curves, the eight and circles, with turns on the spot between the fast ones. About 9.5 minutes.</summary>
+    public static TestPattern Flight10AtSpeed { get; } = OfFlight10("run A, at speed", RightMetre,
+    [
+        Stand(2), .. Block10("hard stops", 1, 3, 5, Stops10), .. Block10("turns on the spot", 3, 1, 5, Spot10), .. Block10("to and fro", 1, 3, 5, ToAndFro10),
+        .. Block10("the slalom", 2, 3, 5, [.. Slalom10, .. Slalom10, .. Slalom10]), .. Block10("tight curves", 2, 3, 5, [.. Curves10, .. Curves10]), .. Block10("turns on the spot", 3, 1, 5, Spot10),
+        .. Block10("the eight", 3, 3, 5, [.. Eight10, .. Eight10]), .. Block10("circles", 1, 3, 5, Circles10), Stand(1),
+    ]);
+
+    /// <summary>Run B, old and new in mixed pairs (new, old, old, new): the same orders, then the same slalom and curves, under set 5 and under 3.3.0's set 4. About 10 minutes.</summary>
+    public static TestPattern Flight10OldAndNew { get; } = OfFlight10("run B, old and new", RightMetre,
+    [
+        Stand(2), .. new[] { 5, 4, 4, 5 }.SelectMany(set => Block10(set == 5 ? "orders, the new set" : "orders, the old set", 3, 3, set, Orders10)),
+        .. new[] { 5, 4, 4, 5 }.SelectMany(set => Block10(set == 5 ? "turning, the new set" : "turning, the old set", 2, 3, set, [.. Slalom10, .. Curves10])), Stand(1),
+    ]);
+
+    /// <summary>Run C, the free ride: every trick four times over, turns on the spot between. About 10 minutes; flown again and again until the battery is low.</summary>
+    public static TestPattern Flight10FreeRide { get; } = OfFlight10("run C, the free ride", RightMetre,
+    [
+        Stand(2), .. Enumerable.Range(0, 4).SelectMany(k => k < 3 ? [.. Block10("the ride", 2, 3, 5, Ride10), .. Block10("turns on the spot", 3, 1, 5, Spot10)] : Block10("the ride", 2, 3, 5, Ride10)), Stand(1),
+    ]);
+
+    /// <summary>What flight 10 flies (the owner's order F25): three runs of about ten minutes, one start each.</summary>
+    public static IReadOnlyList<TestPattern> Flight10Day { get; } = [Flight10AtSpeed, Flight10OldAndNew, Flight10FreeRide];
+
+    /// <summary>Flown after them until the battery no longer arms: the free ride, again and again.</summary>
+    public static IReadOnlyList<TestPattern> Flight10DayAgain { get; } = [.. Enumerable.Repeat(Flight10FreeRide, 8)];
+
     /// <summary>The shows, one click each: chosen, "Fly the day" flies that one alone.</summary>
     public static IReadOnlyList<TestPattern> Shows { get; } = [ShowPirouette, ShowEight, ShowDance];
 
@@ -789,11 +881,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after flight 7's until the battery no longer arms (the owner's order for flight 7, 2026-12-28): the shows, round after round; more rounds than one battery has.</summary>
     public static IReadOnlyList<TestPattern> Flight7DayAgain { get; } = [.. Enumerable.Repeat(Shows, 15).SelectMany(shows => shows)];
 
-    /// <summary>What a flight that runs itself flies: flight 9's eight.</summary>
-    public static IReadOnlyList<TestPattern> FlightDay => Flight9Day;
+    /// <summary>What a flight that runs itself flies: flight 10's three long runs.</summary>
+    public static IReadOnlyList<TestPattern> FlightDay => Flight10Day;
 
     /// <summary>Flown after them while the battery is good.</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight9DayAgain;
+    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight10DayAgain;
 
     /// <summary>
     /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 5's, flight 4's, or flight 3's
@@ -846,6 +938,12 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
             return (earlier, []);
         }
 
+        var nine = Flight9Day.SkipWhile(p => p.Name != chosen).ToList();
+        if (nine.Count > 0)
+        {
+            return (nine, Flight9DayAgain);
+        }
+
         var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
@@ -858,11 +956,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>The volts at rest a run after the list needs, apart from those it takes to arm.</summary>
     public static double AgainAbove(TestPattern pattern) =>
-        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) ? 0 : AgainFrom;
+        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) || pattern == Flight10FreeRide ? 0 : AgainFrom;
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, .. Flight9Earlier.Where(p => !FlightDay.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

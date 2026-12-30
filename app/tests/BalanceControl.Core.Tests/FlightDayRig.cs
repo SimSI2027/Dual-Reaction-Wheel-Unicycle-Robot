@@ -68,7 +68,10 @@ internal sealed class FlightDayRig : IDisposable
         {
             Said.Add(cue.Text);
             _output.WriteLine($"{Seconds:0.0} SAY {cue.Text}");
-            (_heard, _since) = (cue.Text, Seconds);
+            if (!cue.Text.StartsWith("It goes on with:", StringComparison.Ordinal)) // (flight 10: said with the start, while his hands still hold it: he goes on standing it up)
+            {
+                (_heard, _since) = (cue.Text, Seconds);
+            }
         };
         Safety.RunEnded += (_, e) => Beeps.Add((Seconds, _signal.Ended(e.Planned)));
     }

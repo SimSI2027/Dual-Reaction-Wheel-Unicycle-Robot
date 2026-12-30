@@ -72,8 +72,11 @@ public sealed class FlightApprovalStoreTests : IDisposable
     {
         Assert.Equal(TestPattern.FlightDay, TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).List);
         Assert.Equal(TestPattern.FlightDay.Skip(1), TestPattern.FlightFrom(TestPattern.FlightDay[1].Name).List);
-        Assert.Equal(TestPattern.Flight9Day, TestPattern.FlightDay); // flight 9's eight are the day
-        Assert.All(TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).Again.Select((p, i) => (p, i)), x => Assert.Equal(TestPattern.Flight9Wild[x.i % 5], x.p));
+        Assert.Equal(TestPattern.Flight10Day, TestPattern.FlightDay); // flight 10's three long runs are the day
+        Assert.All(TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).Again, p => Assert.Same(TestPattern.Flight10FreeRide, p)); // the free ride until the battery is low
+        var nine = TestPattern.FlightFrom(TestPattern.Flight9Day[1].Name); // flight 9's eight stay
+        Assert.Equal(TestPattern.Flight9Day.Skip(1), nine.List);
+        Assert.All(nine.Again.Select((p, i) => (p, i)), x => Assert.Equal(TestPattern.Flight9Wild[x.i % 5], x.p));
         var more = TestPattern.FlightFrom(TestPattern.Flight8Day[0].Name).Again; // flight 8: the owner's order of the day: the lab once more, then the wild ones, round after round
         Assert.Equal(TestPattern.Flight8LabSets, more[0]);
         Assert.All(more.Skip(1).Select((p, i) => (p, i)), x => Assert.Equal(TestPattern.Flight8Wild[x.i % 4], x.p));
