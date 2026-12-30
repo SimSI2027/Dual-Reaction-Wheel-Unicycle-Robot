@@ -447,7 +447,8 @@ static void test_lab(void)
     command(0x67, 0x0001); expect(0x67, 0x0001, false); CHECK_EQ(lab_calls, 0);            /* the motors are off: no lab */
     command(0x67, 0x0103); expect(0x67, 0x0103, true); CHECK_EQ(hold_set, 3);              /* ... but the set may be told */
     command(0x67, 0x0104); expect(0x67, 0x0104, true); CHECK_EQ(hold_set, 4);              /* 3.3.0: there are five, 0 to 4 */
-    command(0x67, 0x0105); expect(0x67, 0x0105, false); CHECK_EQ(hold_set, 4);
+    command(0x67, 0x0105); expect(0x67, 0x0105, true); CHECK_EQ(hold_set, 5);              /* 3.4.0: six, 0 to 5 */
+    command(0x67, 0x0106); expect(0x67, 0x0106, false); CHECK_EQ(hold_set, 5);
     command(0x67, 0x0102); expect(0x67, 0x0102, true); CHECK_EQ(hold_set, 2);
     lying_still(); command(0x67, 0x0002); expect(0x67, 0x0002, false); CHECK_EQ(lab_calls, 0);
     running();

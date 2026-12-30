@@ -35,6 +35,9 @@ static struct {
     int8_t  swing_side[2]; /* 3.3.0: the side the rate was last beyond its limit on, how often it changed, and how long ago */
     uint8_t swings[2], swing_ago[2];
     int32_t shake[2];     /* the smoothed size of the pitch rate and of the roll rate */
+    int32_t om_ref;       /* 3.4.0: deg/s the lean of the plan changes at */
+    int32_t acc_more;     /* ... and counts a tick per second the command's reference holds beside the plan's acceleration */
+    int32_t leans_q;      /* ... and what this robot's lean for an acceleration is beside the computed one, in 1/4096 (0: the computed one) */
     bool    seen_p, seen_r;
 } a;
 
@@ -75,6 +78,7 @@ void alg_start(void)
     for (int i = 0; i < 5; i++) { a.xr[i] = a.xrc[i] = 0; }
     for (int i = 0; i < ALG_ROLL_DELAY; i++) { a.h[i] = 0; }
     a.u1 = 0;
+    a.om_ref = a.acc_more = a.leans_q = 0;
     a.seen_p = a.seen_r = false;
 }
 
@@ -115,14 +119,29 @@ float alg_pitch(float pitch, float rate, float wheel, float plan_speed, float pl
         a.fed = a.fed > most ? most : a.fed < 0 ? 0 : a.fed;
     }
     const int32_t friction = way * (int32_t)(((int64_t)a.fed * fade) >> Q);
-    const int32_t u_ref = times(v_ref, ALG_PWM_PER_SPEED, ALG_PWM_PER_SPEED_SH) + times(a_ref + friction, ALG_PWM_PER_ACC, ALG_PWM_PER_ACC_SH);
-    const int32_t th_ref = times(a_ref, ALG_LEAN_PER_ACC, ALG_LEAN_PER_ACC_SH);
+    const int32_t u_ref = times(v_ref, ALG_PWM_PER_SPEED, ALG_PWM_PER_SPEED_SH) + times(a_ref + friction + a.acc_more, ALG_PWM_PER_ACC, ALG_PWM_PER_ACC_SH);
+    const int32_t th_computed = times(a_ref, ALG_LEAN_PER_ACC, ALG_LEAN_PER_ACC_SH);
+    const int32_t th_ref = a.leans_q != 0 ? th_computed + narrow(SHR((int64_t)th_computed * a.leans_q, 12)) : th_computed;
     const int32_t off = bound(q_of(place), (int32_t)(ALG_PLACE_MOST * (float)ONE));
-    const int64_t firm = (int64_t)ALG_P_K[0] * (a.xc[0] - th_ref) + (int64_t)ALG_P_K[1] * a.xc[1];
-    const int64_t hold = (int64_t)ALG_P_K[2] * (a.xc[2] - v_ref) + (int64_t)ALG_P_K[4] * off;
+    /* 3.4.0: a plan whose lean changes: the body is to tip at om_ref, and its wheel is om_ref / c beside the plan's speed meanwhile (0 in sets 0 to 4: nothing added, nothing taken) */
+    const int32_t v_lean = a.om_ref != 0 ? times(a.om_ref, ALG_SPEED_PER_RATE, ALG_SPEED_PER_RATE_SH) : 0;
+    const int64_t firm = (int64_t)ALG_P_K[0] * (a.xc[0] - th_ref) + (int64_t)ALG_P_K[1] * (a.xc[1] - a.om_ref);
+    const int64_t hold = (int64_t)ALG_P_K[2] * (a.xc[2] - v_ref - v_lean) + (int64_t)ALG_P_K[4] * off;
     const int64_t rest = (int64_t)ALG_P_K[3] * (a.xc[3] - u_ref) + (int64_t)ALG_P_K[5] * (a.u1 - u_ref);
     const int32_t u = narrow((int64_t)u_ref - tuned(narrow(SHR(firm, ALG_P_K_SH)), ALG_TUNE_FIRM) - tuned(narrow(SHR(hold, ALG_P_K_SH)), ALG_TUNE_HOLD) - narrow(SHR(rest, ALG_P_K_SH)));
     return f_of(bound(u, q_of(limit)));
+}
+
+float alg_lean_per_acc(void) { return (float)ALG_LEAN_PER_ACC / (float)(1u << ALG_LEAN_PER_ACC_SH); }
+float alg_within(float share) { return share < 0.01f * (float)ALG_TUNE_LEAST ? 0.01f * (float)ALG_TUNE_LEAST : share > 0.01f * (float)ALG_TUNE_MOST ? 0.01f * (float)ALG_TUNE_MOST : share; }
+
+float alg_pitch_jerk(float jerk, float acc, float snap, float leans)
+{
+    const float share = alg_within(leans);
+    a.leans_q = (int32_t)((share - 1.0f) * 4096.0f + (share >= 1.0f ? 0.5f : -0.5f));
+    a.om_ref = jerk != 0.0f ? times(q_of(jerk * share), ALG_LEAN_PER_ACC, ALG_LEAN_PER_ACC_SH) : 0;
+    a.acc_more = acc != 0.0f || snap != 0.0f ? q_of((ALG_RIDE_SLOW - 1.0f) * acc + (ALG_RIDE_SLOW * ALG_RIDE_SNAP) * snap) : 0;
+    return a.om_ref != 0 ? f_of(times(a.om_ref, ALG_SPEED_PER_RATE, ALG_SPEED_PER_RATE_SH)) : 0.0f;
 }
 
 void alg_pitch_applied(float pwm)

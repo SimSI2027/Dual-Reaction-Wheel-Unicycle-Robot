@@ -1337,6 +1337,11 @@ def smoke(fw, check):
     check.say(f"{len(list(scenario.SCENARIOS.glob('*.json')))} scenario files played")
 
 
+# 3.4.0 (F25): the M tests were written for the old law, set 1, which was the set after switch-on until 3.3.0, on the model before F23. They stay its tests: with the
+# algorithm (sets 2 to 5) that model is no judge (docs/ALGORITHM.md; M5, M9, M19 and M22 fail with it), and set 5 is judged on the two models with play
+# (algorithm/live/day.py, brake.py, scripts/verify_algorithm.py). The worker processes inherit it.
+os.environ.setdefault("FW_FIRST_HOLD", "1")
+
 BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18", "M19", "M20", "M21")  # on the plant with the belt, and reported on the older one
 
 

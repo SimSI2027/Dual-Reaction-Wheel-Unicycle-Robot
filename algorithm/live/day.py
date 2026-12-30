@@ -55,6 +55,79 @@ DAY = {
 }
 
 
+# ---- Flight 10 (F25, firmware 3.4.0; docs/firmware/FLIGHT-10.md): three long runs, one start each, in blocks. The app's are TestPattern.cs, Flight10Day. ----
+# A block is said aloud, stands 2 s, tells its laws and its set, makes its moves and comes home: the place is put right before the next one begins.
+# In the app a run that a fall or a stop ended goes on at the next block once the robot is stood up; here a robot that falls is counted and its run ends.
+
+
+def block(name: str, turns: int, drives: int, hold: int, *moves: dict) -> list[dict]:
+    return [{"mark": name}, {"stand": 2}, law(turns, drives), {"hold": hold}, {"radius": 0}, *moves, {"rolled": 1}, {"home": 1}]
+
+
+HOME = [{"rolled": 1}, {"home": 1}]
+STOPS = [x for t in (1.4, 1.8, 2.2, 2.6) for x in (roll(40, t), roll(-20, 2.0), PUSH, *HOME)]                     # full speed, then the order to go back: the wheel turns round as hard as it can
+TO_AND_FRO = [x for _ in range(6) for x in (roll(28, 1.6), PUSH, PUSH, {"rolled": 1}, roll(-28, 1.6), PUSH, PUSH, {"rolled": 1})]
+SLALOM = [{"radius": 30}, roll(20, 0.6), {"arc": 45}, {"arc": -90}, PUSH, {"arc": 90}, {"arc": -45}, roll(-40, 2.2), PUSH, *HOME]
+CURVES = [x for r in (20, 15) for x in ({"radius": r}, roll(12, 1.1), {"arc": 90}, PUSH, *HOME)]
+EIGHT = [{"turn": 90}, {"dist": 8}, {"turn": -90}, roll(8, 0.3), {"arc": 360}, {"arc": -360}, *HOME]
+CIRCLES = [x for r in (30, 20, 15) for x in ({"radius": r}, roll(10, 0.3), {"arc": 360}, *HOME)]
+SPOT = [{"turn": 90}, {"turn": -180}, {"turn": 90}, {"turn": 360}, {"turn": -360}]                              # calm for the drive's motor between two fast blocks
+ORDERS = orders(5)[3:-2]                                                                                          # flight 9's orders, without their beginning and their way home
+RIDE = [roll(28, 1.6), PUSH, {"rolled": 1}, roll(-28, 1.6), {"rolled": 1}, *SLALOM, {"turn": 360}, {"radius": 20}, roll(12, 1.1), {"arc": 90}, *HOME,
+        roll(40, 2.2), roll(-20, 2.0), PUSH, *HOME, *EIGHT]
+
+
+def turning(hold: int) -> list[dict]:
+    return block(f"turning, set {hold}", 2, 3, hold, *SLALOM, *CURVES)
+
+
+FLIGHT10 = {
+    "A: at speed": [{"stand": 2}, *block("hard stops", 1, 3, 5, *STOPS), *block("turns on the spot", 3, 1, 5, *SPOT), *block("to and fro", 1, 3, 5, *TO_AND_FRO),
+                    *block("the slalom", 2, 3, 5, *SLALOM, *SLALOM, *SLALOM), *block("tight curves", 2, 3, 5, *CURVES, *CURVES), *block("turns on the spot", 3, 1, 5, *SPOT),
+                    *block("the eight", 3, 3, 5, *EIGHT, *EIGHT), *block("circles", 1, 3, 5, *CIRCLES), {"stand": 1}],
+    "B: old and new": [{"stand": 2}, *[x for hold in (5, 4, 4, 5) for x in block(f"orders, set {hold}", 3, 3, hold, *ORDERS)], *[x for hold in (5, 4, 4, 5) for x in turning(hold)], {"stand": 1}],
+    "C: the free ride": [{"stand": 2}, *[x for k in range(4) for x in (*block("the ride", 2, 3, 5, *RIDE), *(block("turns on the spot", 3, 1, 5, *SPOT) if k < 3 else []))], {"stand": 1}],
+}
+
+
+def flight10(worlds: str, robots: int, only: list[str] | None, wrong: bool) -> int:
+    import os
+
+    os.environ["FLY_RUN_S"] = "720"            # the owner's approval of 2026-12-29: "One run may last up to 12 minutes"
+    import fly
+    from monte_carlo import fwcore
+
+    library = str(fwcore.build(fwcore.FW / "build" / "model-day"))
+    day = {k: v for k, v in FLIGHT10.items() if not only or any(x in k for x in only)}
+    for world in worlds.split(","):
+        rows = fly.fly(day, library, world, robots)
+        print(f"== {world}, SIMULATED, {robots} robots")
+        for name in day:
+            r = [x for x in rows if x["pattern"] == name]
+            whole = [x for x in r if x["how"] == "whole"]
+            right, asked = sum(x["score"][0] for x in r), sum(x["score"][1] for x in r)
+            room = np.array([x["room"] for x in r])
+            marks = [m for x in r for m in x["marks"][1:]]
+            off = np.array([np.hypot(m[2], m[3]) for m in marks]) if marks else np.zeros(1)
+            faces = np.array([abs((m[4] + 180.0) % 360.0 - 180.0) for m in marks]) if marks else np.zeros(1)
+            wound = np.array([abs(m[5]) for m in marks]) if marks else np.zeros(1)
+            duty = np.array([x["duty"] for x in r if "duty" in x])
+            print(f"{name:18s} whole {len(whole)} of {len(r)}, fell {sum(x['fell'] for x in r)}; {fly.mid([x['seconds'] for x in whole], 0)} s; score {100 * right / max(1, asked):.0f} of 100 ({asked / max(1, len(r)):.0f} orders); "
+                  f"above 0.3 m/s {fly.mid([x['fast_s'] for x in whole], 0)} s, top {fly.mid([x['top'] for x in whole], 2)} m/s; leans {fly.mid([x['lean'] for x in r])} deg sideways, {fly.mid([x['tips'] for x in r])} front to back; wheels {fly.mid([x['wheels'] for x in r], 0)}")
+            print(f"{'':18s} the floor it uses: {room[:, 1].max():.0f} cm ahead, {-room[:, 0].min():.0f} behind, {room[:, 3].max():.0f} left, {-room[:, 2].min():.0f} right (the worst robot); "
+                  f"as a block begins it is truly {np.median(off):.0f} cm from its start (9 in 10: {np.percentile(off, 90):.0f}, worst {off.max():.0f}), faces {np.median(faces):.0f} deg off ({np.percentile(faces, 90):.0f}, {faces.max():.0f}), "
+                  f"A + B at {np.median(wound):.0f} ({np.percentile(wound, 90):.0f}); PWM (root mean square) {np.median(duty[:, 0]):.0f}, {np.median(duty[:, 1]):.0f} and the drive {np.median(duty[:, 2]):.0f}")
+            names = list(dict.fromkeys(b[0] for x in r for b in x["rooms"]))
+            for what in names:
+                b = np.array([b[1:] for x in r for b in x["rooms"] if b[0] == what])
+                print(f"{'':18s}   {what:22s} {np.percentile(b[:, 1], 90):4.0f} ahead (worst {b[:, 1].max():.0f}), {-np.percentile(b[:, 0], 10):4.0f} behind ({-b[:, 0].min():.0f}), {np.percentile(b[:, 3], 90):4.0f} left ({b[:, 3].max():.0f}), {-np.percentile(b[:, 2], 10):4.0f} right ({-b[:, 2].min():.0f})")
+            for x in r:
+                if x["how"] != "whole" or wrong and x["score"][2]:
+                    at = [m[0] for m in x["marks"] if m[1] <= x["seconds"]]
+                    print(f"    robot {x['robot']}: {x['how']} in the block \"{at[-1] if at else '-'}\" after {x['seconds']:.0f} s, reason {x['reason']}" + (f"; {'; '.join(x['score'][2][:6])}" if wrong else ""))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--world", default="play", help="new, play, quick, old, or several with commas between")
@@ -62,7 +135,10 @@ def main() -> int:
     ap.add_argument("--only", action="append")
     ap.add_argument("--hold", type=int, help="every run with this set in place of its own (2: the algorithm of 3.2.0)")
     ap.add_argument("--wrong", action="store_true", help="say what was wrong in each run")
+    ap.add_argument("--flight10", action="store_true", help="flight 10's three long runs in place of flight 9's day")
     args = ap.parse_args()
+    if args.flight10:
+        return flight10(args.world, args.robots, args.only, args.wrong)
 
     import fly
     from monte_carlo import fwcore

@@ -408,7 +408,23 @@ def constants(P: dict) -> dict:
         "friction": P["fc"],                               # counts a tick per second: where the fed-forward friction begins
         "curve": -P["w2r"] * model.MPS / model.G,          # deg/s2 of roll for each count a tick times deg/s of turning
         "hum": (P["fs"] - P["fc"]) * P["tau"] / P["kv"],   # PWM: from what holds a standing wheel to what a rolling one takes
+        "speed_per_rate": 1.0 / P["c"],                    # counts a tick the wheel is behind its plan for each deg/s the body tips forward: th'' = w2 th + c v', a plan whose lean changes
     }
+
+
+def ride(P: dict | None = None) -> dict:
+    """3.4.0, what set 5's reference is made with (control.c, RIDE; docs/ALGORITHM.md, chapter 5):
+    snap     counts a tick per second the wheel gains for each count a tick per s3 by which the plan's change of acceleration changes: the lean's own acceleration, lean_per_acc x snap,
+             needs c v' = th'' of the wheel: lean_per_acc / c = -1 / w2
+    slow     how much slower the drive answers under the robot's weight than the drive the law is computed for (tau fitted / tau of the design, 80 ms / 34): what is fed forward
+             for a planned acceleration is that much more. The law's gains do not change"""
+    P = P or model.load()
+    return {"snap": -1.0 / P["w2"], "slow": P["tau"] / design_model(P)["tau"]}
+
+
+def ride_more(acc: float, snap: float, k: dict) -> float:
+    """Counts a tick per second the command holds beside the plan's own acceleration: the slower drive's share of it, and the wheel's part in the lean's acceleration."""
+    return (k["slow"] - 1.0) * acc + k["slow"] * k["snap"] * snap
 
 
 class Reference:
@@ -424,6 +440,14 @@ class Reference:
         self.xp, self.u1, self.g = np.zeros(6), 0.0, self.k["friction"]
         self.xr, self.h = np.zeros(5), [0.0] * ROLL_DELAY
         self.seen_p = self.seen_r = False
+        self.jerk = self.more = 0.0
+        self.leans = 1.0
+
+    def pitch_jerk(self, jerk, more=0.0, leans=1.0):
+        """3.4.0 (set 5): the plan's change of acceleration, counts a tick per s2. The lean that goes with the plan then changes at lean_per_acc x jerk, and the pitch's own
+        equation, th'' = w2 th + c v', says where the wheel is meanwhile: its speed is the plan's and the lean's rate / c. `more`: counts a tick per second of acceleration
+        that the command is to hold besides the plan's (ride_more(), below). Zero (sets 0 to 4): the reference of 3.2.0."""
+        self.jerk, self.more, self.leans = jerk * leans, more, leans    # leans: this robot's lean for an acceleration over the computed one, as it learned it (control.c, RIDE_LEARNS)
 
     def pitch(self, y_th, y_om, y_v, v_ref, a_ref, place, limit):
         d, k = self.D["pitch"], self.k
@@ -437,10 +461,12 @@ class Reference:
         if fade >= 1.0:
             self.g += (xc[4] * way - self.g) * DT / FRICTION_LEARNS
             self.g = min(2.0 * k["friction"], max(0.0, self.g))
-        u_ref = k["pwm_per_speed"] * v_ref + k["pwm_per_acc"] * (a_ref + self.g * way * fade)
-        th_ref = k["lean_per_acc"] * a_ref
+        u_ref = k["pwm_per_speed"] * v_ref + k["pwm_per_acc"] * (a_ref + self.more + self.g * way * fade)
+        th_ref = k["lean_per_acc"] * a_ref * self.leans
+        om_ref = k["lean_per_acc"] * self.jerk
+        v_ref = v_ref + k["speed_per_rate"] * om_ref
         place = max(-self.place_most, min(self.place_most, place))
-        u = (u_ref - self.tune[0] * (K[0] * (xc[0] - th_ref) + K[1] * xc[1]) - self.tune[1] * (K[2] * (xc[2] - v_ref) + K[4] * place)
+        u = (u_ref - self.tune[0] * (K[0] * (xc[0] - th_ref) + K[1] * (xc[1] - om_ref)) - self.tune[1] * (K[2] * (xc[2] - v_ref) + K[4] * place)
              - K[3] * (xc[3] - u_ref) - K[5] * (self.u1 - u_ref))
         self.xc = xc
         return max(-limit, min(limit, u))

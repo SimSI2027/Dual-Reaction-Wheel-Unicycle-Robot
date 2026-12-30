@@ -542,6 +542,34 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
   with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
   At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
+- **CT-51 The set that rides.** *(3.4.0, F25; the owner's order of 2026-12-29: "a 1.46 m leg speeds up in 1.3 s, then brakes for 3.2 s with about 1 degree of lean; only a
+  reversal brakes hard. Find why and mend it for every drive ... The new behaviour is a set of its own, on after switch-on; sets 0 to 4 stay tick for tick".)* The hold's
+  set 5: set 4 (CT-50) with another plan for the speed. It is the set after switch-on; sets 0 to 4 are 3.3.0's, tick for tick (`algorithm/live/same.py` compares every
+  value of every tick with 3.3.0's own source). **Why 3.3.0 braked for 3 s**: a drive by distance ended by letting its own stick go 0.2 s early, a released stick's plan
+  came down at 16 counts a tick a second (1.8° of lean) and crept in at 8 /s, and a square-root leash held the speed down for the last 60 cm; only a plan that had to turn
+  round slowed at 45. **Under set 5**: (a) *every plan that gets slower or turns round brakes at 80 counts a tick a second* (8.9° of lean planned; jerk 600; eased below 8
+  counts a tick), whatever ended it: a goal reached, a stick let go, a new order, "come home"; not at a wall, in a step back to its place, with a lost link's stop, in a
+  drive with an arc or beyond 3° of lean sideways (there as set 4). (b) *A drive by distance ends by its stopping distance*: it brakes when what is left is what the brake
+  takes from this speed, and no leash slows it before. (c) *The law is told the lean as it is to come on*: the plan's change of speed without its corners (a lag of 6
+  ticks), the rate at which that lean changes, the wheel's speed that goes with that rate (rate / c beside the plan: the wheel runs ahead to lean the body back) and the
+  place that goes with that speed; and the command's reference holds what the lean's own acceleration and the drive's slowness above 0.2 m/s (125 ms for the 34 the law
+  is designed with) take. Without them the wheel ran against its limit and 7 of 16 simulated robots fell in the start. (d) *It speeds up at 45 counts a tick a second up
+  to 24 counts a tick*, tapering to the top, and waits for a wheel that is behind by more than 10 counts a tick or a command near its end, smoothly (the halving of sets
+  0 to 4 made the guard strike). (e) *Top speed*: with driving law 3 the goal is 42 counts a tick (0.56 m/s), 10 below the fastest the motor turns the wheel and below
+  SF-5; A + B beyond 70 takes 0.5 counts a tick for each unit. 45 was tried: the guard struck and legs ended 50 cm long. (f) *Its own lean for an acceleration*: the
+  model says lean = −c / w² × acceleration; a robot whose numbers are 15 to 20 % off gains speed up to 1.4 times as fast as its plan for that lean, and plan and wheel
+  fought until it fell (2 robots of 48, in every run). The pitch's equation gives the ratio whatever the motor does: over a change of speed from one quiet lean to the
+  next, the sum of the lean is that ratio times the speed the wheel gained. Each change of 12 counts a tick or more gives a reading; 0.4 of it is taken, within 70 to
+  130 per cent of the computed lean (the bound of F23's approval); RAM only, kept until power-off, told in note 29. **Until the first reading (the first change of speed
+  after switch-on) set 5 drives as set 4.** A robot that needs more lean than computed brakes that much less hard, at the same lean. (g) *After a guard's strike* the
+  robot is ridden again as soon as the algorithm has it back, and a strike is forgiven after a minute without one (under set 4 one strike made the rest of a run
+  gentle); a brake under way when the old law takes over goes on at 45. (h) *A drive without an arc that stands more than 3 cm from its goal drives on to it*, at most
+  twice. (i) A command at its end for 0.1 s eases the brake, down to a quarter, before SF-5 ends the run. **SF-1 is 20° front to back while it brakes** (04-safety).
+  SIMULATED on both judges (play with `params.json` and with `params-flight9.json`), 100 robots each: the leg of 1.46 m in 3.9 and 4.2 s (set 4: 6.4 and 6.1), braking
+  0.55 and 0.63 s at 8.5 and 9.2° (3.2 s at 1.2°); from 0.50 m/s it stands after 0.60 s (0.86 and 0.91), 20 cm on; furthest past its goal 2.4 cm, standing 1.0 cm from
+  it; fell 0 and 1 of 200. Flight 9's six fast patterns, 48 robots: score 84 and 85 (set 4: 80 and 82), hard stops 94 and 92 (67 and 62); runs not whole 0 and 8 of 288
+  (set 4: 2 and 4), six of the eight on two robots that are 13 to 19 % off in four numbers at once. Tests: `test_control.c` (f25_rides), `test_sf_run.c`,
+  `test_commands.c`, `algorithm/live/brake.py`, `algorithm/live/same.py`.
 - **CT-50 The set that always answers.** *(3.3.0, F24; the owner: "The robot must never ignore a command because it is busy balancing. Balance and motion
   are one job ... A limit stays only if it is a proven physical maximum.")* The hold's set 4: the algorithm of CT-47 without the hum, with other rules
   around it. Sets 0 to 3 are 3.2.0's, tick for tick. **Under set 4**: (a) *no wait before a move*: a drive does not wait until it faces its course, nor until its wheels are let

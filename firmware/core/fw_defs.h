@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          330u   /* 3.3.0, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
+#define FW_VERSION          340u   /* 3.4.0, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
                                       robot's own program, which shows no version there.) */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
@@ -88,6 +88,12 @@ typedef enum {
 /* SF-1 tilt. */
 #define SF1_TILT_CD           1500   /* more than 15.00 deg from the zeros */
 #define SF1_TICKS             6
+/* 3.4.0 (the owner's approval, F25, 2026-12-29: "20 degrees front to back ONLY while it brakes (rolling one way, leaning the other); 15 degrees everywhere else and always
+ * sideways"). Why: a robot that rolls one way and leans the other has the wheel's whole way down and up again to catch itself with; full power catches the fitted robot from
+ * 36 deg at 0.5 m/s and the weakest of 24 from 29 (docs/firmware/history/FLIGHT-9-LOG.md), where 15 deg is too late for one that rolls the way it leans. */
+#define SF1_BRAKE_CD          2000   /* front to back, while the drive wheel rolls at SF1_BRAKE_DRIVE or more against the lean, and the run is past its start */
+#define SF1_BRAKE_DRIVE       3      /* counts a tick: 0.04 m/s */
+#define SF1_BRAKE_FROM        200    /* ticks since the motors came on: a body that tips as they come on is no brake (the data pack's u9b-00: R1) */
 /* SF-2 battery. */
 #define SF2_STOP_MV           22200
 #define SF2_TICKS             1000

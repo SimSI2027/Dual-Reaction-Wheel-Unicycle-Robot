@@ -13,6 +13,8 @@
 #define ALG_FRICTION_LEARNS 0.50f
 #define ALG_TUNE_LEAST 70
 #define ALG_TUNE_MOST 130
+#define ALG_RIDE_SNAP -0.022749f /* 3.4.0: -1 / w2 */
+#define ALG_RIDE_SLOW 2.3350f /* 3.4.0: the drive's time constant as fitted over the one the law is computed for */
 
 /* front to back: the observer's correction, rows pitch, rate, speed, driver, friction, balance point; columns angle, gyro, encoder */
 #define ALG_P_M_SH 29
@@ -98,5 +100,9 @@ static const int32_t ALG_R_K[8] = {970130564, 100278636, -11607313, 792870, 2082
 /* PWM: the hum, from what holds a standing wheel to what a rolling one takes: (fs - fc) tau / kv */
 #define ALG_HUM_SH 21
 #define ALG_HUM ((int32_t)967267899)
+
+/* 3.4.0: counts a tick the wheel is behind its plan for each deg/s the body is to tip forward: 1 / c */
+#define ALG_SPEED_PER_RATE_SH 30
+#define ALG_SPEED_PER_RATE ((int32_t)-218809482)
 
 #endif

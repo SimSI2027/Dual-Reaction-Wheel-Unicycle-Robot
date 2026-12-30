@@ -15,6 +15,15 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.4.0: the robot rides (F25)
+
+3.3.0 and one more set of the hold, **5: set 4 with a plan for the speed that brakes** ([CT-51](../firmware-spec/03-control.md), [PR-30](../firmware-spec/02-protocol.md)); **it is the set after switch-on**, and sets 0 to 4 are
+3.3.0's tick for tick (`python algorithm/live/same.py`), so `67 01 04` goes back without a write. On flight 9 a leg of 1.46 m sped up in 1.3 s and braked for 3.2 s at 1° of lean: the end of a drive let the stick go, and a released
+stick's plan came down at 16 counts a tick a second behind a leash. Set 5 brakes every plan at 80 (8.9° planned), ends a drive by its stopping distance, and tells the law the lean as it is to come on: its rate, the wheel's speed
+that makes that rate, and what the motor needs for it. It reads its own lean for an acceleration in every change of speed (within 30 % of the computed one, note 29) and drives as set 4 until the first reading. The robot's own
+tilt stop is 20° front to back while it brakes, 15° otherwise ([SF-1](../firmware-spec/04-safety.md)). Simulated, 100 robots on each of the two judges: the leg in 3.9 and 4.2 s for 6.4 and 6.1, 0.50 m/s to standing in 0.60 s for
+0.9, at most 0.56 m/s. Not flown.
+
 ## 3.3.0: the robot always answers (F24)
 
 3.2.0 and one more set of the hold, **4: the same algorithm, but every order is taken in its tick** ([CT-50](../firmware-spec/03-control.md), [PR-29](../firmware-spec/02-protocol.md)); sets 0 to 3 are unchanged, and set 1 is still the one after switch-on.

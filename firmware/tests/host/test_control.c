@@ -42,6 +42,7 @@ static void fresh(void)
     upright();
     settings_init();
     control_init();
+    (void)control_hold_choose(1); /* 3.4.0: set 5 is on after switch-on; the tests written before it are of set 1, as 67 01 01 chooses it (f25_rides is set 5's) */
 }
 
 static void motors(fw_mode_t mode)
@@ -787,11 +788,15 @@ static void rolls(int n) { for (int k = 0; k < n; k++) { roll_tick(); } }
 
 static void f20_sets_lab_arc_sprint(void)
 {
+    upright(); settings_init(); control_init();
+    CHECK_EQ(control_hold(), 5);                 /* after switch-on, 3.4.0: the algorithm that always answers and brakes as hard as it speeds up (until 3.3.0: set 1) */
+    CHECK(control_answers()); CHECK(control_rides());
     fresh();
-    CHECK_EQ(control_hold(), 1);                 /* after switch-on: the lab's winner on the robot, the quiet stand with the hum (3.1.2) */
-    CHECK(!control_hold_choose(HOLD_SETS));      /* 3.2.0: the old law without and with the hum, the algorithm without and with it; 3.3.0: and the one that always answers */
-    CHECK_EQ(HOLD_SETS, 5);
-    CHECK(control_hold_choose(4)); CHECK_EQ(control_hold(), 4); CHECK(control_answers());
+    CHECK_EQ(control_hold(), 1);
+    CHECK(!control_hold_choose(HOLD_SETS));      /* 3.2.0: the old law without and with the hum, the algorithm without and with it; 3.3.0: and the one that always answers; 3.4.0: and rides */
+    CHECK_EQ(HOLD_SETS, 6);
+    CHECK(control_hold_choose(5)); CHECK_EQ(control_hold(), 5); CHECK(control_answers()); CHECK(control_rides());
+    CHECK(control_hold_choose(4)); CHECK_EQ(control_hold(), 4); CHECK(control_answers()); CHECK(!control_rides());
     CHECK(control_hold_choose(3)); CHECK_EQ(control_hold(), 3); CHECK(!control_answers());
     CHECK(control_hold_choose(1));
     /* PR-28: each of the algorithm's numbers stays within 30 % of the computed one, whoever asks */
@@ -982,6 +987,43 @@ static void lost_link_stops(void)
     CHECK(out.box.plan_speed_q * 10 < fast);
 }
 
+/* 3.4.0 (F25), CT-51: under set 5 a drive by distance brakes as hard as it speeds up, and its plan stands on the goal; under set 4 the same drive is 3.3.0's
+   (slow down at 16 counts a tick per s, creep in). The wheel follows its plan here, tick for tick. */
+static void f25_rides(void)
+{
+    int brake[2] = {0, 0}, top[2] = {0, 0}, done[2] = {0, 0}, read[2] = {0, 0};
+    for (int set = 4; set <= 5; set++) {
+        fresh();
+        settings_t s = *settings_get();
+        s.belt[BELT_SLACK] = 10;                 /* a taut belt: only there it is bold */
+        CHECK(settings_apply(&s));
+        rolled_rest = 0;
+        CHECK(control_hold_choose((uint8_t)set));
+        in.enc_fly_a = in.enc_fly_b = -240;
+        motors(MODE_RUNNING);
+        ticks(400);
+        CHECK(control_choose(1, 3));
+        CHECK(control_go(28));
+        int last_fast = 0, stood = 0, way = 0;
+        for (int k = 0; k < 2400 && !stood; k++) {
+            roll_tick();
+            way += in.enc_drive;
+            if (out.box.note == NOTE_LEANS) { read[set - 4]++; CHECK(out.box.note_a >= 70 && out.box.note_a <= 130); } /* its own lean for an acceleration, within the owner's 30 % */
+            if (out.box.plan_speed_q > top[set - 4]) { top[set - 4] = out.box.plan_speed_q; }
+            if (out.box.plan_speed_q * 10 >= top[set - 4] * 9) { last_fast = k; }
+            if (k > 100 && out.box.plan_speed_q == 0) { stood = k; }
+        }
+        CHECK(stood > 0);
+        brake[set - 4] = stood - last_fast; done[set - 4] = way;
+    }
+    if (!(brake[1] < 180 && brake[0] > 2 * brake[1])) { printf("  a leg of 28 quarter turns: set 4 brakes %d ticks from %d, set 5 %d ticks from %d (quarter counts a tick); they rolled %d and %d counts\n", brake[0], top[0], brake[1], top[1], done[0], done[1]); }
+    CHECK(read[0] == 0 && read[1] >= 1);         /* only set 5 reads its lean (note 29), and has by the end of its first speed-up */
+    CHECK(brake[1] < 180);                       /* 0.9 s from nine tenths of its speed to nothing ... */
+    CHECK(brake[0] > 2 * brake[1]);              /* ... where 3.3.0's takes more than twice that */
+    CHECK(top[1] >= top[0]);
+    (void)done;                                  /* (the black box's plan speed ends at 31.75 counts a tick, so this wheel is slower than the plan and says nothing of the place: brake.py does) */
+}
+
 int main(void)
 {
     srand(1);
@@ -1003,6 +1045,7 @@ int main(void)
     f20_sets_lab_arc_sprint();
     f20_arc_and_sprint();
     f21_hum_and_simple();
+    f25_rides();
     balance_point();
     calibration();
     gains();

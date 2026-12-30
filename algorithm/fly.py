@@ -96,8 +96,9 @@ def score(sent: list, flags: list, yaw_deg: np.ndarray, rolled: np.ndarray, whol
 
 def one(task: tuple) -> dict:
     name, steps, number, late, kind, off, told = task
-    if kind in ("new", "quick", "play"):      # play: the new model with play between motor and wheel (model.with_play); quick: with the drive at 15 ms throughout (model.quick)
-        p = new_world.robot(number, off, new_world.model.with_play() if kind == "play" else new_world.model.quick() if kind == "quick" else None)
+    if kind in ("new", "quick", "play", "play9"):      # play: the new model with play between motor and wheel (model.with_play); quick: with the drive at 15 ms throughout (model.quick); play9: play, flight 9's numbers
+        m = new_world.model
+        p = new_world.robot(number, off, m.with_play() if kind == "play" else m.with_play(m.load("params-flight9.json")) if kind == "play9" else m.quick() if kind == "quick" else None)
         start = p["start"]
         world = new_world.World
     else:
@@ -107,7 +108,7 @@ def one(task: tuple) -> dict:
     actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, {"at": GO + 1.0, "do": "pattern", "steps": steps}]
     if told is not None:      # page 6 is told the belt's slack before the start, as the app's Firmware page did on flight 6 (2.9.4 needs it; tenths of a count)
         actions = [{"at": 0.6, "do": "command", "code": 0x61, "arg": 0}, {"at": 1.1, "do": "settings", "values": [told]}, *actions]
-    rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + 420.0, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p, world=world,
+    rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + float(os.environ.get("FLY_RUN_S", "420")), "robot": {}, "actions": actions}, stop_after_run=1.0, params=p, world=world,
                         roll=p["place"]["roll_balance"] + start[0], pitch=p["place"]["pitch_balance"] + start[1], delay_ticks=late / 5, seed=number)
     state = rec.notes.get("pattern_state", {})
     how, step, at = state.get("ended", ("time", state.get("at", 0), len(rec.t) * DT))
@@ -119,7 +120,7 @@ def one(task: tuple) -> dict:
     out = {"pattern": name, "robot": number, "how": how, "step": step, "seconds": at - GO, "reason": runs[0][2] if runs and runs[0][1] is not None else 0,
            "fell": bool(np.abs(truth[:round(at / DT), :2] - bal).max() > 30.0) or bool(how == "stopped" and runs and runs[0][2] == 1),
            "wheels": float(np.abs(counts[i0:i1, :2]).max() / 20) if i1 > i0 else 0.0, "lean": float(np.abs(lean[i0:i1]).max()) if i1 > i0 else 0.0, "tips": float(np.abs(truth[i0:i1, 1] - bal[1]).max()) if i1 > i0 else 0.0,
-           "told": [(round(t - GO, 2), n, a, b) for t, n, a, b in rec.told if n >= 15]}
+           "told": [(round(t - GO, 2), n, a, b) for t, n, a, b in rec.told if n >= 15 or n == 8]}
     if i1 > i0 + 400:      # what the guard looks at sideways: the roll rate's size smoothed as the firmware does (a share of 0.02 a tick), and how far apart the two wheels run
         rate, level, most = np.abs(np.diff(truth[i0:i1, 0])) / DT, 0.0, 0.0
         for r in rate:
@@ -137,6 +138,13 @@ def one(task: tuple) -> dict:
     yaw = np.radians(truth[:, 2] - truth[min(len(truth) - 1, round(GO / DT)), 2])
     x, y = np.cumsum(counts[:, 2] * M * np.cos(yaw)), np.cumsum(counts[:, 2] * M * np.sin(yaw))
     out["ends_m"] = float(np.hypot(x[-1], y[-1]))
+    # 3.4.0 (F25), the long runs of flight 10: where it truly is as each block begins (cm ahead, cm to the left, deg it faces from the start, A + B), and what the motors were asked for
+    out["marks"] = [(what, round(t - GO, 1), float(100 * x[min(len(x) - 1, round(t / DT))]), float(100 * y[min(len(y) - 1, round(t / DT))]), float(np.degrees(yaw[min(len(yaw) - 1, round(t / DT))])),
+                     float((counts[min(len(counts) - 1, round(t / DT)), 0] + counts[min(len(counts) - 1, round(t / DT)), 1]) / 20)) for t, what in rec.notes.get("marks", [])]
+    edges = [round(t / DT) for t, _ in rec.notes.get("marks", [])] + [len(x)]
+    out["rooms"] = [(what, *(float(100 * v) for v in (x[a:b].min(), x[a:b].max(), y[a:b].min(), y[a:b].max()))) for (_, what), a, b in zip(rec.notes.get("marks", []), edges, edges[1:]) if b > a]
+    if i1 > i0:
+        out["duty"] = [float(np.sqrt(np.mean(cmd[i0:i1, k] ** 2))) for k in range(3)]       # PWM, root mean square: A, B, the drive
     out["room"] = [float(100 * v) for v in (x.min(), x.max(), y.min(), y.max())]
     made, asked = [], rec.notes.get("arcs", [])
     if len(asked) > 1 and asked[0][2] is None and asked[-1][2] is not None:
@@ -211,7 +219,7 @@ def jagged(kind: str, runs: int, say=print) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("what", choices=("jagged", "day", "sets", "lab"))
-    ap.add_argument("--world", choices=("new", "play", "quick", "old"), default="new", help="new: the fitted model; play: the same with play between motor and wheel; quick: the same with the drive at 15 ms; old: the model before F23")
+    ap.add_argument("--world", choices=("new", "play", "play9", "quick", "old"), default="new", help="new: the fitted model; play: the same with play between motor and wheel; play9: play with the numbers fitted again with flight 9; quick: the same with the drive at 15 ms; old: the model before F23")
     ap.add_argument("--runs", type=int, default=16)
     ap.add_argument("--first", type=int, default=7000)
     ap.add_argument("--off", type=float, default=0.2, help="how far each robot's numbers are from the fitted ones (the new world)")

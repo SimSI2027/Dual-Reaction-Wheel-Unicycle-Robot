@@ -22,6 +22,14 @@ uint8_t alg_tuned(uint8_t which);
 float alg_hum(void);                    /* PWM */
 
 float alg_pitch(float pitch, float rate, float wheel, float plan_speed, float plan_acc, float place, float limit); /* the drive's command, PWM */
+float alg_lean_per_acc(void);           /* 3.4.0: deg of lean for a count a tick per second, as computed: -c / w2 */
+float alg_within(float share);          /* ... and a share of a computed number, held within ALG_TUNE_LEAST to ALG_TUNE_MOST per cent */
+float alg_pitch_jerk(float jerk, float acc, float snap, float leans); /* 3.4.0 (set 5): the plan's change of acceleration in this tick, counts a tick per s2: the lean's rate and the wheel's speed that go with it are in the
+                                           reference of the next alg_pitch (th'' = w2 th + c v'). Never called, or 0: the reference of 3.2.0. acc: the plan's acceleration; snap: the jerk's own change, counts a tick per s3: the command's
+                                           reference holds what a drive slower than the law's and the lean's own acceleration ask of the wheel (ALG_RIDE_SLOW, ALG_RIDE_SNAP).
+                                           leans: how much of the computed lean this robot needs for an
+                                           acceleration (ALG_TUNE_LEAST to ALG_TUNE_MOST per cent; 1 with 0, 0, 0: the computed one).
+                                           Returns the counts a tick the wheel is ahead of the plan's speed for the lean's rate */
 void  alg_pitch_applied(float pwm);     /* what the drive was given in this tick, whoever asked */
 void  alg_pitch_from(float pitch, float believed);
 float alg_pitch_zero(void);             /* deg: where it finds the balance point, from the stored zero */

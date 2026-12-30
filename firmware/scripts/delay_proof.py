@@ -25,10 +25,16 @@ import argparse
 import hashlib
 import json
 import multiprocessing
+import os
 import sys
 import time
 
-import bench_day_runs
+# 3.4.0 (F25): this proof is of the old law, set 1, which was the set after switch-on until 3.3.0, on the bench day's model (before F23), as the M tests are
+# (firmware/tests/model/acceptance.py). With set 5 after switch-on that model has, at 8.1 ms, 3 of 100 stick drives of 0.8 s there and back ended by the app's
+# bench limits where 2 are allowed; the algorithm's own proof of the delay is scripts/verify_algorithm.py. The worker processes inherit it.
+os.environ.setdefault("FW_FIRST_HOLD", "1")
+
+import bench_day_runs  # noqa: E402
 import delay_budget
 import monte_carlo
 import numpy as np

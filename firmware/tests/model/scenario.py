@@ -419,7 +419,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 elif "hold" in step:                                      # 3.1.0 (F20): the hold's set, by hand (command 67 01 SS)
                     if not pattern["begun"]:
                         pending += command(0x67, 0x0100 | step["hold"])
-                        pattern["begun"], pattern["answers"] = True, step["hold"] == 4  # (3.3.0: with it the app asks for a turn whatever the wheels do)
+                        pattern["begun"], pattern["answers"] = True, step["hold"] >= 4  # (3.3.0: with it the app asks for a turn whatever the wheels do; 3.4.0: set 5 too)
                         sent(f"hold_{step['hold']}")
                     over = waited >= 0.4
                 elif "radius" in step:                                    # 3.1.0 (F20): the radius of the arcs to come, cm (command 67 02 RR)

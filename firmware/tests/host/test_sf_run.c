@@ -88,6 +88,19 @@ static void test_tilt(void)
     TRIPS_AT(in.zero_pitch_cd = 100 + 1501, SF1_TICKS, REASON_TILT);
     NEVER(in.zero_roll_cd = 300 - 1500, 500); /* exactly 15.00 deg is not "more than" */
     NEVER(in.zero_pitch_cd = 100 + 1500, 500);
+    /* 3.4.0 (the owner, F25): 20 deg front to back only while it brakes: it rolls one way at SF1_BRAKE_DRIVE or more and leans the other. (The zero above the angle: it leans back.) */
+    NEVER((in.zero_pitch_cd = 100 + 2000, run.t = SF1_BRAKE_FROM, in.drive = run.wheel_last = SF1_BRAKE_DRIVE), 90);
+    NEVER((in.zero_pitch_cd = 100 - 2000, run.t = SF1_BRAKE_FROM, in.drive = run.wheel_last = -SF1_BRAKE_DRIVE), 90);
+    TRIPS_AT((in.zero_pitch_cd = 100 + 2001, run.t = SF1_BRAKE_FROM, in.drive = run.wheel_last = SF1_BRAKE_DRIVE), SF1_TICKS, REASON_TILT);
+    TRIPS_AT((in.zero_pitch_cd = 100 - 2001, run.t = SF1_BRAKE_FROM, in.drive = run.wheel_last = -SF1_BRAKE_DRIVE), SF1_TICKS, REASON_TILT);
+    TRIPS_AT((in.zero_pitch_cd = 100 + 1501, run.t = SF1_BRAKE_FROM - 20, in.drive = run.wheel_last = SF1_BRAKE_DRIVE), SF1_TICKS, REASON_TILT); /* in the first second after the motors came on: 15 deg (R1's u9b-00 tips so) */
+    TRIPS_AT((in.zero_pitch_cd = 100 + 1501, in.drive = run.wheel_last = SF1_BRAKE_DRIVE - 1), SF1_TICKS, REASON_TILT);   /* too slow to be braking: 15 */
+    TRIPS_AT((in.zero_pitch_cd = 100 + 1501, in.drive = run.wheel_last = -20), SF1_TICKS, REASON_TILT);                   /* it rolls the way it leans: 15 */
+    TRIPS_AT((in.zero_pitch_cd = 100 - 1501, in.drive = run.wheel_last = 20), SF1_TICKS, REASON_TILT);
+    TRIPS_AT((in.zero_roll_cd = 300 + 1501, in.zero_pitch_cd = 100 + 1000, in.drive = run.wheel_last = 20), SF1_TICKS, REASON_TILT); /* sideways always 15 */
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* in a start, before it runs: 15 */
+    in.zero_pitch_cd = 100 + 1501; in.drive = SF1_BRAKE_DRIVE;
+    { fw_reason_t why = REASON_NONE; CHECK(steps(SF1_TICKS + 5, &why) <= SF1_TICKS); CHECK(why != REASON_NONE); }
 }
 
 static void test_battery(void)

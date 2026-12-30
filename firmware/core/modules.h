@@ -108,9 +108,10 @@ bool control_calibrate(void);                     /* C1, command 20 */
 int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the body balanced last sideways, within BALANCE_REACH_CD of the stored zero; that zero until a run has shown it */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
-#define HOLD_SETS 5 /* 3.2.0: 0 and 1 the old law without and with the hum, 2 and 3 the algorithm without and with it; 3.3.0: 4 the algorithm that always answers */
+#define HOLD_SETS 6 /* 3.2.0: 0 and 1 the old law without and with the hum, 2 and 3 the algorithm without and with it; 3.3.0: 4 the algorithm that always answers; 3.4.0: 5 the one that brakes by leaning (after switch-on) */
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
 bool control_answers(void);     /* 3.3.0: the set in use is the one that always answers */
+bool control_rides(void);       /* 3.4.0: ... and brakes by leaning back, and turns under the algorithm (set 5) */
 uint8_t control_hold(void);
 bool control_alg_failed(void);                     /* 3.2.0: once after the old law had to take the robot back from the algorithm */
 bool control_tune(uint8_t which, uint8_t per_cent); /* 3.2.0, command 68 NN VV: number NN (0 firm, 1 hold, 2 side, 3 hum) of the algorithm at VV per cent of the computed value, 70 to 130; RAM */
@@ -260,6 +261,8 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_LAB_SURE = 27,  /* 3.2.0: the lab is over: a = 0.1 of the winner's mean lead over the other in a pair, b = 0.1 of that lead in units of its own scatter (2.0: 20, about 19 in 20 sure) */
        NOTE_TUNE = 28,      /* 3.2.0: one of the algorithm's numbers was changed: a = which (0 firm, 1 hold, 2 side, 3 hum), b = per cent of the computed value (70 to 130) */
        NOTE_PULL = 24,      /* 3.1.2 (F22): a drive is over: a = 0.1 units/s2 of A + B by which rolling pulled the body in it (left positive), b = the same as the law now has it */
+       NOTE_LEANS = 29,     /* 3.4.0 (F25, set 5): it has read its own lean for an acceleration in a change of speed: a = per cent of the computed lean it plans with now,
+                               b = per cent this reading said */
        NOTE_SCALE = 13 }; /* 2.9.3 (CT-33): a run begins with the gyro's scale told: a, b = to the left and to the right, in steps of 1/4000 */ /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by
                             distance, 4 the way home, 8 a stick that was held). It stands where those ended */
 bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */

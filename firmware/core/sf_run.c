@@ -260,9 +260,12 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
     /* Every counter is updated every tick; the first rule that trips, in this
      * fixed order, names the reason. */
     bool sensor = sensor_bad(s, in);
+    /* 3.4.0: while it brakes (it rolls one way and leans the other) the limit front to back is SF1_BRAKE_CD; sideways, standing, rolling the way it leans and in a start: SF1_TILT_CD */
+    const int32_t tips = angle_diff_cd(in->pitch_cd, in->zero_pitch_cd); /* positive: forward, as the drive wheel's speed */
+    const bool brakes = s->phase == SF_PHASE_RUNNING && s->t >= SF1_BRAKE_FROM && ((tips < 0 && in->drive >= SF1_BRAKE_DRIVE) || (tips > 0 && in->drive <= -SF1_BRAKE_DRIVE));
     bool tilt = in_a_row(&s->n_tilt,
                          abs32(in->roll_cd - in->zero_roll_cd - s->balance_cd) > SF1_TILT_CD
-                             || abs32(angle_diff_cd(in->pitch_cd, in->zero_pitch_cd)) > SF1_TILT_CD,
+                             || abs32(tips) > (brakes ? SF1_BRAKE_CD : SF1_TILT_CD),
                          SF1_TICKS);
     bool starting = s->phase == SF_PHASE_STARTING;
     bool held = held_start(s, in);

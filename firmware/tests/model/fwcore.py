@@ -61,6 +61,10 @@ class Firmware:
 
     def power_on(self) -> None:
         self.lib.sim_power_on()
+        # 3.4.0 (F25): set 5 is the hold's set after switch-on. A test that was written for another set says so with FW_FIRST_HOLD (acceptance.py: the M tests
+        # are of set 1 on the model before F23, which is no judge of the algorithm); every other flight begins as the robot does.
+        if os.environ.get("FW_FIRST_HOLD"):
+            assert self.lib.control_hold_choose(int(os.environ["FW_FIRST_HOLD"]))
 
     def stub(self, fly_a: int, fly_b: int, drive: int) -> None:
         """Fixed commands of the control stand-in; with a control law there is nothing to set."""

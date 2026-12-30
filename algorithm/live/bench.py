@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """One simulated flight on the live bench (live.c), driven from Python: the firmware's C code on a robot of one of the four models. Nothing here talks to a robot.
 
-    f = Flight(library, "play", 7001)      # on the four models: new (as fitted), play (with play in the drive: the one to believe), quick, old (the model before F23)
+    f = Flight(library, "play", 7001)      # on the four models: new (as fitted), play (with play in the drive: the one to believe), quick, old (the model before F23); play9: play with flight 9's numbers
     f.up(); f.choose(2)                    # stood up, let go, standing; the hold's set
     f.stick(270); log = f.run(200)         # forward held for a second: a numpy array, one row a tick, columns C[...]
     s = f.keep(); ...; f.back(s)           # the whole flight, firmware and robot, kept and taken up again from there
@@ -27,6 +27,7 @@ import robot_world  # noqa: E402  (brings the paths of firmware/tests/model and 
 
 model = robot_world.model
 WORLDS = ("new", "play", "quick", "old")
+JUDGES = ("play", "play9")     # F25: the two that judge 3.4.0: the model with play, with the numbers fitted to flights 6 to 8 and with those fitted again with flight 9 (its drive at 125 ms)
 FORWARD, BACK, LEFT, RIGHT, RELEASED = 270, 90, 180, 0, 510
 COLUMNS = ("roll", "pitch", "yaw", "roll_rate", "pitch_rate", "yaw_rate", "a", "b", "v", "way", "x", "y", "pwm_a", "pwm_b", "pwm_c", "on", "reason", "flags", "phase", "bumped", "note", "na", "nb",
            "est_roll", "est_pitch", "count", "moment", "behind")
@@ -114,7 +115,7 @@ def robot(kind: str, number: int, off: float = 0.2) -> tuple[dict, tuple[float, 
         import motion
         p, extra = motion.flight_robot(number)
         return p, extra["start"]
-    P = {"new": None, "play": model.with_play, "quick": model.quick}[kind]
+    P = {"new": None, "play": model.with_play, "quick": model.quick, "play9": lambda: model.with_play(model.load("params-flight9.json"))}[kind]
     p = robot_world.robot(number, off, P() if P else None)
     return p, p["start"]
 
