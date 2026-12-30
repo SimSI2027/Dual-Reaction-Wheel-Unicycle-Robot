@@ -2048,17 +2048,20 @@ typedef struct {
                             motors can reach (control_alg.c: alg_side; control_turn.c: plan_step). Below ALG_HAND_OVER, and on the spot, turns keep the rules of set 5 */
     bool  rides;         /* 3.4.0 (F25, the owner: "brake and lean"): every drive brakes by leaning back as far as a robot that rolls one way and leans the other can be caught
                             from (RIDE_DOWN), ends by its stopping distance, and speeds up hard for longer (RIDE_BRISK). The set after switch-on */
+    bool  seven;         /* 3.6.0 (F27): the planned speed keeps the room the wheel needs to catch the body (CT-54); the direction is kept by the line against the
+                            sensor's temperature and through the hands (CT-53, attitude.c); every arc is under the law (CT-55) */
 } hold_t;
 /* 3.2.0 (F23, the owner's order: "keep the sets 0 and 1 to compare with and take the others out for space"): the sets 2 to 6 of 3.1.2 (2.9.4 throughout,
    3.0.0 as flown, half as firm, the simple law with and without the hum) are gone, and the simple law with them. Sets 2 and 3 are the algorithm. */
 static const hold_t HOLDS[HOLD_SETS] = {
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false, false, false, false},/* 0: the quiet stand of 2.9.4, firm in a sweep */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false, false, false, false}, /* 1: ... with the hum (flight 8's lab chose it) */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false, true, false, false}, /* 2: the algorithm */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false, true, false, false},  /* 3: the algorithm with the hum */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, false, false},  /* 4: the algorithm that always answers */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, false, true},   /* 5: ... that brakes by leaning, and ends an arc on its heading (3.4.0) */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, true, true},    /* 6: ... and turns under the law (3.5.0) */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false, false, false, false, false},/* 0: the quiet stand of 2.9.4, firm in a sweep */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false, false, false, false, false}, /* 1: ... with the hum (flight 8's lab chose it) */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false, true, false, false, false}, /* 2: the algorithm */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false, true, false, false, false},  /* 3: the algorithm with the hum */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, false, false, false},  /* 4: the algorithm that always answers */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, false, true, false},   /* 5: ... that brakes by leaning, and ends an arc on its heading (3.4.0) */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, true, true, false},    /* 6: ... and turns under the law (3.5.0) */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true, true, true, true, true},     /* 7: ... keeps room to catch itself, keeps its direction, and every arc is under the law (3.6.0) */
 };
 #ifndef ALG_LEAN_MOST
 #define ALG_LEAN_MOST     6.0f        /* deg from where the algorithm finds the balance point, front to back or sideways: beyond, the old law has the robot back ... */
@@ -2146,6 +2149,7 @@ static bool control_alg(void) { return HOLDS[grip.set].alg; }
 bool control_answers(void) { return HOLDS[grip.set].answers; }
 bool control_rides(void) { return HOLDS[grip.set].rides; }
 bool control_laws(void) { return HOLDS[grip.set].laws; }
+bool control_seven(void) { return HOLDS[grip.set].seven; }
 bool control_alg_failed(void) { const bool it = c.alg_failed; c.alg_failed = false; return it; } /* once: the old law had to take the robot back from the algorithm */
 bool control_lab_on(void) { return lab_on(); }
 bool control_tune(uint8_t which, uint8_t per_cent) /* command 68: one of the algorithm's numbers, in per cent of the computed one; told once (note 28) */
@@ -2564,6 +2568,7 @@ void control_step(const control_in_t *in, control_out_t *out)
 
     memset(out, 0, sizeof *out);
     n_events = 0;
+    attitude_forward(control_seven());
     link_step(in->sup, &v);
     if (v.run_started || !in->sup->motors_on) { start_from_zero(); alg_start(); h.let_go = false; h.stage = HOME_NOT; aimed.known = false; go.on = false; lab_end(); }
     if (c.soon > 0u) { c.soon--; }

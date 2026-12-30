@@ -19,6 +19,7 @@ static control_out_t out;
 
 void attitude_heading_held(bool held) { (void)held; }
 void attitude_curves(bool on) { (void)on; }
+void attitude_forward(bool on) { (void)on; }
 bool attitude_scale_known(void) { return false; }
 int8_t attitude_scale(int right) { (void)right; return 0; }
 

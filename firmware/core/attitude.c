@@ -136,9 +136,40 @@ static struct {
 
 static struct { float way[2]; int8_t told[2]; bool known; } scale;   /* CT-33: the gyro's scale as calibrated, below */
 
+/*
+ * 3.6.0 (F27, CT-53; algorithm/forward.py): which way is forward. Only while the hold's set asks for it (set 7): with it off every line is as it was.
+ *
+ * The owner's yardstick (he stands the robot up facing the same way at every start, and the heading runs on between runs) said 19 and 41 deg after flight 10's
+ * two long runs. Simulated, with a gyro without a fault, the line above leaves 5 deg after nine minutes in the middle robot and 17 in the worst, and with a gyro
+ * that warms it is worse than no line at all (104 deg for 62): once the sensor's thermometer has moved, the line may follow by 0.3 deg/s a degree, and what it
+ * follows then is the body's own small turns. Two other lines were tried in its place (each held second a vote; the mean rate against what A + B gained in the
+ * second) and were no better: a body that stands is never still about the vertical (flown: from one standing second to the next its rate scatters by 0.4 to
+ * 0.9 deg/s; 5 deg in 12 minutes is 0.007), and the hold's own small turns back are in every mean. So, while it runs:
+ *
+ * 1. Nothing is learnt about the vertical from a body that balances. The bias is what the rest before the run found (the body lies dead still there), and it
+ *    goes with the sensor's own temperature along a slope: every rest is a point of that line, bias against temperature, and two rests FWD_APART degrees apart
+ *    give the slope, kept until power-off. Until then the slope is nothing, and a gyro that warms in the first run after switch-on is not seen.
+ * 2. The accelerometer no longer moves the bias about the vertical: near upright it says nothing about that axis, and what came in was the product of two errors.
+ * 3. With the motors off the heading is no longer summed from a formula that leaves out the turn about the axle (lying on a side that IS the turn about the
+ *    vertical: 11 of 42 starts of flights 6 to 10 were 76 deg off in the middle after hands that rolled it beyond 45 deg). A second direction, level and fixed
+ *    in the room, is turned with the body as "up" is; the heading is the angle from it to where the wheel points, read whenever the axle is within 60 deg of level.
+ */
+#define FWD_SLOPE_MOST  2.0f   /* counts a degree, 0.12 deg/s: the datasheet's worst is HELD_WARMER; boards of this kind are measured at a tenth of it */
+#define FWD_APART       0.5f   /* degrees the rests must lie apart (root mean square): less, and their differences are the rests' own scatter */
+#define FWD_LEVEL       0.25f  /* 1 - sin2 of the axle's tilt: beyond 60 deg the wheel points nowhere level */
+static struct {
+    bool  on, hands;
+    float slope, applied;            /* counts a degree; what of it is in a.bias[2] now */
+    float n, t0, b0, st, sb, stt, stb; /* the rests so far: how many, the first one's temperature (raw) and bias (counts), and the sums of the others against it (degrees, counts) */
+    int   ticks;
+    float north[3], faced;           /* with the motors off: the room's own direction, seen from the body; the angle the wheel pointed from it, deg */
+} fwd;
+
+void attitude_forward(bool on) { fwd.on = on; }
+
 void attitude_configure(const attitude_config_t *c) { cfg = *c; }
 
-void attitude_init(void) { memset(&a, 0, sizeof a); memset(&scale, 0, sizeof scale); }
+void attitude_init(void) { memset(&a, 0, sizeof a); memset(&scale, 0, sizeof scale); memset(&fwd, 0, sizeof fwd); }
 
 static void normalise(float v[3])
 {
@@ -226,6 +257,56 @@ static void watch_heading(float rate, int16_t drive)
     a.var_shift -= by_shift * by_shift / all;
     a.bias[2] += shift - a.held_shift;
     a.held_shift = shift;
+}
+
+/* 3.6.0 (CT-53): the run begins: what was seen at rest is the bias at this temperature, and one more point of the line through all rests (least squares). */
+static void forward_from_rest(void)
+{
+    if (fwd.n == 0.0f) { fwd.t0 = a.temp; fwd.b0 = a.bias[2]; }
+    const float t = (a.temp - fwd.t0) / TEMP_RAW_PER_DEGREE, b = a.bias[2] - fwd.b0; /* (the rest has mended what the slope's part was off by) */
+    fwd.n += 1.0f; fwd.st += t; fwd.sb += b; fwd.stt += t * t; fwd.stb += t * b;
+    const float spread = fwd.stt - fwd.st * fwd.st / fwd.n;
+    if (spread >= FWD_APART * FWD_APART * fwd.n) { fwd.slope = clampf((fwd.stb - fwd.st * fwd.sb / fwd.n) / spread, FWD_SLOPE_MOST); }
+    fwd.applied = 0.0f;
+}
+
+/* ... and while it runs the bias goes with the temperature, once a second. */
+static void watch_forward(void)
+{
+    if (++fwd.ticks < BLOCK) { return; }
+    fwd.ticks = 0;
+    const float want = clampf(fwd.slope * (a.temp - a.temp_rest) / TEMP_RAW_PER_DEGREE, HELD_MOST);
+    a.bias[2] += want - fwd.applied;
+    fwd.applied = want;
+}
+
+/* 3.6.0 (CT-53), the motors off: where the wheel points against a direction of the room that is turned with the body, by the same angle as "up" was (w, rad). */
+static void forward_in_hands(const float w[3])
+{
+    const float *u = a.up;
+    float *n = fwd.north;
+    const float level = u[0] * u[0] + u[2] * u[2];
+    if (!fwd.hands) { /* the motors went off: the room's direction is where the wheel points now */
+        if (level < 2.0f * FWD_LEVEL) { return; }
+        const float k = 1.0f / sqrtf(level);
+        n[0] = -u[2] * k; n[1] = 0.0f; n[2] = u[0] * k;
+        fwd.hands = true;
+        fwd.faced = 0.0f;
+        return;
+    }
+    const float d[3] = {n[1] * w[2] - n[2] * w[1], n[2] * w[0] - n[0] * w[2], n[0] * w[1] - n[1] * w[0]};
+    const float along = (n[0] + d[0]) * u[0] + (n[1] + d[1]) * u[1] + (n[2] + d[2]) * u[2];
+    for (int i = 0; i < 3; i++) { n[i] += d[i] - along * u[i]; } /* level again */
+    normalise(n);
+    if (level < FWD_LEVEL) { return; } /* on its side: it goes on turning with the body, and the heading waits */
+    const float f[3] = {-u[2], 0.0f, u[0]}; /* up x axle: forward, level */
+    const float x[3] = {n[1] * f[2] - n[2] * f[1], n[2] * f[0] - n[0] * f[2], n[0] * f[1] - n[1] * f[0]};
+    const float faced = fw_atan2(x[0] * u[0] + x[1] * u[1] + x[2] * u[2], n[0] * f[0] + n[1] * f[1] + n[2] * f[2]) * DEG;
+    float by = faced - fwd.faced;
+    if (by > 180.0f) { by -= 360.0f; }
+    if (by < -180.0f) { by += 360.0f; }
+    a.heading += by;
+    fwd.faced = faced;
 }
 
 /* Sensor axes to body axes. Two axes are told (board_config.h); the third follows, because both frames are right-handed. */
@@ -359,10 +440,10 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
         force[2] -= push * a.up[0] + (side + curve) * a.up[1];
 
         if (motors_on) {
-            if (a.blocks > 0) { line_from_rest(a.blocks); }
+            if (a.blocks > 0) { forward_from_rest(); line_from_rest(a.blocks); }
             block_reset();
             a.blocks = 0;
-            watch_heading(raw[2] - a.bias[2], enc_drive);
+            if (fwd.on) { watch_forward(); } else { watch_heading(raw[2] - a.bias[2], enc_drive); }
         } else {
             a.held = false;
             watch_stillness(raw, force);
@@ -397,7 +478,7 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
         const bool sideways = pull == PULL_RUNNING && fabsf(a.rate[2]) < SIDEWAYS_TURN;
         for (int i = 0; i < 3; i++) {
             const bool roll = i == 0 && sideways;
-            if (motors_on && pull > 0.0f) { a.bias[i] -= (roll ? BIAS_SIDEWAYS : BIAS_RUNNING) * DT_S / RAD_PER_COUNT * err[i]; }
+            if (motors_on && pull > 0.0f && !(fwd.on && i == 2)) { a.bias[i] -= (roll ? BIAS_SIDEWAYS : BIAS_RUNNING) * DT_S / RAD_PER_COUNT * err[i]; }
             w[i] = (a.rate[i] * RAD_PER_COUNT + (roll ? PULL_SIDEWAYS : pull) * ticks * err[i]) * DT_S;
         }
         /* 2.8.0 and 2.9.0 (CT-26): what a turn leaves in the roll is the misfit that is still missing, gone round with the turn. */
@@ -438,8 +519,10 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
             memset(a.left, 0, sizeof a.left);
             a.done[0] = a.done[1] = a.heard = a.heard_ss[0] = a.heard_ss[1] = a.heard_ss[2] = a.heard_sy[0] = a.heard_sy[1] = 0.0f;
         }
-        a.heading += heading_rate(a.rate, u) * DT_S;
+        const bool hands = fwd.on && !motors_on; /* 3.6.0 (CT-53) */
+        if (!hands) { a.heading += heading_rate(a.rate, u) * DT_S; fwd.hands = false; }
         turn_up(w);
+        if (hands) { forward_in_hands(w); }
     } else if (a.have && a.missed < MISSED_MOST) {
         a.missed++;
         turn_by_rates(a.rate, 1.0f);

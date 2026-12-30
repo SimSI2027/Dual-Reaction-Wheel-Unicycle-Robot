@@ -15,12 +15,17 @@
 void attitude_update_real(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out);
 
 static int32_t jump_cd;
+static float heading_deg;
 
 void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out)
 {
     attitude_update_real(gyro, accel, enc_drive, sample_new, motors_on, out);
+    heading_deg = out->heading_deg;
     out->roll_cd += jump_cd;
 }
+
+/* F27: the direction the firmware believes it faces, deg, as of the last tick (algorithm/forward.py holds it against the simulated truth). */
+double sim_heading(void) { return (double)heading_deg; }
 
 void sim_jump(int32_t roll_cd) { jump_cd = roll_cd; }
 

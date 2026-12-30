@@ -25,7 +25,7 @@ import build  # noqa: E402
 import workers  # noqa: E402
 from bench import C  # noqa: E402
 
-BEFORE = ("3.4.0", "0bc85df")          # firmware/scripts/versions.py
+BEFORE = ("3.5.0", "b69804a")          # firmware/scripts/versions.py
 ORDERS = ((0x65, 16, 900), (0x10, 90, 500), (0x65, 28, 500), (0x10, -90, 400), (0x65, -20, 700), (0x10, 360, 900), (0x64, 0, 1600))   # (command, argument, ticks)
 
 
@@ -64,13 +64,13 @@ def main(argv: list[str]) -> int:
     args = ap.parse_args(argv)
     build.build("before", core=before())
     build.build()
-    jobs = [(kind, number, hold, laws) for kind in bench.JUDGES for number in range(1, args.robots + 1) for hold in range(6) for laws in ((1, 1), (3, 3))]
+    jobs = [(kind, number, hold, laws) for kind in bench.JUDGES for number in range(1, args.robots + 1) for hold in range(7) for laws in ((1, 1), (3, 3))]
     with workers.Pool() as pool:
         rows = pool.map(one, jobs)
     bad = [r for r in rows if r[5] >= 0]
     for kind, number, hold, laws, n, first, leans, fell in bad:
         print(f"{kind} robot {number}, set {hold}, laws {laws}: differs from tick {first} of {n} (it leans up to {leans:.1f} deg{', and falls' if fell else ''})")
-    print(f"SIMULATED. Sets 0 to 5 against {BEFORE[0]}: {len(rows)} runs ({len(bench.JUDGES)} worlds, {args.robots} robots, 6 sets, the laws 1 and 3), {sum(r[4] for r in rows)} ticks, "
+    print(f"SIMULATED. Sets 0 to 6 against {BEFORE[0]}: {len(rows)} runs ({len(bench.JUDGES)} worlds, {args.robots} robots, 7 sets, the laws 1 and 3), {sum(r[4] for r in rows)} ticks, "
           f"{len(bench.COLUMNS)} values each: {'every one the same' if not bad else f'{len(bad)} runs differ'}")
     return 1 if bad else 0
 

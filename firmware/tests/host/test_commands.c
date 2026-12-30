@@ -449,7 +449,8 @@ static void test_lab(void)
     command(0x67, 0x0104); expect(0x67, 0x0104, true); CHECK_EQ(hold_set, 4);              /* 3.3.0: there are five, 0 to 4 */
     command(0x67, 0x0105); expect(0x67, 0x0105, true); CHECK_EQ(hold_set, 5);              /* 3.4.0: six, 0 to 5 */
     command(0x67, 0x0106); expect(0x67, 0x0106, true); CHECK_EQ(hold_set, 6);              /* 3.5.0: seven, 0 to 6 */
-    command(0x67, 0x0107); expect(0x67, 0x0107, false); CHECK_EQ(hold_set, 6);
+    command(0x67, 0x0107); expect(0x67, 0x0107, true); CHECK_EQ(hold_set, 7);               /* 3.6.0: eight, 0 to 7 */
+    command(0x67, 0x0108); expect(0x67, 0x0108, false); CHECK_EQ(hold_set, 7);
     command(0x67, 0x0102); expect(0x67, 0x0102, true); CHECK_EQ(hold_set, 2);
     lying_still(); command(0x67, 0x0002); expect(0x67, 0x0002, false); CHECK_EQ(lab_calls, 0);
     running();
