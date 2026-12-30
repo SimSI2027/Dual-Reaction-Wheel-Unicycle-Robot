@@ -1053,3 +1053,22 @@ The owner, after flight 9: "less rules to stop us from tilting more".
 - **From now on** the app's stop for the lean is at 14° while any pattern made for 3.3.0 or later plays, not only in one with an arc or the lab. In every other run, by hand and with older patterns, it stays at 8°. No new number: 14° is what the owner approved for curves and labs (F20).
 - **Not changed: the robot's own 15°.** The owner's word that morning was "The 15 degree stop stays as it is", and the evening's sentence does not name it. The number for that decision is in [flight 9's log](../firmware/history/FLIGHT-9-LOG.md): braking from 0.5 m/s even the weakest simulated robot can be caught from 29°, rolling fast the way it leans only from 4°.
 - **Tried** in a test (`Flight9RehearsalTests`: the hard stops at 14°, an older drive at 8°); **not tried**: a real robot.
+
+## 75. Long runs in blocks, a run that goes on, and a lean stop that lets the robot brake (2026-12-29)
+
+The owner's order F25: "we need to make testing longer, and less start and stop"; "One run may last up to 12 minutes"; "After a fall or a stop the run goes on at the NEXT block:
+the owner only stands the robot up"; "The app's lean stop no longer cuts in before the robot's own front to back while it brakes". Built in F25 for firmware 3.4.0 and flight 10
+(row 30 of [APP-CHANGES](../firmware/APP-CHANGES.md)); tried in `Flight10RehearsalTests` on the app's simulator, not on a robot.
+
+- **A block** is a step that carries a name (`PatternStep.Block`): the app says the name as the block begins. Flight 10's blocks stand 2 s, tell their laws and their set, make
+  their moves and end with "come home", so the place is put right before the next one.
+- **Twelve minutes** (`TestPattern.LongRunLimit`) are taken only from a pattern that has blocks. Why not for all: by hand and in the older patterns nothing puts the place right
+  on the way, and seven minutes were what the owner had approved for them.
+- **A run that goes on.** When a run in blocks ends before its last block (a fall, a stop of the robot or the app, Space between runs does not count: it ends the flight as ever while
+  armed), the flight that runs itself keeps that run and remembers its next block. It arms again as between two runs: the same checklist, every readiness check, the black box
+  first. The run then begins at that block, says "It goes on with: ...", and stands 5 s from the moment the robot has taken the start (no push in the first seconds: F25's log,
+  part 3). A start that is not taken leaves the place in the run where it was. A fall in the last block ends the run; the run then counts as broken off, as before.
+- **The lean stop.** In a pattern made for 3.4.0, with 3.4.0 or later read in the same connection, the app's 14° count sideways as before and front to back only beyond 7° more
+  (21°): the robot's own stop there is 20° while it brakes and 15° otherwise, so the robot's comes first in both cases. Why 7 and not "no stop": a robot whose own stop failed
+  is still switched off by the app one degree later. By hand and in older patterns nothing changes.
+- **Not done**: the app does not say note 29 (the lean the robot read); the page of the app in the browser does not have flight 10.

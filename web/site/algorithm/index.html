@@ -93,11 +93,12 @@
     <ul>
       <li><strong>Flown</strong>: the recordings the model was fitted to and tested on, the ten curves, the prices of a turn. The versions that flew them had the old law.</li>
       <li><strong>Simulated</strong>: every run with the algorithm. What moves when you push is the firmware's own code, compiled for the browser, round the fitted model; it is not a film.</li>
-      <li><strong>Not in the algorithm yet</strong>: turning. Heading, arcs and spins keep their older rules, set by hand.</li>
+      <li><strong>New in 3.4.0, simulated, not flown</strong>: the law is told the lean before it needs it, so a drive brakes at 9° where it braked at 1°: a leg of 1.46 m in 3.9 s for 6.4, from 0.5 m/s to standing in 0.6 s for 0.86. The robot reads how far it really leans for an acceleration and plans by that.</li>
+      <li><strong>Not in the algorithm yet</strong>: turning. Heading, arcs and spins keep their older rules, set by hand; 3.4.0 mends three of them (a curve ends on its heading, the asked radius at once), simulated.</li>
       <li><strong>Not known</strong>: whether the real robot stands more calmly with it. An older, rougher model of the robot says the old law is as good there. The next flight compares them in pairs.</li>
     </ul>
     <h2>Check it yourself</h2>
-    <p>The recordings, the model, the law and its proof are in the repository. <code>python scripts/verify_algorithm.py</code> says PASS or FAIL line by line, with the numbers, in about three minutes. <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/VERIFY.md">How to check it, and how to break it</a>; <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/ALGORITHM.md">the whole derivation</a>.</p>
+    <p>The recordings, the model, the law and its proof are in the repository. <code>python scripts/verify_algorithm.py</code> says PASS or FAIL line by line, with the numbers, in about three minutes (a slow computer needs over ten). <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/VERIFY.md">How to check it, and how to break it</a>; <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/ALGORITHM.md">the whole derivation</a>.</p>
   </section>
 </main>
 <footer><p>MIT licence. Drawn with <a href="../three/LICENSE">three.js</a>, MIT licence, © three.js authors. This page sends nothing to a robot, loads nothing from elsewhere and keeps nothing about you.</p></footer>

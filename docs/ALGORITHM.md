@@ -9,7 +9,7 @@ changes the rules around it, as a set of its own: every order is taken at once**
 **Every claim here has a check that anyone can run:**
 
 ```
-python scripts/verify_algorithm.py          # about three minutes: PASS or FAIL for each claim, with the numbers
+python scripts/verify_algorithm.py          # about three minutes (a slow computer: over ten): PASS or FAIL for each claim, with the numbers
 python scripts/verify_algorithm.py --quick  # 20 seconds: without the fit and the simulated flights
 python scripts/verify_algorithm.py --full   # some minutes more: also the simulated lab and three old versions
 ```
@@ -398,7 +398,7 @@ need a new frame). SIMULATED (new model, 32 robots): circles turned 350° of 360
 and 313° (on the model before: 360° for 286 and 292; all measured with the law as first computed, for 80 ms: chapter 10 has the final law's); falls as without it; quarter curves, and every run of one drive, as before. **The rest of the planner of curves, circles and spins is 3.1.2's** (it leans into the curve and ends
 an arc whose wheels are spent); it was not rebuilt. Ten spins stay out of reach, as calculated: 270° of 3,600 simulated (340° when the drive sets out wound for them, which the firmware cannot know in a run's first drive).
 
-## 9. In the firmware (3.2.0 and 3.3.0)
+## 9. In the firmware (3.2.0, 3.3.0 and 3.4.0)
 
 **3.3.0 adds set 4, the algorithm that always answers** ([CT-50](firmware-spec/03-control.md)). The law, its observer and its numbers are those of set 2; what is different is what stands between an order and the law: nothing waits, the newest order wins, the
 plan starts hard so that the lean comes first and gravity does the pushing, limits come from what the motors have left (chapter 6), and the guard goes by swinging to and fro instead of by one hard shove. SIMULATED (play, 100 robots, ten
@@ -442,6 +442,27 @@ The rest of this chapter is 3.2.0's:
 - **Time**: *(3.3.0: 2.47 ms at most, every set measured; 3.2.0 had 2.56 in set 2, which nobody had measured)* the longest control step is **2.49 ms** of the 2.5 allowed, on the emulated chip ([BUDGET](firmware/BUDGET.md)). 3.1.2 as flown took
   2.68 ms in its longest tick (found tonight; the 2.13 ms in the books was an older version's). The algorithm adds 0.08 ms; a word-wise memory
   copy and a search that no longer repeats its square roots took off more.
+
+### 3.4.0: the set that rides (F25; simulated, not flown)
+
+**Set 5, on after switch-on** ([CT-51](firmware-spec/03-control.md), [the log](firmware/F25-LOG.md)). The law, its observer and its gains are those of 3.2.0, untouched; sets 0 to 4 are 3.3.0's tick for tick
+(`python algorithm/live/same.py`). New is what the law is given, front to back:
+
+- **The plan brakes as hard as a robot that rolls one way and leans the other can be caught**: 80 counts a tick a second, 8.9° of lean, from the distance that brake needs. Until 3.3.0 a drive by distance
+  ended on a released stick's plan (16 counts a tick a second, 1.8°) and crept in: flight 9's leg of 1.46 m braked for 3.2 s at 1°.
+- **The lean is led.** The pitch's own equation, th'' = w² th + c v', says that the wheel must first roll the other way under the body before the body leans. The reference therefore carries the lean
+  that is to come and its rate (`Reference.pitch_jerk` in `algorithm/law.py`, `alg_pitch_jerk` in the C file; compared tick by tick by `verify_algorithm.py`), and the command holds what the motor needs for it.
+- **The robot reads its own lean for an acceleration**: over each change of the plan's speed, from one quiet lean to the next, the lean it held over the speed its wheel gained, against the computed
+  lean per acceleration; it keeps a share of each reading, within 30 % of the computed value (the owner's bound of F23), tells it (note 29) and plans its brake by it. Flight 9's reversals planned 5° and
+  reached 6 to 9°: that overshoot is now counted in.
+- **SF-1 is 20° front to back only while it brakes** (the owner's approval; 15° otherwise and always sideways).
+
+Simulated, 100 robots on each judge (the model with play, with the numbers of flights 6 to 8 and with flight 9's): the leg of 1.46 m in 3.9 and 4.2 s (set 4: 6.4 and 6.1), from 0.5 m/s to standing in
+0.60 and 0.61 s (0.86 and 0.91), 2.4 cm past its place in the middle robot (9 in 10 within 4.5 and 10.5), 0 and 1 falls in 200 runs. The owner's goals of 3.5 s and 0.5 s are not met: the wheel's roll under the body costs 0.3 s at each end.
+
+**Turning is not under this law yet.** Heading, arcs and turns on the spot are steered by rules, as in 3.3.0; set 5 mends three of them (an arc ends by where the heading will be, the asked radius at
+once, a drive brakes hard once its arc is over), which beat the old ones in simulation: arcs of the slalom within 4° in 97 and 92 of 100 for 47 and 41, the slalom's score 94 and 89 for 78 and 78. The
+eight is worse (70 and 69 for 77 and 80). An observer for the heading with the lean tied to it by tan(phi) = v omega / g is the next step, not this one.
 
 ## 10. Simulated: new beside 3.1.2
 

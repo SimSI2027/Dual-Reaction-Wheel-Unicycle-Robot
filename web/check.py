@@ -99,6 +99,11 @@ def compare(wasm: str, library: Path, version: str) -> int:
     has = [mine["kz"], mine["patch_rocks"], mine["kyv_most"], *(round(mine["patch"][i] / bench[i], 6) for i in range(4)), mine["patch_slides"]]
     if has != [motion.KZ, motion.ROCKS, motion.TWIST_MOST, motion.FLOOR, motion.REACH, motion.COUNTS, motion.VISCOUS, motion.SLIDES]:
         raise SystemExit(f"the page's robot is not motion.py's flight robot: {has}")
+    # 3.4.0 (F25): the page tells its robot the old law's set after switch-on (sim.c, switch_on), and so does this flight; the versions before had it by themselves.
+    if tuple(map(int, version.split("."))) >= (3, 4, 0):
+        os.environ["FW_FIRST_HOLD"] = "1"
+    else:
+        os.environ.pop("FW_FIRST_HOLD", None)
     record = scenario.play(firmware, RUN, stop_after_run=None, params=build.robot())  # the page's robot
     (WEB / "build" / "noise.bin").write_bytes(noise(len(record.t)).astype("<f8").tobytes())
     actions = [[round(a["at"] / scenario.DT), a] for a in RUN["actions"] if a["do"] in ("hold", "push")]

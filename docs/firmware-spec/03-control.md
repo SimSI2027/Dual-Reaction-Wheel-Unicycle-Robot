@@ -571,8 +571,8 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   set 4 does. **SF-1 is 20° front to back while it brakes** (04-safety).
   SIMULATED on both judges (play with `params.json` and with `params-flight9.json`), 100 robots each: the leg of 1.46 m in 3.9 and 4.2 s (set 4: 6.4 and 6.1), braking
   0.55 and 0.63 s at 8.5 and 9.2° (3.2 s at 1.2°); from 0.50 m/s it stands after 0.60 s (0.86 and 0.91), 20 cm on; furthest past its goal 2.4 cm, standing 1.0 cm from
-  it; fell 0 and 1 of 200. Flight 9's six fast patterns, 48 robots: score 84 and 85 (set 4: 80 and 82), hard stops 94 and 92 (67 and 62); runs not whole 0 and 8 of 288
-  (set 4: 2 and 4), six of the eight on two robots that are 13 to 19 % off in four numbers at once. Tests: `test_control.c` (f25_rides), `test_sf_run.c`,
+  it; fell 0 and 1 of 200. Flight 9's six fast patterns, 48 robots: score 86 and 86 (set 4: 80 and 82), hard stops 94 and 93 (67 and 62); runs not whole 1 and 11 of 288
+  (set 4: 2 and 4), six of them falls, nine of the eleven on two robots that are 13 to 19 % off in four numbers at once. Arcs of the slalom within 4°: 97 and 92 in 100 (set 4: 47 and 41). Tests: `test_control.c` (f25_rides), `test_sf_run.c`,
   `test_commands.c`, `algorithm/live/brake.py`, `algorithm/live/same.py`.
 - **CT-50 The set that always answers.** *(3.3.0, F24; the owner: "The robot must never ignore a command because it is busy balancing. Balance and motion
   are one job ... A limit stays only if it is a proven physical maximum.")* The hold's set 4: the algorithm of CT-47 without the hum, with other rules

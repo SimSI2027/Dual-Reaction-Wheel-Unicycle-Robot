@@ -22,6 +22,15 @@ void port_step(void *w, double a, double b, double c, int32_t enabled, const dou
 int32_t port_walls(void *w, double ahead, double behind, double kick);
 void port_ground(void *w, double resist, double slope);
 void sim_power_on(void);
+#ifdef FIRST_HOLD
+/* 3.4.0 (F25): the firmware's set after switch-on is 5, which rides. The page's robot is the model of before F23, the one the M tests fly (acceptance.py), and that
+   model is no judge of the algorithm: there set 5 misses "come home" in one run of ten and ends at the cushion with the wheel-speed stop. So this page's robot is told
+   the old law's set, as 3.3.0 had it after switch-on (command 67 01 01), and the page says so. web/check.py flies the firmware's own harness the same way. */
+_Bool control_hold_choose(uint8_t set);
+static void switch_on(void) { sim_power_on(); (void)control_hold_choose(FIRST_HOLD); }
+#else
+static void switch_on(void) { sim_power_on(); }
+#endif
 #ifdef WITH_KNOWN
 void sim_sensor_known(double roll, double pitch);
 #endif
@@ -93,7 +102,7 @@ void EXPORT(power_on)(double roll, double pitch, uint32_t from, int32_t given)
 #ifdef WITH_KNOWN
     sim_sensor_known(known[0], known[1]);
 #endif
-    sim_power_on();
+    switch_on();
 #ifdef WITH_BELT
     sim_belt(LOOSE_BELT);
 #endif
@@ -111,7 +120,7 @@ void EXPORT(power)(int32_t on)
 #ifdef WITH_KNOWN
         sim_sensor_known(known[0], known[1]);
 #endif
-        sim_power_on();
+        switch_on();
 #ifdef WITH_BELT
         sim_belt(LOOSE_BELT);
 #endif

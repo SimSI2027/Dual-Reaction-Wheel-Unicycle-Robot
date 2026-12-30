@@ -260,6 +260,19 @@ are about the bike; for the unicycle:
   The robot's own 15° stay ("The 15 degree stop stays as it is: that is my decision", the same day) until the owner says otherwise.
   **Flight 9's patterns are now** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the lab in pairs, the same orders with set 2 and with set 4, to and fro at full speed, hard stops, the slalom, curves and the eight at speed; then the fast ones round after
   round until the battery no longer arms; each with its starting place and "come home", under the rules of every flight pattern. Flight 9 is flown with 3.3.0 or later; F23's nine stay in the list, the weight and the tuning are not in the day.
+- **Open firmware 3.4.0, the set that rides, and flight 10's long runs** (the owner's order F25, 2026-12-29; built in F25, not on the robot until flight 10 writes it; `docs/firmware/F25-LOG.md`).
+  His approvals, word for word: "The robot's own lean stop: 20 degrees front to back ONLY while it brakes (rolling one way, leaning the other); 15 degrees everywhere else and always sideways."
+  "The app's lean stop no longer cuts in before the robot's own front to back while it brakes." "One run may last up to 12 minutes." "All other stops stay as they are."
+  And: "The new behaviour is a set of its own, on after switch-on; sets 0 to 4 stay tick for tick, so that we can go back without writing." "After a fall or a stop the run goes on at the NEXT block: the owner only stands the robot up."
+  **How F25 read them** (until the owner says otherwise). **No new frame.** The hold's **set 5** rides (it brakes hard, learns its own lean, ends an arc by where the heading will be, takes the asked radius at once) and is the set
+  after switch-on; `67 01 SS` takes 0 to 5 with 3.4.0, and `67 01 04` goes back to 3.3.0's behaviour without a write. **SF-1** is 20° front to back only while the drive wheel rolls at 3 counts a tick or more one way and the body is tipped the
+  other way, not in the first second after the motors came on; 15° otherwise and always sideways. **The app's lean stop**, in a pattern made for 3.4.0 with 3.4.0 or later read in the same connection: sideways 14° as before, front to back
+  7° further out (21°), so that the robot's own stop comes first. **Twelve minutes** (720 s) are the limit of a flight pattern made of blocks only (`TestPattern.LongRunLimit`); by hand and in every other pattern the longest run stays 420 s.
+  **A run in blocks goes on**: after a fall or a stop inside such a run the flight that runs itself arms again by itself, as between two runs (the checklist confirmed at the flight's first arming, every readiness check), and the run begins at
+  its next block once the robot is stood up, with five seconds of standing first; Space, Esc, STOP and a spoken "stop" end the flight as ever.
+  **Flight 10's patterns** (`docs/firmware/FLIGHT-10.md`, `TestPattern.Flight10Day`): run A at speed (hard stops, to and fro, the slalom, tight curves, the eight, circles, turns on the spot in between), run B old and new (sets 5, 4, 4, 5,
+  the same orders and the same turning), run C the free ride, flown again until the battery no longer arms; each begun "back right, 40 centimetres from the wall, half a metre in front of the wall behind", every block said aloud and ended with "come home",
+  under the rules of every flight pattern. Flight 10 is flown with 3.4.0 or later; flight 9's patterns stay in the list.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.

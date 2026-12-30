@@ -4,6 +4,7 @@ What the firmware *must* do is the [specification](../firmware-spec/README.md); 
 
 | Read | For |
 |---|---|
+| **[Flight 10: plan](FLIGHT-10.md)** and **[F25: log](F25-LOG.md)** | **3.4.0, built and simulated, not flown**: set 5 rides: it brakes hard and reads its own lean, an arc ends on its heading, the asked radius at once; the robot's lean stop is 20° front to back while it brakes; flight 10 is three runs of about ten minutes in blocks, one start each |
 | **[Flight 9: log](history/FLIGHT-9-LOG.md)** | 3.3.0 on the robot, 2026-12-29: the algorithm's first flight: it beats the old law, no fall, no shaking second, which model the robot is, and how far it may lean when it brakes |
 | **[Flight 9: plan](FLIGHT-9.md)** and **[F24: log](F24-LOG.md)** | **3.3.0, on the robot since flight 9**: the robot always answers: a set of its own in which no order waits, every old rule on trial with what happens without it, the calculated edge of falling, a black box with the gyro's rates and the asked accelerations, a score |
 | **[The algorithm](../ALGORITHM.md)** and **[F23: log](F23-LOG.md)** | **3.2.0, inside 3.3.0 as its sets 0 to 3, flown so on flight 9**: one law computed from a model (LQR with steady Kalman observers, the delay inside) as the hold's sets 2 and 3 beside the old law; a guard that hands the robot back; the lab that holds them against each other in pairs and tunes the winner; a drive that sets out wound for its arc. Proof: `python scripts/verify_algorithm.py` |

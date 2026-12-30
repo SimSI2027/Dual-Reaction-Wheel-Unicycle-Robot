@@ -80,7 +80,7 @@ These are kits sold under several names, and yours may run different firmware: *
 
 ## Where it stands
 
-The unicycle has run the open firmware since 20 December 2026 and has flown nine flight days with it: standing, drives by distance, quarter to full turns, "come home", curves, circles. On the robot is 3.3.0 (29 December 2026), with [the first flight of the algorithm](docs/firmware/history/FLIGHT-9-LOG.md): eight runs, no fall, one switched off by the app. Next: more lean when it brakes, tighter curves at once.
+The unicycle has run the open firmware since 20 December 2026 and has flown nine flight days with it: standing, drives by distance, quarter to full turns, "come home", curves, circles. On the robot is 3.3.0 (29 December 2026), with [the first flight of the algorithm](docs/firmware/history/FLIGHT-9-LOG.md): eight runs, no fall, one switched off by the app. Built and simulated, not flown: 3.4.0 ([the log](docs/firmware/F25-LOG.md)), which brakes hard, reads its own lean, ends its arcs on their heading and takes the asked radius at once; [flight 10](docs/firmware/FLIGHT-10.md) is three runs of about ten minutes with it.
 
 [State of the project](docs/development/LEDGER.md) · [Roadmap](docs/development/roadmap.md) · [Changelog](CHANGELOG.md)
 

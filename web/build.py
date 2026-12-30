@@ -123,6 +123,8 @@ def wasm(out: Path, version: str | None = None) -> None:
         zig.append("-DWITH_KNOWN")  # F12: the board's file has the sensor's misfit of flights 1 to 3 (shim.c, sim_sensor_known): from 2.8.0 on
     if (version is None or tuple(map(int, version.split("."))) >= (3, 0, 0)) and robot()["pitch"].get("slack", 0.0) >= 3.0:
         zig.append("-DWITH_BELT")  # F19: the page's robot has a slack belt, and 3.0.0 is told so as scenario.play tells it (sim.c, LOOSE_BELT; shim.c, sim_belt)
+    if version is None or tuple(map(int, version.split("."))) >= (3, 4, 0):
+        zig.append("-DFIRST_HOLD=1")  # F25: the page's robot keeps the old law's set, as until 3.3.0 after switch-on (sim.c, switch_on): its model is no judge of set 5
     parts = WEB / "build" / (version or "today")
     parts.mkdir(parents=True, exist_ok=True)
     objects = []
