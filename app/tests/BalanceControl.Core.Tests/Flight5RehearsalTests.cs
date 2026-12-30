@@ -187,7 +187,12 @@ public sealed class Flight5RehearsalTests(ITestOutputHelper output)
         var waited = System.Diagnostics.Stopwatch.StartNew();
         Assert.True(SpinWait.SpinUntil(() => day.Connection.IsConnected, BusyPc));
         output.WriteLine($"connected again after {waited.Elapsed.TotalSeconds:0.0} s of the PC's time");
-        day.Idle(1000);
+        for (var played = 0; played < 1000; played += 25)
+        {
+            day.Idle(25);
+            Thread.Sleep(10); // that thread writes the stop, and needs a turn of its own: played at full speed, the whole second was over before it had one
+        }
+
         Assert.Equal(1, Said(day, "Stop is kept."));
         var first = day.Frames.First(f => f.At > pressed);
         Assert.Equal(Stop, first.Hex);
