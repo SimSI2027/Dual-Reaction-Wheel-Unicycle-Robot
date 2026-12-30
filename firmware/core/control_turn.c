@@ -246,6 +246,10 @@ static const float ARC_PER_COUNT[TURN_VARIANTS] = {0.0f, 0.00635f, 0.0127f, 0.02
 #define ARC_WAITS       0.75f    /* of the driving law's top speed: an arc begins to go round here ... */
 #endif
 #define ARC_WHOLE       0.1f   /* ... and goes round as its circle asks so much above */
+#ifndef ARC_CARRIES
+#define ARC_CARRIES      0.08f  /* s (3.4.0, set 5): an arc's course is at its end so much of its rate early */
+#endif
+#define ARC_CARRIES_MOST 12.0f  /* deg: ... but no more than this */
 #ifndef ARC_OUT
 #define ARC_OUT         0.6f    /* s: an arc's rate, and with it the lean, comes off with the angle that is left: the angle left / this. (With a rate that came off
                                    only in the arc's last half second the body still leant 4.5 deg when its angle was done, the law sideways stood it up with 150 of
@@ -738,7 +742,8 @@ static uint8_t arc_cm_now(void) { static const uint8_t law[TURN_VARIANTS] = {255
 bool control_arc_radius(uint8_t cm)
 {
     if (cm != 0u && (cm < ARC_CM_LEAST || cm > ARC_CM_MOST)) { return false; }
-    const bool taken = cm == 0u || cm >= ARC_CM_FIRST || cm >= arc_cm_now() || t.arc_whole;
+    /* 3.4.0 (F25), the set that rides: the asked radius at once. (Flight 9: 20 and 15 cm were asked for, 30 was kept and 44 to 64 driven; the owner: "that rule may go".) */
+    const bool taken = cm == 0u || cm >= ARC_CM_FIRST || cm >= arc_cm_now() || t.arc_whole || control_rides();
     if (taken) { if (cm != t.arc_cm) { t.arc_whole = false; } t.arc_cm = cm; }
     t.note = NOTE_ARC;
     t.note_a = 10.0f * (float)arc_cm_now() + (taken ? 1.0f : 0.0f);
@@ -1821,7 +1826,11 @@ float turn_step(const view_t *v)
                 }
                 t.curve_rate = towards(t.curve_rate, steer, ARC_STEER_GAINS * DT);
                 float step = t.curve_rate * DT;
-                if (step * way >= left) { /* 3.1.2: the course ends here (flight 8: arcs of 90 went round by 97 to 120: the rate that was left took it on) */
+                /* 3.4.0 (F25), the set that rides: an arc ends by where the heading will be, not where it is. The body still turns as its course ends (simulated: at
+                   30 deg/s, and 0.1 s later it was 4 to 8 deg too far in every arc of the slalom; flight 9: 8 to 15): the course goes to its end ARC_CARRIES s of
+                   that rate early, and the rate that is left carries the body there. */
+                const float carries = control_rides() ? fminf(fabsf(t.curve_rate) * ARC_CARRIES, ARC_CARRIES_MOST) : 0.0f;
+                if (step * way >= left - carries) { /* 3.1.2: the course ends here (flight 8: arcs of 90 went round by 97 to 120: the rate that was left took it on) */
                     step = t.arc; t.arc = 0.0f; t.arc_ends = true; t.arc_rate = 0.0f; t.arc_goes = false; t.arc_whole = !t.arc_cut && fabsf(t.arc_asked) >= 180.0f; control_event(EVENT_TURN_ENDED, 10.0f * (heading - t.course - step), (float)REACHED, 0.0f); }
                 else { t.arc -= step; if (fabsf(t.arc) > ARC_MOST) { t.arc = way * ARC_MOST; } }
                 t.course += step;

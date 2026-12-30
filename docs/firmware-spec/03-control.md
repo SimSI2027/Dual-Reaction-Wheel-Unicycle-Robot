@@ -564,7 +564,11 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   after switch-on) set 5 drives as set 4.** A robot that needs more lean than computed brakes that much less hard, at the same lean. (g) *After a guard's strike* the
   robot is ridden again as soon as the algorithm has it back, and a strike is forgiven after a minute without one (under set 4 one strike made the rest of a run
   gentle); a brake under way when the old law takes over goes on at 45. (h) *A drive without an arc that stands more than 3 cm from its goal drives on to it*, at most
-  twice. (i) A command at its end for 0.1 s eases the brake, down to a quarter, before SF-5 ends the run. **SF-1 is 20° front to back while it brakes** (04-safety).
+  twice. (i) A command at its end for 0.1 s eases the brake, down to a quarter, before SF-5 ends the run. (j) **Turning is not under the law yet; three of its rules are mended in this set** (the owner, F25: "if it does not beat the old rules by the numbers, leave it off";
+  these do, simulated). *An arc ends by where the heading will be*: its course is at its end 0.08 s of its rate early (at most 12°), and the rate that is left carries the body there (the sets before: the
+  course ended while the body still turned at 30 °/s, and 0.1 s later every arc of the slalom was 4 to 8° too far; flight 9: 8 to 15°). *The asked radius at once* (`67 02 RR`: no arc of the radius before
+  it is needed). *Once its arc is over a drive brakes as every drive of this set* (as set 4 it crept on for 4 s and 32 cm after a quarter circle); while the arc goes round the drive plans and brakes as
+  set 4 does. **SF-1 is 20° front to back while it brakes** (04-safety).
   SIMULATED on both judges (play with `params.json` and with `params-flight9.json`), 100 robots each: the leg of 1.46 m in 3.9 and 4.2 s (set 4: 6.4 and 6.1), braking
   0.55 and 0.63 s at 8.5 and 9.2° (3.2 s at 1.2°); from 0.50 m/s it stands after 0.60 s (0.86 and 0.91), 20 cm on; furthest past its goal 2.4 cm, standing 1.0 cm from
   it; fell 0 and 1 of 200. Flight 9's six fast patterns, 48 robots: score 84 and 85 (set 4: 80 and 82), hard stops 94 and 92 (67 and 62); runs not whole 0 and 8 of 288

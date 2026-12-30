@@ -235,7 +235,10 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, SPRINT_UP}; /
 #ifndef RIDE_RESERVE
 #define RIDE_RESERVE      10.0f       /* counts a tick (ANS_RESERVE: 14) */
 #endif
-static bool ride_arced; /* a drive by distance with an arc in it: there set 5 plans and brakes as set 4 does (go_step) */
+#ifndef RIDE_AFTER_ARC
+#define RIDE_AFTER_ARC    1           /* 1: once its arc is over a drive brakes as every drive of set 5 (simulated: as set 4 it crept on for 4 s and 32 cm after a quarter circle) */
+#endif
+static bool ride_arced; /* a drive by distance while its arc goes round: there set 5 plans and brakes as set 4 does (go_step) */
 static bool ride_knows(void); /* set 5, once it has learned its own lean (ride_learns) */
 static float drive_top(void) { return ride_knows() && !ride_arced && !control_arcs() && variant_drive() == DRIVE_VARIANTS - 1 ? RIDE_SPRINT : DRIVE_TOP[variant_drive()]; }
 #ifndef ANS_RESERVE
@@ -1209,7 +1212,7 @@ static uint16_t go_was;              /* 3.3.0: ticks for which a push that comes
 static void go_step(view_t *v)
 {
     if (!go.on) { ride_arced = false; if (go_was > 0u) { go_was--; } return; }
-    ride_arced = go.arced || control_arcs();
+    ride_arced = control_arcs() || (go.arced && !RIDE_AFTER_ARC);
     go_was = 300u;
     if (!v->running || !v->joy.released || h.stage != HOME_NOT || ++go.ticks > GO_MOST) { go.on = false; return; } /* he drives, or it is called home */
     v->busy = true;

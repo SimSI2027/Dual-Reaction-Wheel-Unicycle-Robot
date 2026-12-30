@@ -888,6 +888,12 @@ static void f20_sets_lab_arc_sprint(void)
     CHECK(control_arc_radius(45)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 451);   /* 3.1.1: the ladder's first, with no arc before it */
     CHECK(control_arc_radius(30)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 450);   /* no arc of 45 cm yet: it keeps 45 */
     CHECK(control_arc_radius(0)); rolls(1); CHECK_EQ(out.box.note_a, 601);                                      /* the law's own, 60 cm, at any time */
+    {   /* 3.4.0, the set that rides: the asked radius at once, with no arc before it; the sets before it keep their ladder */
+        const uint8_t was = control_hold();
+        CHECK(control_hold_choose(5)); rolls(2); CHECK(control_arc_radius(15)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 151);
+        CHECK(control_hold_choose(4)); rolls(2); CHECK(control_arc_radius(12)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 150);
+        CHECK(control_arc_radius(0)); rolls(1); CHECK(control_hold_choose(was)); rolls(2);
+    }
     CHECK(control_lab(LAB_SETS));
     rolls(300);
     CHECK(control_lab(LAB_END));                 /* ended by hand: the set it had before is the set again */

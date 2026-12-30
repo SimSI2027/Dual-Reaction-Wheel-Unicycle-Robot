@@ -24,6 +24,11 @@ that makes that rate, and what the motor needs for it. It reads its own lean for
 tilt stop is 20° front to back while it brakes, 15° otherwise ([SF-1](../firmware-spec/04-safety.md)). Simulated, 100 robots on each of the two judges: the leg in 3.9 and 4.2 s for 6.4 and 6.1, 0.50 m/s to standing in 0.60 s for
 0.9, at most 0.56 m/s. Not flown.
 
+**Turning is still under the old rules**, three of them mended in set 5: an arc's course ends 0.08 s of its rate early, so that the rate that is left carries the body onto its heading and not past it; the asked radius
+is taken at once; and a drive brakes hard once its arc is over. Simulated, 32 robots on each judge, set 4 against set 5: arcs of the slalom that end within 4° 47 and 41 in 100 against 97 and 92, the slalom's score
+78 and 78 against 94 and 89, curves 88 and 86 against 96 and 94, an asked 20 cm driven at 28 to 33 cm against 15 to 21. Not better: the eight (77 and 80 against 70 and 69) and full circles, which the wheels still
+cut short. The numbers and what is not done: [F25's log](F25-LOG.md).
+
 ## 3.3.0: the robot always answers (F24)
 
 3.2.0 and one more set of the hold, **4: the same algorithm, but every order is taken in its tick** ([CT-50](../firmware-spec/03-control.md), [PR-29](../firmware-spec/02-protocol.md)); sets 0 to 3 are unchanged, and set 1 is still the one after switch-on.

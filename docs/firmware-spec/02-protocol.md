@@ -457,7 +457,7 @@ Until 3.2.0 byte 12 was the drive command (48 PWM), byte 13 the phase and its bi
   Command `67` carries two bytes. `00 PP` begins the lab's program PP (1 to 4) where "come home" could begin, and `00 00` ends it at any time;
   flag 16384 is up while it lasts, and a direction, "come home" and a lost link end it too. `01 SS` chooses the set of the standing wheel's hold
   (0 to 6, in 3.1.0 0 to 5; [CT-40](03-control.md)), with the motors off or standing between two moves: an app that knows what an earlier lab kept tells it again
-  after a switch-on. `02 RR` asks for the radius of the arcs to come, 12 to 60 cm, or 0 for the turning law's own; a tighter one than it has is
+  after a switch-on. `02 RR` asks for the radius of the arcs to come, 12 to 60 cm, or 0 for the turning law's own *(3.4.0, set 5: every one is taken at once, CT-51)*; a tighter one than it has is
   taken only after an arc of the one it has went round whole, but 45 cm and wider always (3.1.1; [CT-42](03-control.md)): the frame is answered as taken either way, and note 22 says
   which radius it has now. Nothing is saved. A turn (`10`) that is asked for while a drive by distance (`65`) rolls forward under a turning and a
   driving law other than 0 is an **arc**: flag 32 is up until it ends, several add up (to 3,700°), and `11` ends it where it is.
