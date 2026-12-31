@@ -38,6 +38,42 @@ Simulated with 3.6.0 on 32 robots on each of two judges: the model with flight 1
 when it catches itself; **the plan's top is 0.55 m/s** (3.5.0: 0.51 planned with 0.13 m/s of room; now 0.21 m/s of room is kept, which is what 4° of lean and 15°/s of
 tipping take). It leans 7° sideways and 10° front to back (13° at worst). The fast legs run along the middle of the landing and end 1.4 to 1.9 m short of the wall ahead.
 
+## The owner's additions (2026-12-30, before the sentence was typed)
+
+- **Warm gyro.** After the write the robot lies still, switched on, for **10 minutes** before its first start: "forward" drifts in the first run while the sensor warms (simulated 43°). The day is armed after
+  about nine of them (the app disarms after five minutes without input), and the test of the link is the last minute.
+- **Falls are data.** After a fall the run goes on at the next block: stand it up at the starting place and let go. **A block that falls twice is left out of that run** (the app does it, as on flight 10).
+- **Run C goes round until the app no longer arms or the owner says stop.**
+- Fast data on; nothing heavy runs on the PC during a flight. No Space test, no ritual, no video, no tape.
+- At the end one question: what was exciting, what was boring, what looked bad?
+
+### Predictions, written before the flight
+
+From [params-flight10.json](../../algorithm/params-flight10.json) and the simulations above, taken down by what flight 10 flew of what was simulated for it (slalom arcs simulated 100 and 96, flown 8 of 15; score 89, flown 69). In brackets the range I
+would be surprised to see it leave (about 8 in 10 sure). The truth is set beside them in the flight's log before anything is fitted again.
+
+| | Predicted | Simulated |
+|---|---|---|
+| **The drive's answer**: time constant, fitted again | 146 ms (130 to 165) | 146 |
+| ... the wheel's speed 0.25 s ahead by these numbers, above 0.2 m/s: error in counts a tick | 2.0 (1.7 to 2.5) | - |
+| ... 6,000 PWM from standing, by these numbers: speed after 0.1, 0.25, 0.5 s | 0.38, 0.63, 0.74 m/s (nothing in the plan asks for it for so long) | the same |
+| **The leg of 1.46 m** (28 quarters, run C, without a push), in the middle | 4.3 s (3.6 to 5.2); the limit of physics is 3.27 | 3.9 and 4.2 (set 5) |
+| **Slalom arcs within 4°, set 7** (runs A, B and C) | 75 in 100 (60 to 88) | 96 and 99 |
+| ... **set 5** (run B) | 55 in 100 (35 to 70) | 92 and 94 |
+| Tight curves within 4°, set 7 | 90 in 100 (75 to 100) | 94 to 100 |
+| Full circles of 15 and 20 cm whole (within 12°) | 1 in 4 | - |
+| **Falls** in runs A, B and the first C | 2 (0 to 4); a fall with the drive at its limit under set 7: none (3 in 4 sure); set 5 falls in run B: 1 in 2 | 0 to 1 |
+| **Hits** in the same three | 1 (0 to 3) | - |
+| "A wall" said where there is none | 1 (0 to 3) | 0 |
+| **Jagged seconds** while it stands | 8 % (5 to 12) | 3 to 6 % |
+| The old law took it back | once a minute (0.5 to 1.5) | 0.7 a minute |
+| **The yardstick**: a start against the first, in the middle | 6° off; 7 starts in 10 within 10° | 3.5° |
+| ... the second start (after the warm first run) | within 10°: 55 in 100 sure | 43° without the warm-up |
+| **Top speed**, mean of half a second | 0.58 m/s (0.54 to 0.62) | 0.55 planned, 0.59 when it catches itself |
+| The command above 6,000 PWM | 10 times in the three runs, each under 0.3 s | - |
+| Score, runs A, B, C | 78, 80, 75 | 88, 92, 82 |
+| Control steps the robot counts as late | none | the longest is 2.59 ms of 5 |
+
 ## Where it starts, and the floor it needs
 
 **Every run starts "back, in the middle": 65 cm from either side wall, half a metre in front of the wall behind**, facing down the landing. That leaves 3.15 m ahead,
