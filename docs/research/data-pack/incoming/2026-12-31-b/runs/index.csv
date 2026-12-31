@@ -1,0 +1,2 @@
+run,session,firmware,settings,features,start_rec_s,seconds_on,roll_at_start,pitch_at_start,peak_fly,peak_drive,firmware_reason_after,started_by,ended_by,keys,note,source,rate_hz
+2026-12-31-b-00,2026-12-31-b,open 3.7.0,720 900 600 100 10 | 620 560 200 250 300 | 60 20 10 90 25,,193.153,60.48,4.58,3.16,46,10,0,"app (start (held still, by itself))",app (time limit),forward 14.7 to 15.2; forward 15.3 to 15.3; forward 16.0 to 16.8; forward left 16.8 to 18.4; back 19.2 to 19.7; back 20.3 to 21.0; back right 21.0 to 23.0; back 23.3 to 24.1,,fast,25
