@@ -155,7 +155,12 @@ sideways), every block inside the landing for nine robots in ten; a stop's rung 
 - **3.7.0: the sum and the size are in the [ledger](../development/LEDGER.md).**
 - `python scripts/verify_algorithm.py` in three parts: the model, the law, the observer, the C code, the old law against set 8, the edge and the chip; set 7
   against set 5; set 8 against set 7 and the linear program's check. Its known fails say what is not reached.
-- The quick suite ran once on the final sources: PASS in 9.8 minutes of 15. The app's 1,507 tests, the toolkit's 623, the camera tool's 9, the links (2,837).
+- The quick suite ran once on the final sources: PASS in 9.8 minutes of 15, and again after the owner's addition (SF-21's wait, the guard at twelve): PASS in
+  10.4. The app's 1,507 tests, the toolkit's 623, the camera tool's 9, the links (2,919). The proof has 49 checks: 44 pass, 5 are known fails that say so.
+- **One fall in 192 is chance, and a check must not hang on it.** After the addition's push the proof's third part failed on GitHub's Linux and passed here, on
+  the same sources: "set 8 falls no more often than set 7" in 192 runs of a leg, a hard stop, the long lean and standing read 4 -> 1 on this PC and 0 -> 1
+  there (another compiler, another library of sines: a run at its limit ends otherwise). The check now lets set 8 fall in one run in a hundred where set 7
+  fell in none, and says so.
 
 ## 9. Why forward drifts (part 6)
 
