@@ -1056,10 +1056,18 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Out, back at full speed, and in the middle of that the order forward: one long lean.</summary>
     private static readonly PatternStep[] Long12 = [Roll(32, 2.4), Rolled, Roll(-28, 1.5), Roll(14, 1.6)];
 
-    /// <summary>31 cm ahead first: a circle that is cut rolls out backwards too, and the wall behind is 50 cm away.</summary>
+    /// <summary>31 cm ahead first: the wall behind is 50 cm away.</summary>
     private static readonly PatternStep Ahead12 = Way(6);
 
     private static readonly PatternStep[] Circle12 = [Roll(6), Arc(360)];
+
+    /// <summary>
+    /// F28, part D: the wheels' purse is planned before a circle begins. A full circle to the left takes A + B down by 60 to 150 units and one to the right takes it up
+    /// by 130 to 200, and the wheels have 160 to 170 either way: begun from where the move before left them, 14 and 15 of 64 simulated circles came round whole. A half
+    /// turn on the spot the other way first winds A + B about 100 units to the far side: 41 and 48 of 64. So a circle to the left is begun 83 cm ahead, with a half
+    /// turn to the right: the robot then faces the start, and comes round towards it. <see cref="Mirror"/> makes it a circle to the right.
+    /// </summary>
+    private static PatternStep[] Wound(params PatternStep[] moves) => [Way(16), Turn(-180), .. moves];
 
     /// <summary>
     /// The gate after part 4: a stop that fails ends at the wheel-speed stop rolling backwards at 0.7 to 0.86 m/s, 60 to 84 cm behind where it began (simulated), and
@@ -1076,9 +1084,9 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         .. new[] { 12, 14, 16, 18 }.SelectMany(v => Rung12(LadderStop, Words($"{v} degrees"), v, 3, [Back12, Limit(1, v), .. Stop12])),
         .. new[] { 14, 17, 20, 23, 26 }.SelectMany(v => Rung12(LadderSlow, Words($"{v} degrees"), v, 2, [Back12, Limit(1, v), .. Stop12])),
         .. new[] { 12, 14, 16, 18, 20 }.SelectMany(v => Rung12(LadderLong, Words($"{v} degrees"), v, 3, [Limit(1, v), .. Long12])),
-        .. new[] { 8, 10, 11 }.SelectMany(v => Rung12(LadderSpeed, Words($"{v} degrees"), v, 3, [Ahead12, Radius(20), Limit(2, v), .. Circle12])),
+        .. new[] { 8, 10, 11 }.SelectMany(v => Rung12(LadderSpeed, Words($"{v} degrees"), v, 3, Wound([Radius(20), Limit(2, v), .. Circle12]))),
         .. new[] { (Cm: 15, Lean: 14), (Cm: 12, Lean: 18) }.SelectMany(x =>
-            Rung12(LadderTight, Words($"{x.Cm} centimetres"), x.Lean, 3, Mirror([Ahead12, Radius(x.Cm), Limit(2, x.Lean), .. Circle12]))), // (to the right: the ladder before it turns left)
+            Rung12(LadderTight, Words($"{x.Cm} centimetres"), x.Lean, 3, Mirror(Wound([Radius(x.Cm), Limit(2, x.Lean), .. Circle12])))), // (to the right: the ladder before it turns left)
         .. new[] { 30, 40, 50, 60, 70, 80, 100 }.SelectMany(v => Rung12(LadderCatch, Words($"{v / 10} degrees"), v / 10, 1, [Limit(3, v), Stand(3), Limit(3, v), Stand(3)])),
     ];
 
@@ -1087,18 +1095,17 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>A curve of 90° at 0.5 m/s rolls out 60 to 70 cm to its side (simulated), and the landing has 65: a step of 21 cm to the other side first.</summary>
     private static readonly PatternStep[] Curves12 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Turn(-90), Way(4), Turn(90), Radius(cm), Roll(6, 0.5), Arc(90) }.Concat(Home10))];
 
-    private static readonly PatternStep[] Circles12 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Ahead12, Radius(cm), Roll(6), Arc(360) }.Concat(Home10))];
+    private static readonly PatternStep[] Circles12 = [.. new[] { 20, 15 }.SelectMany(cm => Wound([Radius(cm), .. Circle12]).Concat(Home10))];
 
-    /// <summary>To the right a circle rolls out further than to the left (simulated: 63 cm for nine robots in ten, and the landing has 65): a step of 10 cm to the left first.</summary>
-    private static readonly PatternStep[] Circles12Right = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Turn(90), Way(2), Turn(-90), Ahead12, Radius(cm), Roll(6), Arc(-360) }.Concat(Home10))];
+    private static readonly PatternStep[] Circles12Right = Mirror(Circles12);
 
-    /// <summary>Two circles as one arc: it gets faster round them, and leans more.</summary>
-    private static readonly PatternStep[] Spiral12 = [Way(8), Radius(20), Roll(8), Arc(360, more: true), Arc(360), .. Home10];
+    /// <summary>Two circles as one arc: it gets faster round them, and leans more. Its wheels wound first, as a circle's.</summary>
+    private static readonly PatternStep[] Spiral12 = [.. Wound([Radius(20), Roll(8), Arc(360, more: true), Arc(360)]), .. Home10];
 
-    /// <summary>The ride (the gate): its circle begins 16 cm to the other side (mirrored with the ride: simulated, the second ride left the landing to the right in 9 of 32), its stop 62 cm ahead.</summary>
+    /// <summary>The ride: its full turn on the spot winds the wheels for a circle the other way (part D), 31 cm ahead; its stop begins 62 cm ahead (the gate).</summary>
     private static readonly PatternStep[] Ride12 =
     [
-        Roll(28, 1.6), Rolled, Roll(-28, 1.6), .. Home10, .. Slalom11, Turn(360), Turn(-90), Way(3), Turn(90), Ahead12, Radius(20), .. Circle12, .. Home10,
+        Roll(28, 1.6), Rolled, Roll(-28, 1.6), .. Home10, .. Slalom11, Ahead12, Turn(360), .. Mirror([Radius(20), .. Circle12]), .. Home10,
         Back12, .. Stop12, .. Home10, .. Long12, .. Home10,
     ];
 
@@ -1115,7 +1122,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         .. Block10("hard stops", 1, 3, Lean, [Pwm(20), .. Stop12, .. Home10, .. Stop12, .. Home10, .. Stop12, .. Home10]), .. Block10("the long lean", 1, 3, Lean, [.. Long12, .. Home10, .. Long12]),
         .. Block10("the slalom", 2, 3, Lean, [.. Slalom11, .. Slalom11]), .. Block10("tight curves", 2, 3, Lean, [.. Curves12, .. Mirror(Curves12)]), .. Block10("turns on the spot", 3, 1, Lean, Spot10),
         .. Block10("circles to the left", 1, 3, Lean, Circles12), .. Block10("circles to the right", 1, 3, Lean, Circles12Right),
-        .. Block10("the spiral", 1, 3, Lean, [.. Spiral12, Turn(90), Way(4), Turn(-90), .. Mirror(Spiral12)]), Stand(1), // (to the right it rolls out 70 to 80 cm: a step to the left first)
+        .. Block10("the spiral", 1, 3, Lean, [.. Spiral12, Turn(-90), Way(4), Turn(90), .. Mirror(Spiral12)]), Stand(1), // (the second one reaches 75 cm to the left, simulated: a step to the right first)
     ]);
 
     /// <summary>

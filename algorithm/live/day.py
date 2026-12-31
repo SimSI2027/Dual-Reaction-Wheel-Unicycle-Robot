@@ -139,8 +139,20 @@ def rung(name: str, turns: int, drives: int, *moves: dict) -> list[dict]:
 
 STOP_12 = [roll(32, 1.6), roll(-10, 1.0)]                                          # full speed, then the order to go back
 LONG_12 = [roll(32, 2.4), {"rolled": 1}, roll(-28, 1.5), roll(14, 1.6)]            # out, back at full speed, and in the middle of that the order forward: one long lean
-CIRCLE_12 = [roll(6, 0.3), {"arc": 360}]                                             # (after a step ahead: a circle that is cut rolls out backwards too, and the wall behind is 50 cm away)
+CIRCLE_12 = [roll(6, 0.3), {"arc": 360}]
 AHEAD_12 = {"dist": 6}
+# F28, part D: the wheels' purse is planned before a circle begins. A full circle to the left takes A + B down by 60 to 150 units and one to the right takes it up by 130
+# to 200 (the pull of rolling ahead is on top of it), and the wheels have 160 to 170 either way: begun from where the move before left them, 14 and 15 of 64 simulated
+# circles came round whole. A half turn on the spot the other way first winds A + B about 100 units to the far side: 41 and 48 of 64 (a full turn the other way: 45 and
+# 49; a quarter turn: 26 and 31). So a circle is begun 83 cm ahead, with a half turn the other way: it then faces the start, and comes round towards it.
+FAR_12 = {"dist": 16}
+
+
+def wound(*moves: dict) -> list[dict]:
+    """A circle to the left, its wheels wound first: ahead, a half turn to the right on the spot, then the moves."""
+    return [FAR_12, {"turn": -180}, *moves]
+
+
 # The gate after part 4: a stop that fails ends at the wheel-speed stop rolling backwards at 0.7 to 0.86 m/s, 60 to 84 cm behind where it began, and the wall behind
 # the start is 50 cm away. So every rung of a stop begins 62 cm ahead, and its limit is told there, standing.
 BACK_12 = {"dist": 12}
@@ -150,20 +162,19 @@ LADDERS = {
     "the hard stop": [(f"{v} degrees", rung(f"the hard stop, {v} degrees", 1, 3, BACK_12, limit(1, v), *STOP_12)) for v in (12, 14, 16, 18)],
     "the slow stop": [(f"{v} degrees", rung(f"the slow stop, {v} degrees", 1, 2, BACK_12, limit(1, v), *STOP_12)) for v in (14, 17, 20, 23, 26)],
     "the long lean": [(f"{v} degrees", rung(f"the long lean, {v} degrees", 1, 3, limit(1, v), *LONG_12)) for v in (12, 14, 16, 18, 20)],
-    "the circle at speed": [(f"{v} degrees", rung(f"the circle at speed, {v} degrees", 1, 3, AHEAD_12, {"radius": 20}, limit(2, v), *CIRCLE_12)) for v in (8, 10, 11)],
-    "the tightest circle": [(f"{r} cm", rung(f"the tightest circle, {r} centimetres", 1, 3, *mirror([AHEAD_12, {"radius": r}, limit(2, v), *CIRCLE_12])))
+    "the circle at speed": [(f"{v} degrees", rung(f"the circle at speed, {v} degrees", 1, 3, *wound({"radius": 20}, limit(2, v), *CIRCLE_12))) for v in (8, 10, 11)],
+    "the tightest circle": [(f"{r} cm", rung(f"the tightest circle, {r} centimetres", 1, 3, *mirror(wound({"radius": r}, limit(2, v), *CIRCLE_12))))
                             for r, v in ((15, 14), (12, 18))],     # (to the right: the ladder before it turns left; the lean is the speed's, and the wheel-speed stop bounds that)
     "the catch": [(f"{v / 10:.0f} degrees", rung(f"the catch, {v / 10:.0f} degrees", 1, 1, limit(3, v), {"stand": 3}, limit(3, v), {"stand": 3})) for v in (30, 40, 50, 60, 70, 80, 100)],
 }
 SOUND_12 = [roll(16, 1.4), {"rolled": 1}, roll(-16, 1.4), {"rolled": 1}]
 # A curve of 90 deg at 0.5 m/s rolls out 60 to 70 cm to its side (simulated), and the landing has 65: a step of 21 cm to the other side first.
 CURVES_12 = [x for r in (20, 15) for x in ({"turn": -90}, {"dist": 4}, {"turn": 90}, {"radius": r}, roll(6, 0.5), {"arc": 90}, *HOME)]
-CIRCLES_12 = [x for r in (20, 15) for x in (AHEAD_12, {"radius": r}, *CIRCLE_12, *HOME)]
-# (to the right a circle rolls out further than to the left, 63 cm for nine robots in ten where the landing has 65: a step of 10 cm to the left first)
-CIRCLES_12_R = [x for r in (20, 15) for x in ({"turn": 90}, {"dist": 2}, {"turn": -90}, *mirror([AHEAD_12, {"radius": r}, *CIRCLE_12]), *HOME)]
-SPIRAL_12 = [{"dist": 8}, {"radius": 20}, roll(8, 0.3), {"arc": 360, "more": True}, {"arc": 360}, *HOME]      # two circles as one arc: it gets faster round them, and leans more
-# The ride (the gate): its circle begins 16 cm to the other side (mirrored with the ride: the second ride left the landing to the right in 9 of 32), its stop 62 cm ahead.
-RIDE_12 = [roll(28, 1.6), {"rolled": 1}, roll(-28, 1.6), *HOME, *SLALOM_L, {"turn": 360}, {"turn": -90}, {"dist": 3}, {"turn": 90}, AHEAD_12, {"radius": 20}, *CIRCLE_12, *HOME,
+CIRCLES_12 = [x for r in (20, 15) for x in (*wound({"radius": r}, *CIRCLE_12), *HOME)]
+CIRCLES_12_R = mirror(CIRCLES_12)
+SPIRAL_12 = [*wound({"radius": 20}, roll(8, 0.3), {"arc": 360, "more": True}, {"arc": 360}), *HOME]      # two circles as one arc: it gets faster round them, and leans more
+# The ride: its full turn on the spot winds the wheels for a circle the other way (part D), 31 cm ahead; its stop begins 62 cm ahead (the gate).
+RIDE_12 = [roll(28, 1.6), {"rolled": 1}, roll(-28, 1.6), *HOME, *SLALOM_L, AHEAD_12, {"turn": 360}, *mirror([{"radius": 20}, *CIRCLE_12]), *HOME,
            BACK_12, *STOP_12, *HOME, *LONG_12, *HOME]
 
 
@@ -182,7 +193,7 @@ def flight12(held: tuple[int, int] = (0, 0)) -> dict:
                                  *block("hard stops", 1, 3, SET, {"pwm": 20}, *[x for _ in range(3) for x in (*STOP_12, *HOME)]), *block("the long lean", 1, 3, SET, *LONG_12, *HOME, *LONG_12),
                                  *block("the slalom", 2, 3, SET, *SLALOM_L, *SLALOM_L), *block("tight curves", 2, 3, SET, *CURVES_12, *mirror(CURVES_12)), *block("turns on the spot", 3, 1, SET, *SPOT),
                                  *block("circles to the left", 1, 3, SET, *CIRCLES_12), *block("circles to the right", 1, 3, SET, *CIRCLES_12_R),
-                                 *block("the spiral", 1, 3, SET, *SPIRAL_12, {"turn": 90}, {"dist": 4}, {"turn": -90}, *mirror(SPIRAL_12)), {"stand": 1}],   # (to the right it rolls out 70 to 80 cm: a step to the left first)
+                                 *block("the spiral", 1, 3, SET, *SPIRAL_12, {"turn": -90}, {"dist": 4}, {"turn": 90}, *mirror(SPIRAL_12)), {"stand": 1}],   # (the second one reaches 75 cm to the left, 94 at worst: a step to the right first)
         "B: the limit run": [{"stand": 2}, *[x for rungs in LADDERS.values() for _, steps in rungs for x in steps], {"stand": 1}],
         "C: the free ride": [{"stand": 2}, *[x for k in range(2) for x in (*block("the ride", 2, 3, SET, *told(limits, RIDE_12 if k % 2 == 0 else mirror(RIDE_12))),
                                                                               *(block("turns on the spot", 3, 1, SET, *SPOT) if k < 1 else []))], {"stand": 1}],
