@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 """The pictures of docs/ALGORITHM.md, the README and the web page, each for a light and a dark page: docs/assets/algorithm/<name>-light.svg and -dark.svg.
 
-    python algorithm/pictures.py            # all six, about 15 seconds
-    python algorithm/pictures.py lean cost  # only these: axes, lean, blocks, predicted, cost, stability
+    python algorithm/pictures.py            # all nine, about half a minute
+    python algorithm/pictures.py lean cost  # only these: axes, lean, blocks, predicted, cost, stability, limits, catch, flight11
 
 Nothing in them is drawn by eye that has a number: the robot comes from model/dimensions.json, the flown points from the recordings in docs/research/data-pack,
 the poles and margins from law.py, the predictions from predict.py. What is only a drawing (the angles of the first picture) says so.
@@ -513,7 +513,210 @@ def stability(theme: str) -> None:
     s.save("stability", theme)
 
 
-PICTURES = {"axes": axes, "lean": lean, "blocks": blocks, "predicted": predicted, "cost": cost, "stability": stability}
+# ---- how far it leans, and from which shove it can be caught (algorithm/catch.py) ---------------------------------------------------------------------------
+
+FLIGHT_11 = ROOT / "docs" / "research" / "data-pack" / "incoming" / "2026-12-30-b" / "recording.jsonl.gz"
+MPS_COUNT = 200 * 6.652e-5      # m/s for one count a tick of the drive wheel (lean_map.py)
+STYLE = {"flown": (None, 4.0, ""), "plan": (None, 1.8, "2 6"), "physics": ("yaw", 3.0, ""), "stop": ("ink", 1.8, "9 6"), "limit": ("ink", 1.8, "9 6")}   # colour (None: the axis's), width, dashes
+
+
+def defined(name: str, file: str) -> float:
+    """A number of the firmware, from its source."""
+    for line in (ROOT / "firmware" / "core" / file).read_text(encoding="utf-8").splitlines():
+        words = line.split()
+        if words[:2] == ["#define", name]:
+            return float(words[2].rstrip("fu"))
+    raise KeyError(name)
+
+
+def leans_flown() -> tuple[float, float]:
+    """Flight 11: the largest lean from which the robot stood on (no stop of its own in the two seconds after), front to back and sideways: deg (lean_map.py)."""
+    sys.path[:0] = [str(ROOT / "firmware" / "scripts")]
+    import lean_map
+    front = side = 0.0
+    for _, lines in lean_map.flight_report.recordings_of([FLIGHT_11]):
+        rows, stops = lean_map.flown(lines)
+        ends = sorted(at for at, reason in stops if reason)
+        for t, a, b, _ in rows:
+            if not any(0.0 <= at - t <= lean_map.BEFORE_S for at in ends):
+                front, side = max(front, abs(a)), max(side, abs(b))
+    return front, side
+
+
+def fan(s: Svg, cx, floor, R, rays, colour, most, robot) -> None:
+    """Rays from where the wheel stands, each at its true angle from upright. rays: (deg, kind); the flown wedge is filled, up to `most` it is shaded.
+    robot() draws the robot between the wedges and the rays."""
+    at = lambda deg, r=R: (cx + r * math.sin(math.radians(deg)), floor - r * math.cos(math.radians(deg)))  # noqa: E731
+    flown = max(deg for deg, kind in rays if kind == "flown")
+    wedge = lambda a, b: [(cx, floor), *[at(x) for x in np.linspace(a, b, max(4, int(b - a) * 2))]]  # noqa: E731
+    s.path(wedge(flown, most), "none", 0, colour, True, opacity=0.14)
+    s.path(wedge(0, flown), "none", 0, colour, True, opacity=0.5)
+    robot()
+    s.line(cx, floor, cx, floor - R - 14, "grey", 1.5, "6 4")
+    for deg, kind in rays:
+        x, y = at(deg, R + (10 if kind == "flown" else 0))
+        tint, width, dash = STYLE[kind]
+        s.line(cx, floor, x, y, tint or colour, width, dash)
+
+
+def limits(theme: str) -> None:
+    front, side = leans_flown()
+    still = {(x["axis"], x["m/s"], x["stop"]): x["deg"] for x in json.loads((ROOT / "algorithm" / "catch-map.json").read_text(encoding="utf-8"))["still"]}
+    stop, brake = defined("SF1_TILT_CD", "fw_defs.h") / 100, defined("SF1_BRAKE_CD", "fw_defs.h") / 100
+    wide = defined("SF1_LIMIT_PITCH_CD", "fw_defs.h") / 100, defined("SF1_LIMIT_ROLL_CD", "fw_defs.h") / 100
+    plan = defined("LEAN_PLAN", "control.c"), defined("LEAN_SIDE", "control.c")
+    caught = still[("pitch", 0.0, wide[0])], still[("roll", 0.0, wide[1])], still[("roll", 0.5, wide[1])]
+    s = Svg(theme, 1060, 616, "How far can it lean?", f"Two fans of angles, each drawn as large as it is. Front to back: flown {front:.1f} degrees, the robot's stop at {stop:.0f}, "
+            f"physics up to {caught[0]:.0f}. Sideways: flown {side:.1f} degrees, planned {plan[1]:.0f}, physics {caught[1]:.0f} standing and {caught[2]:.1f} rolling.")
+    s.text(34, 46, "How far can it lean?", 26, weight=600)
+    s.text(34, 72, "Every angle is drawn as large as it is. Filled: flown. Shaded: not flown yet, and physics says it can be done.", 16, "soft")
+    panels = (("Front to back", "pitch", front, 34, True,
+               [(front, "flown", f"{front:.1f}°", "FLOWN on flight 11; it stood on"),
+                (plan[0], "plan", f"{plan[0]:g}°", "planned by 3.7.0 in starts and stops"),
+                (stop, "stop", f"{stop:.0f}°", f"its own stop ({brake:.0f}° while it brakes)"),
+                (caught[0], "physics", f"{caught[0]:.0f}°", "let go still: a law can still catch it"),
+                (wide[0], "limit", f"{wide[0]:.0f}°", "its stop in a limit run (flight 12)")]),
+              ("Sideways", "roll", side, 560, False,
+               [(side, "flown", f"{side:.1f}°", "FLOWN on flight 11; it stood on"),
+                (plan[1], "plan", f"{plan[1]:g}°", "planned by 3.7.0 into a curve"),
+                (caught[1], "physics", f"{caught[1]:.0f}°", "let go still: the two wheels catch it"),
+                (stop, "stop", f"{stop:.0f}°", "its own stop"),
+                (caught[2], "physics", f"{caught[2]:.1f}°", "at 0.5 m/s, steering under the fall"),
+                (wide[1], "limit", f"{wide[1]:.0f}°", "its stop in a limit run")]))
+    for head, colour, flown, x0, from_side, rays in panels:
+        cx, floor, R, k = x0 + (104 if from_side else 64), 524, 372, 1.15
+        s.text(x0, 116, head, 21, weight=600)
+        s.line(x0, floor, x0 + 250, floor, "soft", 1.5)
+        put = leaning(cx, floor, k, flown)
+        fan(s, cx, floor, R, [(deg, kind) for deg, kind, _, _ in rays], colour, max(deg for deg, kind, _, _ in rays if kind == "physics"),
+            (lambda put=put: seen_from_side(s, put)) if from_side else (lambda put=put, k=k, flown=flown: seen_from_behind(s, put, k, flown)))
+        s.text(cx + R * math.sin(math.radians(flown)) + 18, floor - R - 18, f"{flown:.1f}°", 30, colour, "middle", 600, halo=True)
+        for i, (_, kind, number, words) in enumerate(sorted(rays, key=lambda ray: ray[0])):
+            x, y = x0 + (236 if from_side else 204), (318 if from_side else 286) + 42 * i
+            tint, width, dash = STYLE[kind]
+            s.line(x, y - 5, x + 30, y - 5, tint or colour, width, dash)
+            s.text(x + 40, y, number, 17, "ink", weight=600)
+            s.text(x + 40, y + 18, words, 14, "soft")
+    s.line(536, 100, 536, 540)
+    s.lines(34, 562, ["Flown: the app's recording of flight 11 (30 December 2026, firmware 3.6.0, 43 minutes on its wheel, no fall).",
+                      "Physics: a linear program on the model fitted to that flight, with the wheels' speed stops as bounds (algorithm/catch.py). A model is not the robot:",
+                      "flight 12 is flown to find the true breaking point."], 14, step=1.3)
+    s.save("limits", theme)
+
+
+def catch(theme: str) -> None:
+    m = json.loads((ROOT / "algorithm" / "catch-map.json").read_text(encoding="utf-8"))
+    sets = json.loads((ROOT / "algorithm" / "live" / "catch-map.json").read_text(encoding="utf-8"))
+    s = Svg(theme, 960, 664, "The catch map: from which shove can the robot still be caught?",
+            "Two charts. The largest shove that any law can catch, by speed, front to back and sideways, and what set 8 of firmware 3.7.0 catches of it.")
+    s.text(34, 44, "From which shove can it still be caught?", 22, weight=600)
+    s.text(34, 70, "SIMULATED on the model fitted to flight 11. A shove lasts 0.1 s; its size is the tipping rate it leaves behind.", 16, "soft")
+    key = ((34, "line", "the most ANY law can catch"), (300, "dot", "set 8 of 3.7.0: the fitted robot"), (576, "ring", "nine in ten of 16 robots, each 20 % off"), (34, "seven", "set 7 (3.6.0), the fitted robot"))
+    for i, (x, kind, words) in enumerate(key):
+        y = 100 if i < 3 else 124
+        if kind == "line":
+            s.line(x, y - 5, x + 28, y - 5, "ink", 3)
+        else:
+            s.circle(x + 14, y - 5, 6 if kind == "dot" else 5, {"dot": "ink", "ring": "ground", "seven": "grey"}[kind], "ink" if kind == "ring" else "ground", 1.8)
+        s.text(x + 38, y, words, 15)
+    cross = lambda x, y: s.add(f'<path d="M{x - 6:.1f} {y:.1f}h12M{x:.1f} {y - 6:.1f}v12" stroke="{s.c["ink"]}" stroke-width="2" stroke-linecap="round"/>')  # noqa: E731
+    for i, (name, head, colour, lo, hi, top, xs, ys) in enumerate((("pitch", "Front to back: a shove forward", "pitch", -0.6, 0.6, 400.0, (-0.6, -0.3, 0, 0.3, 0.6), range(0, 401, 100)),
+                                                                   ("roll", "Sideways", "roll", 0.0, 0.6, 240.0, (0, 0.2, 0.4, 0.6), range(0, 241, 60)))):
+        x0, x1, y0, y1 = 96 + 474 * i, 96 + 474 * i + 340, 190, 500
+        X, Y = (lambda v: x0 + (v - lo) / (hi - lo) * (x1 - x0)), (lambda v: y1 - min(v, top) / top * (y1 - y0))  # noqa: B023
+        s.text(x0 - 62, 158, head, 19, weight=600)
+        axis(s, x0, x1, y0, y1, xs, ys, X, Y, "rolling at, m/s" + (" (minus: backwards, away from the shove)" if name == "pitch" else ""), "deg/s")
+        if name == "pitch":
+            physics = list(zip(m["speeds"], m["pitch"]["slow"]))
+            s.path([(X(v), Y(q)) for v, q in zip(m["speeds"], m["pitch"]["quick"])], "grey", 1.8, dash="5 5")
+            s.text(X(0.14), Y(380), "if the belt had no play", 14, "soft")
+            s.path([(X(v), Y(q)) for v, q in physics], colour, 3.5)
+            for v, q in zip(m["flown"]["speeds"], m["flown"]["pitch"]):
+                cross(X(v), Y(q))
+        else:
+            physics = list(zip(m["roll"]["speeds"], m["roll"]["steer, left"]))
+            s.path([(X(v), Y(q)) for v, q in zip(m["roll"]["speeds"], m["roll"]["wheels, left"])], "grey", 1.8, dash="5 5")
+            s.text(X(0.6), Y(m["roll"]["wheels, left"][0]) + 20, "the two wheels alone", 14, "soft", "end")
+            s.text(X(0.42), Y(196), "steering under the fall", 14, "soft", "end")
+            s.path([(X(v), Y(q)) for v, q in physics], colour, 3.5)
+            cross(X(0), Y(m["flown"]["roll"][0]))
+        allowed = lambda v: float(np.interp(v, [a for a, _ in physics], [b for _, b in physics]))  # noqa: B023, E731
+        shares = {"standing": [], "rolling": []}
+        for which, fill, edge, r, value in (("7", "grey", "ground", 5, "limit"), ("8", "ground", "ink", 5, "nine"), ("8", "ink", "ground", 6, "limit")):
+            for row in sets[which]:
+                if row["axis"] != name or row["speed"] < 0:      # (rolling backwards it is the same robot the other way round: left out, for a picture that can be read)
+                    continue
+                v = row["speed"] * row["side"] if name == "pitch" else abs(row["speed"])
+                s.circle(X(v), Y(row[value]), r, fill, edge, 1.8)
+                if which == "8" and value == "limit":
+                    shares["standing" if row["law"] == 0 else "rolling"].append(row[value] / allowed(v))
+        s.text(x0 - 62, 578, f"Set 8 catches {100 * np.mean(shares['standing']):.0f} % of what any law can, standing,", 16, weight=600)
+        s.text(x0 - 62, 600, f"and {100 * np.mean(shares['rolling']):.0f} % on average while it rolls.", 16, weight=600)
+    s.line(486, 140, 486, 606)
+    s.lines(34, 630, ["The line: linear programs on the model, with the firmware's stops as bounds. Crosses: the limit flown on the whole model, with the belt's play,",
+                      "by a law that plans again every 10 ms. Points left of zero: the same shove with the robot rolling the other way."], 14)
+    s.save("catch", theme)
+
+
+def flight_flown() -> list[dict]:
+    """Flight 11's runs while the motors were on, second by second: the least and the most of the speed (m/s) and of both leans (deg, from where it stood)."""
+    import csv
+    import gzip
+    out = []
+    for file in sorted((FLIGHT_11.parent / "runs").glob("*.csv.gz")):
+        with gzip.open(file, "rt", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        a = np.array([[float(r[k] or 0) for k in ("t", "roll", "pitch", "yaw", "drive", "pwm_c", "pwm_a")] for r in rows])
+        a = a[(a[:, 5] != 0) | (a[:, 6] != 0)]
+        still = np.abs(a[:, 4]) < 2
+        lean = np.column_stack([a[:, 2] - np.median(a[still, 2]), a[:, 1] - np.median(a[still, 1])])
+        v = a[:, 4] * MPS_COUNT
+        dt = float(np.median(np.diff(a[:, 0])))
+        turned = np.abs((np.diff(a[:, 3]) + 180) % 360 - 180)
+        whole = len(a) // round(1 / dt)
+        cut = lambda x: x[:whole * round(1 / dt)].reshape(whole, -1)  # noqa: E731
+        half = np.convolve(np.abs(v), np.ones(round(0.5 / dt)) / round(0.5 / dt), "valid")
+        out.append({"s": len(a) * dt, "m": float(np.sum(np.abs(v)) * dt), "turns": float(turned[turned < 30].sum() / 360), "top": float(half.max()),
+                    "v": (cut(v).min(1), cut(v).max(1)), "front": (cut(lean[:, 0]).min(1), cut(lean[:, 0]).max(1)), "side": (cut(lean[:, 1]).min(1), cut(lean[:, 1]).max(1))})
+    return out
+
+
+def flight11(theme: str) -> None:
+    runs = flight_flown()
+    total = sum(r["s"] for r in runs)
+    s = Svg(theme, 1060, 470, "Flight 11: 43 minutes on one wheel", f"Three strips over {total / 60:.0f} minutes: the speed, the lean front to back and the lean sideways of every second the robot stood on its wheel.")
+    s.text(34, 46, f"Flight 11: {total / 60:.0f} minutes on one wheel, no fall", 26, weight=600)
+    s.text(34, 72, "FLOWN, 30 December 2026, firmware 3.6.0: every second its motors were on, seven recordings end to end.", 16, "soft")
+    x0, x1 = 196, 1026
+    X = lambda sec: x0 + sec / total * (x1 - x0)  # noqa: E731
+    strips = (("v", "speed", "m/s", "ink", 0.7, (-0.5, 0, 0.5)), ("front", "lean, front to back", "degrees", "pitch", 14.0, (-10, 0, 10)), ("side", "lean, sideways", "degrees", "roll", 14.0, (-10, 0, 10)))
+    for i, (key, name, unit, colour, most, marks) in enumerate(strips):
+        mid, half = 150 + 104 * i, 44
+        Y = lambda q: mid - max(-most, min(most, q)) / most * half  # noqa: B023, E731
+        s.text(34, mid - 6, name, 15, weight=600)
+        s.text(34, mid + 13, unit, 14, "soft")
+        for q in marks:
+            s.line(x0, Y(q), x1, Y(q), "edge", 1)
+            s.text(x0 - 8, Y(q) + 5, f"{q:g}".replace("-", "−"), 13, "soft", "end")
+        at = 0.0
+        for r in runs:
+            lo, hi = r[key]
+            xs = [X(at + k + 0.5) for k in range(len(lo))]
+            s.path([*[(x, Y(q)) for x, q in zip(xs, hi)], *[(x, Y(q)) for x, q in zip(xs[::-1], lo[::-1])]], colour, 0.6, colour, True)
+            at += r["s"]
+    at = 0.0
+    for r in runs:
+        s.line(X(at), 96, X(at), 410, "grey", 1, "3 4")
+        at += r["s"]
+    s.line(x1, 96, x1, 410, "grey", 1, "3 4")
+    for minute in range(0, int(total / 60) + 1, 5):
+        s.text(X(60 * minute), 428, f"{minute} min", 13, "soft", "middle")
+    s.text(34, 456, f"{sum(r['m'] for r in runs):.0f} m rolled, {sum(r['turns'] for r in runs):.0f} full turns turned, top speed {max(r['top'] for r in runs):.2f} m/s (the mean of half a second). "
+           "It touched a wall twice: where the second and the fifth recording end.", 15)
+    s.save("flight11", theme)
+
+
+PICTURES = {"axes": axes, "lean": lean, "blocks": blocks, "predicted": predicted, "cost": cost, "stability": stability, "limits": limits, "catch": catch, "flight11": flight11}
 
 if __name__ == "__main__":
     for name in sys.argv[1:] or PICTURES:

@@ -788,6 +788,32 @@ static void roll_tick(void)
 }
 static void rolls(int n) { for (int k = 0; k < n; k++) { roll_tick(); } }
 
+/* 3.7.0 (the catch map): shoved front to back, the body tips while the wheel runs after it, and SF-21 took the first tenths of a second of that for a wheel
+   in the air. Under set 8 the rule waits while the body falls off its plan by 40 deg/s or more (w times the lean plus the rate), for half a second in a row at
+   most and 0.3 s after; under set 7, and for a body that does not fall, it waits as little as before. */
+static int swept_ticks(int set, float rate, int ticks)
+{
+    upright(); settings_init(); control_init();
+    fresh();
+    CHECK(control_hold_choose((uint8_t)set));
+    motors(MODE_RUNNING);
+    rolls(400);
+    int swept = 0;
+    att.pitch_rate = rate;
+    for (int k = 0; k < ticks; k++) { roll_tick(); swept += out.swept ? 1 : 0; }
+    att.pitch_rate = 0.0f;
+    return swept;
+}
+static void f28_fall_waits(void)
+{
+    CHECK_EQ(swept_ticks(8, 0.0f, 300), 0);                           /* standing: nothing waits */
+    CHECK_EQ(swept_ticks(8, 30.0f, 300), 0);                          /* a body that tips slowly: no fall */
+    CHECK_EQ(swept_ticks(7, 80.0f, 300), 0);                          /* set 7 is as it was */
+    CHECK_EQ(swept_ticks(8, 80.0f, 40), 40);                          /* a fall: the rule waits from its first tick ... */
+    CHECK_EQ(swept_ticks(8, -80.0f, 40), 40);                         /* ... either way ... */
+    CHECK_EQ(swept_ticks(8, 80.0f, 300), 100 + 60 - 1);               /* ... for half a second in a row and 0.3 s more, and then no longer */
+}
+
 /* 3.7.0, the gate after part 4: a limit run ended only with 69 00 00 and with the run. Now "come home", another set, the stick and the link's hold end it too; its
    wide stops go half a second after the body is back within 10 deg of its zeros, so that an end in the middle of a lean does not switch the motors off. */
 static void f28_limit_run_ends(void)
@@ -1085,6 +1111,7 @@ int main(void)
     lost_link_stops();
     f20_sets_lab_arc_sprint();
     f28_limit_run_ends();
+    f28_fall_waits();
     f20_arc_and_sprint();
     f21_hum_and_simple();
     f25_rides();

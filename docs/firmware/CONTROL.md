@@ -39,7 +39,9 @@ leaning q degrees first runs the wheel 2.5 counts a tick the other way for each 
 **The truth, blended in** (`6A`): a place and a heading from outside (a camera) move home by a hundredth of the difference in every tick, at most 20 cm and 15° a fix and 40 cm and 45° a run. **The drive at 20 kHz** (`6B` switches to 10 and back), above
 what people hear. **The driver takes 7,000**: 3.6.0's cut every command at 6,000, so flight 11 never had the 7,000 approved for the catch. **The fast data carry leans to 40.9°.**
 
-**The build.** 110,676 bytes of 112,128; the longest tick 2.70 ms of 2.75 (the limit was 2.6 until 3.6.0): [BUDGET.md](BUDGET.md). The numbers, what was tried and left out, and what is not done: [F28's log](F28-LOG.md).
+**A shove is no wheel in the air** ([SF-21](../firmware-spec/04-safety.md); the owner, F9: the rule is not sacred). Shoved front to back, the body tips while the wheel runs after it, and for the first tenths of a second the pitch rate shows the shove and not the wheel's answer: the rule for a drive wheel without hold switched the motors off 0.13 s into every simulated catch of a shove from 120 °/s on. Under set 8 it waits while the body falls off its plan (6.6 /s times the lean plus the rate, both against the plan, 40 °/s or more), for half a second in a row at most. The fitted robot then catches 202 °/s standing (113 before; any law could catch 260): [the catch map](../ALGORITHM.md#the-catch-map). A lifted or grabbed robot does not fall off its plan and is stopped as before.
+
+**The build.** 110,872 bytes of 112,128; the longest tick 2.81 ms of 2.9 (the one in which an arc is ordered at speed; the limit was 2.6 until 3.6.0): [BUDGET.md](BUDGET.md). The numbers, what was tried and left out, and what is not done: [F28's log](F28-LOG.md).
 
 ## 3.6.0: room to catch itself (F27)
 

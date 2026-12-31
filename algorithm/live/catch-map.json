@@ -1,0 +1,848 @@
+{
+ "8": [
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 201.875,
+   "middle": 167.421875,
+   "nine": 118.203125,
+   "robots": 16
+  },
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 201.875,
+   "middle": 169.8828125,
+   "nine": 123.125,
+   "robots": 16
+  },
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "roll",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 103.4375,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "roll",
+   "side": -1,
+   "limit": 98.515625,
+   "middle": 100.9765625,
+   "nine": 81.2890625,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": 0.3246182993999527,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 118.203125,
+   "middle": 98.515625,
+   "nine": 73.90625,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": 0.3246182993999527,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 241.25,
+   "middle": 211.71875,
+   "nine": 120.6640625,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": 0.3246182993999527,
+   "axis": "roll",
+   "side": 1,
+   "limit": 113.28125,
+   "middle": 110.8203125,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": 0.3246182993999527,
+   "axis": "roll",
+   "side": -1,
+   "limit": 78.828125,
+   "middle": 98.515625,
+   "nine": 81.2890625,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": -0.3193762554982963,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 241.25,
+   "middle": 211.71875,
+   "nine": 120.6640625,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": -0.3193762554982963,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 118.203125,
+   "middle": 98.515625,
+   "nine": 81.2890625,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": -0.3193762554982963,
+   "axis": "roll",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 105.8984375,
+   "nine": 86.2109375,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": -0.3193762554982963,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 103.4375,
+   "nine": 76.3671875,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": 0.25785116936597163,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 123.125,
+   "middle": 98.515625,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": 0.25785116936597163,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 270.78125,
+   "middle": 224.0234375,
+   "nine": 120.6640625,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": 0.25785116936597163,
+   "axis": "roll",
+   "side": 1,
+   "limit": 113.28125,
+   "middle": 110.8203125,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": 0.25785116936597163,
+   "axis": "roll",
+   "side": -1,
+   "limit": 83.75,
+   "middle": 98.515625,
+   "nine": 83.75,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": -0.2685639633089583,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 241.25,
+   "middle": 216.640625,
+   "nine": 120.6640625,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": -0.2685639633089583,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 118.203125,
+   "middle": 96.0546875,
+   "nine": 81.2890625,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": -0.2685639633089583,
+   "axis": "roll",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 105.8984375,
+   "nine": 86.2109375,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": -0.2685639633089583,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 103.4375,
+   "nine": 76.3671875,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.39595457297522846,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 88.671875,
+   "middle": 81.2890625,
+   "nine": 61.6015625,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.39595457297522846,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 241.25,
+   "middle": 216.640625,
+   "nine": 115.7421875,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.39595457297522846,
+   "axis": "roll",
+   "side": 1,
+   "limit": 123.125,
+   "middle": 113.28125,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.39595457297522846,
+   "axis": "roll",
+   "side": -1,
+   "limit": 73.90625,
+   "middle": 98.515625,
+   "nine": 81.2890625,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.4101843154548938,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 241.25,
+   "middle": 214.1796875,
+   "nine": 88.671875,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.4101843154548938,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 88.671875,
+   "middle": 83.75,
+   "nine": 68.984375,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.4101843154548938,
+   "axis": "roll",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 105.8984375,
+   "nine": 88.671875,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.4101843154548938,
+   "axis": "roll",
+   "side": -1,
+   "limit": 108.359375,
+   "middle": 98.515625,
+   "nine": 68.984375,
+   "robots": 16
+  }
+ ],
+ "7": [
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 113.28125,
+   "middle": 98.515625,
+   "nine": 76.3671875,
+   "robots": 16
+  },
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 123.125,
+   "middle": 98.515625,
+   "nine": 76.3671875,
+   "robots": 16
+  },
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "roll",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 103.4375,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "roll",
+   "side": -1,
+   "limit": 98.515625,
+   "middle": 100.9765625,
+   "nine": 81.2890625,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": 0.3246182993999527,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 93.59375,
+   "middle": 86.2109375,
+   "nine": 68.984375,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": 0.3246182993999527,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 113.28125,
+   "middle": 86.2109375,
+   "nine": 66.5234375,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": 0.3246182993999527,
+   "axis": "roll",
+   "side": 1,
+   "limit": 113.28125,
+   "middle": 110.8203125,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": 0.3246182993999527,
+   "axis": "roll",
+   "side": -1,
+   "limit": 78.828125,
+   "middle": 98.515625,
+   "nine": 81.2890625,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": -0.31639206130812936,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 103.4375,
+   "middle": 86.2109375,
+   "nine": 61.6015625,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": -0.31639206130812936,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 98.515625,
+   "middle": 88.671875,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": -0.31639206130812936,
+   "axis": "roll",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 105.8984375,
+   "nine": 86.2109375,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": -0.31639206130812936,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 103.4375,
+   "nine": 76.3671875,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": 0.25785116936597163,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 86.2109375,
+   "nine": 71.4453125,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": 0.25785116936597163,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 78.828125,
+   "middle": 91.1328125,
+   "nine": 66.5234375,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": 0.25785116936597163,
+   "axis": "roll",
+   "side": 1,
+   "limit": 113.28125,
+   "middle": 110.8203125,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": 0.25785116936597163,
+   "axis": "roll",
+   "side": -1,
+   "limit": 83.75,
+   "middle": 98.515625,
+   "nine": 83.75,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": -0.2685639633089583,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 103.4375,
+   "middle": 83.75,
+   "nine": 66.5234375,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": -0.2685639633089583,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 98.515625,
+   "middle": 88.671875,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": -0.2685639633089583,
+   "axis": "roll",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 105.8984375,
+   "nine": 86.2109375,
+   "robots": 16
+  },
+  {
+   "law": 2,
+   "speed": -0.2685639633089583,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 103.4375,
+   "nine": 76.3671875,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.39595457297522846,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 83.75,
+   "middle": 78.828125,
+   "nine": 61.6015625,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.39595457297522846,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 93.59375,
+   "nine": 49.296875,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.39595457297522846,
+   "axis": "roll",
+   "side": 1,
+   "limit": 123.125,
+   "middle": 113.28125,
+   "nine": 78.828125,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.39595457297522846,
+   "axis": "roll",
+   "side": -1,
+   "limit": 73.90625,
+   "middle": 98.515625,
+   "nine": 81.2890625,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.4101843154548938,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 113.28125,
+   "middle": 93.59375,
+   "nine": 68.984375,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.4101843154548938,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 88.671875,
+   "middle": 78.828125,
+   "nine": 12.34375,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.4101843154548938,
+   "axis": "roll",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 100.9765625,
+   "nine": 88.671875,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.4101843154548938,
+   "axis": "roll",
+   "side": -1,
+   "limit": 108.359375,
+   "middle": 98.515625,
+   "nine": 68.984375,
+   "robots": 16
+  }
+ ],
+ "1": [
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 103.4375,
+   "middle": 88.671875,
+   "nine": 81.2890625,
+   "robots": 16
+  },
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 108.359375,
+   "middle": 93.59375,
+   "nine": 73.90625,
+   "robots": 16
+  },
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "roll",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 108.359375,
+   "nine": 88.671875,
+   "robots": 16
+  },
+  {
+   "law": 0,
+   "speed": 0.0,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 113.28125,
+   "nine": 88.671875,
+   "robots": 16
+  },
+  {
+   "law": 1,
+   "speed": 0.07472827606278527,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 93.59375,
+   "middle": 83.75,
+   "nine": 41.421875,
+   "robots": 15
+  },
+  {
+   "law": 1,
+   "speed": 0.07472827606278527,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 162.5,
+   "middle": 73.90625,
+   "nine": 42.40625,
+   "robots": 15
+  },
+  {
+   "law": 1,
+   "speed": 0.07472827606278527,
+   "axis": "roll",
+   "side": 1,
+   "limit": 103.4375,
+   "middle": 98.515625,
+   "nine": 83.75,
+   "robots": 15
+  },
+  {
+   "law": 1,
+   "speed": 0.07472827606278527,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 98.515625,
+   "nine": 93.59375,
+   "robots": 15
+  },
+  {
+   "law": 1,
+   "speed": -0.04348834967346657,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 172.34375,
+   "middle": 98.515625,
+   "nine": 59.140625,
+   "robots": 17
+  },
+  {
+   "law": 1,
+   "speed": -0.04348834967346657,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 108.359375,
+   "middle": 93.59375,
+   "nine": 62.09375,
+   "robots": 17
+  },
+  {
+   "law": 1,
+   "speed": -0.04348834967346657,
+   "axis": "roll",
+   "side": 1,
+   "limit": 103.4375,
+   "middle": 108.359375,
+   "nine": 96.546875,
+   "robots": 17
+  },
+  {
+   "law": 1,
+   "speed": -0.04348834967346657,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 113.28125,
+   "nine": 96.546875,
+   "robots": 17
+  },
+  {
+   "law": 2,
+   "speed": 0.06287536034954058,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 103.4375,
+   "middle": 83.75,
+   "nine": 39.453125,
+   "robots": 15
+  },
+  {
+   "law": 2,
+   "speed": 0.06287536034954058,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 162.5,
+   "middle": 68.984375,
+   "nine": 38.46875,
+   "robots": 15
+  },
+  {
+   "law": 2,
+   "speed": 0.06287536034954058,
+   "axis": "roll",
+   "side": 1,
+   "limit": 103.4375,
+   "middle": 98.515625,
+   "nine": 83.75,
+   "robots": 15
+  },
+  {
+   "law": 2,
+   "speed": 0.06287536034954058,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 98.515625,
+   "nine": 93.59375,
+   "robots": 15
+  },
+  {
+   "law": 2,
+   "speed": -0.03955639748619911,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 162.5,
+   "middle": 83.75,
+   "nine": 54.21875,
+   "robots": 17
+  },
+  {
+   "law": 2,
+   "speed": -0.03955639748619911,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 113.28125,
+   "middle": 98.515625,
+   "nine": 50.28125,
+   "robots": 17
+  },
+  {
+   "law": 2,
+   "speed": -0.03955639748619911,
+   "axis": "roll",
+   "side": 1,
+   "limit": 103.4375,
+   "middle": 108.359375,
+   "nine": 93.59375,
+   "robots": 17
+  },
+  {
+   "law": 2,
+   "speed": -0.03955639748619911,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 113.28125,
+   "nine": 96.546875,
+   "robots": 17
+  },
+  {
+   "law": 3,
+   "speed": 0.12016405239064443,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 98.515625,
+   "middle": 81.2890625,
+   "nine": 19.7265625,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.12016405239064443,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 177.265625,
+   "middle": 71.4453125,
+   "nine": 19.7265625,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.12016405239064443,
+   "axis": "roll",
+   "side": 1,
+   "limit": 103.4375,
+   "middle": 103.4375,
+   "nine": 44.3359375,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": 0.12016405239064443,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 105.8984375,
+   "nine": 46.796875,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.14597545390381478,
+   "axis": "pitch",
+   "side": 1,
+   "limit": 182.1875,
+   "middle": 54.21875,
+   "nine": 9.8828125,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.14597545390381478,
+   "axis": "pitch",
+   "side": -1,
+   "limit": 108.359375,
+   "middle": 88.671875,
+   "nine": 9.8828125,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.14597545390381478,
+   "axis": "roll",
+   "side": 1,
+   "limit": 103.4375,
+   "middle": 105.8984375,
+   "nine": 39.4140625,
+   "robots": 16
+  },
+  {
+   "law": 3,
+   "speed": -0.14597545390381478,
+   "axis": "roll",
+   "side": -1,
+   "limit": 103.4375,
+   "middle": 113.28125,
+   "nine": 39.4140625,
+   "robots": 16
+  }
+ ]
+}

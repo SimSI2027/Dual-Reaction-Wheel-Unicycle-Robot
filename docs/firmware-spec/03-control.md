@@ -578,8 +578,9 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   lean and rate), not against zero".)* Under sets 5 and 7 the guard that gives the robot back to the old law (CT-47, CT-50) counts how the body's rates swing about zero;
   a planned lean of 10° that comes on in 0.3 s looks like a swing to it. Under **set 8** it reads the observer's rate **less the rate the plan asks** (front to back
   the plan's own tipping rate, CT-51; sideways the change of the lean it is steered by, taken as at most 40 °/s), and counts half swings of that difference: beyond
-  20 °/s front to back or 12 °/s sideways, each begun within 0.6 s of the one before and at least 0.8 of its size. Six in a row give the robot to the old law (note
-  25), as before. A swing that dies away is not counted, however large. The closer guard of sets 5 and 7 holds only while the law proves itself, in the first
+  20 °/s front to back or 12 °/s sideways, each begun within 0.6 s of the one before and at least 0.8 of its size. **Twelve** in a row give the robot to the old law (note
+  25): two seconds and more of a swing that does not die away *(six until F28's part B: simulated, the old law then took the robot back 58 times in 128 runs of flight 12,
+  nearly always in an arc at speed, and the same runs without the guard ended no worse; with twelve, 6 times)*. A swing that dies away is not counted, however large. The closer guard of sets 5 and 7 holds only while the law proves itself, in the first
   1.5 s of standing after a start. *(Simulated, 192 runs a set: the old law took the robot back 51 times under set 7 and 10 under set 8; it fell 4 times and once.)*
   **A jolt just after the motor's pull changed its side is no wall** (set 8): a plan that leans throws the motor through the belt's play, its speed jumps with no
   pull on the body, and the rule for a touch (CT-23: a change of the pitch rate that wheel and gravity do not explain) took that for a wall; the answer to a wall,

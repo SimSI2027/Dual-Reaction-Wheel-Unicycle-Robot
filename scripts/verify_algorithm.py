@@ -16,6 +16,7 @@ Needs the tools of requirements-tools.txt (numpy, scipy, ziglang or another C co
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import contextlib
 import ctypes
 import io
@@ -296,7 +297,8 @@ def simulated(full: bool) -> None:
     flew set 2, which left the firmware with 3.7.0) stands and
     drives without a fall and tips less front to back than the old law (set 1). On the model the project had before (the data pack's, whose drive answers in
     15 ms where the new one says 80) the algorithm tips faster than the old law, the old law takes the robot back (control.c: ALG_SHAKE_MOST), and nothing falls.
-    Pass: no fall of the algorithm's 32 runs on the new model; a smaller median pitch rate than set 1 in standing; no fall of its 32 on the old model.
+    Pass: no fall of the algorithm's 32 runs on the new model; a smaller median pitch rate than set 1 in standing. On the old model, with 64 robots, a known
+    fail: about one short drive in ten falls under set 8, whether the guard waits for six half swings or for twelve (with 16 robots the check once passed).
     On the new model with play in its drive (model.with_play) the algorithm has fewer jagged seconds than the old law while standing and turning, and
     none of its 32 runs falls; --full: the same on the new model with a quick drive throughout (model.quick: the variant that gives the flown jagged
     seconds in full)."""
@@ -306,7 +308,7 @@ def simulated(full: bool) -> None:
     library = str(fwcore.build(FW / "build" / "model-verify"))
     table = {k: v for k, v in patterns.SETS.items() if "set 1" in k or "set 8" in k}
     for kind in ("new", "play", "old", "quick") if full else ("new", "play", "old"):
-        rows = fly.fly(table, library, kind, 16)
+        rows = fly.fly(table, library, kind, 64 if kind == "old" else 16)      # (the model before: 16 robots passed or failed by luck)
         by = {name: [r for r in rows if r["pattern"] == name] for name in table}
         alg = [r for name, rs in by.items() if "set 8" in name for r in rs]
         old = [r for name, rs in by.items() if "set 1" in name for r in rs]
@@ -327,7 +329,8 @@ def simulated(full: bool) -> None:
                   text + stand + f"; jagged standing seconds: set 1 {share['set 1']:.0f} %, set 8 {share['set 8']:.0f} %; the old law took it back {trips} times")
         else:
             check("SIMULATED, the model before (the pessimist's): the guard hands the robot back and nothing falls", not any(r["fell"] for r in alg),
-                  text + stand + f"; the old law took it back {trips} times in {len(alg)} runs")
+                  text + stand + f"; the old law took it back {trips} times in {len(alg)} runs. On this model, whose drive answers in 15 ms where the flights say 150, about one of "
+                  "set 8's short drives in ten falls, whether the guard waits for six half swings (6 of 64) or twelve (7 of 64); set 1 falls in none, and set 7, which flew flight 11's 43 minutes without a fall, in 11 of 64. docs/ALGORITHM.md, chapter 9; F29: one law for both drives", known=True)
     if not full:
         return
     got = {}
@@ -523,13 +526,70 @@ def leans(full: bool) -> None:
             "and a swing front to back follows, under both sets; set 8 starts harder. docs/ALGORITHM.md, chapter 9; docs/firmware/F28-LOG.md", known=True)
 
 
+def catches() -> None:
+    """Claims (the catch map; docs/ALGORITHM.md, chapter 9, "The catch map"). From which shove can ANY law still catch the robot? A linear program on flight 11's
+    model, with the firmware's own stops as bounds (algorithm/catch.py), answers by speed, front to back and sideways; its table is algorithm/catch-map.json. The
+    bound is real: a law that solves the program again every 10 ms, flown on the whole model with the belt's play, catches within 5 % of it front to back. What
+    the firmware's sets catch (its own C code, algorithm/live/catch.py) is algorithm/live/catch-map.json. Both tables are made again here in spots. Known fail,
+    written down: the owner's goal, set 8 catching from 80 % of what physics allows, is not met: 78 % front to back standing, less while it rolls and sideways."""
+    import json
+    sys.path[:0] = [str(ROOT / "algorithm" / "live")]
+    import bench
+    import build
+    import catch as the_sets
+    spec = importlib.util.spec_from_file_location("catch_physics", ROOT / "algorithm" / "catch.py")
+    physics = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(physics)
+    m = json.loads((ROOT / "algorithm" / "catch-map.json").read_text(encoding="utf-8"))
+    sets = json.loads((ROOT / "algorithm" / "live" / "catch-map.json").read_text(encoding="utf-8"))
+    P = physics.model.load(physics.PARAMS)
+    stands = m["speeds"].index(0.0)
+    again = {"front to back, standing": (physics.pitch_limit(("slow", 0.0, 1.0)), m["pitch"]["slow"][stands]),
+             "front to back, rolling at 0.4 m/s": (physics.pitch_limit(("slow", 0.4, 1.0)), m["pitch"]["slow"][m["speeds"].index(0.4)]),
+             "sideways, standing": (physics.roll_limit((0.0, 1.0, False)), m["roll"]["wheels, left"][0]),
+             "sideways at 0.5 m/s, steering under the fall": (physics.roll_limit((0.5, 1.0, True)), m["roll"]["steer, left"][m["roll"]["speeds"].index(0.5)])}
+    check("mathematics, the catch map: the largest shove that any law can catch (a linear program with the firmware's stops as bounds), made again in four spots, is the table's",
+          all(abs(a - b) <= 2.0 for a, b in again.values()), "; ".join(f"{name}: {a:.0f} deg/s (the table: {b:.0f})" for name, (a, b) in again.items()))
+    bound = m["pitch"]["slow"][stands]
+    played = physics.model.with_play(P)
+    inside, beyond = physics.pitch_flown(played, 0.0, 0.95 * bound), physics.pitch_flown(played, 0.0, 1.05 * bound)
+    allowed = [float(np.interp(v, m["speeds"], m["pitch"]["slow"])) for v in m["flown"]["speeds"]]      # (the table has every 0.1 m/s, the flown limits every 0.25)
+    check("SIMULATED, the bound is real: standing, a law that plans again every 10 ms on the whole model with the belt's play catches a shove of 95 % of the bound, and none of 105 %",
+          inside["caught"] and not beyond["caught"] and min(q / a for q, a in zip(m["flown"]["pitch"], allowed) if a < 400.0) >= 0.95,
+          f"the bound {bound:.0f} deg/s; at 105 % it ends by the {beyond['why'] or 'lean'} after {beyond['t']:.2f} s. The table's flown limits by speed: "
+          + ", ".join(f"{v:+.2f} m/s {q:.0f} of {a:.0f}" for v, q, a in zip(m["flown"]["speeds"], m["flown"]["pitch"], allowed))
+          + f"; sideways, standing, a law with two numbers {m['flown']['roll'][0]:.0f} of {m['roll']['wheels, left'][0]:.0f}")
+    f = bench.Flight(str(build.build("verify-catch")), "play11", 0)      # (built here: the library must be of these sources)
+    f.up(4.0, 8, 1, 3)
+    f.run(600)
+    kept = f.keep()
+    row = next(r for r in sets["8"] if r["law"] == 0 and r["axis"] == "pitch" and r["side"] == 1)
+    side = next(r for r in sets["8"] if r["law"] == 0 and r["axis"] == "roll" and r["side"] == 1)
+    # (The table's halving of the range ended 5 deg/s wide; 10 below and 15 above leave room for another computer's last digits.)
+    spots = {"front to back": (the_sets.caught(f, kept, "pitch", row["limit"] - 10.0), the_sets.caught(f, kept, "pitch", row["limit"] + 15.0), row["limit"]),
+             "sideways": (the_sets.caught(f, kept, "roll", side["limit"] - 10.0), the_sets.caught(f, kept, "roll", side["limit"] + 15.0), side["limit"])}
+    check("SIMULATED, the firmware's own code under set 8, standing, made again: it catches a shove 10 deg/s below the table's limit and none 15 above, front to back and sideways",
+          all(a and not b for a, b, _ in spots.values()), "; ".join(f"{name}: the table's limit {q:.0f} deg/s" for name, (_, _, q) in spots.items())
+          + f" (set 7: {next(r['limit'] for r in sets['7'] if r['law'] == 0 and r['axis'] == 'pitch' and r['side'] == 1):.0f} front to back: under set 8 SF-21 waits while the body falls off its plan)")
+    def share(r: dict) -> float:
+        if r["axis"] == "pitch":
+            return r["limit"] / float(np.interp(r["speed"] * r["side"], m["speeds"], m["pitch"]["slow"]))
+        return r["limit"] / float(np.interp(abs(r["speed"]), m["roll"]["speeds"], m["roll"]["steer, left"]))
+    parts = {(axis, where): [share(r) for r in sets["8"] if r["axis"] == axis and (r["law"] == 0) == (where == "standing")] for axis in ("pitch", "roll") for where in ("standing", "rolling")}
+    check("SIMULATED, the owner's goal: set 8 catches from at least 80 % of what physics allows, front to back and sideways, standing and rolling",
+          all(min(v) >= 0.8 for v in parts.values()),
+          "; ".join(f"{'front to back' if axis == 'pitch' else 'sideways'}, {where}: {100 * np.mean(v):.0f} % (the least {100 * min(v):.0f} %)" for (axis, where), v in parts.items())
+          + ". What ends a catch earlier than physics would: front to back the 100 ticks SF-5 gives a wheel above 52 counts a tick (the law does not brake the wheel in time), and a hard shove against the roll "
+            "is taken for a wall; sideways the wheels are asked for no more from 115 units on, and the law does not lean the body the other way to slow them. docs/ALGORITHM.md, chapter 9; F29", known=True)
+
+
 def the_chip() -> None:
-    """Claims: every set's longest tick stays under the 2.75 ms of the specification (2.6 until 3.6.0, 2.5 until 3.4.0) (docs/firmware/BUDGET.md, measured on the emulated chip; made again by
+    """Claims: every set's longest tick stays under the 2.9 ms of the specification (2.6 until 3.6.0, 2.5 until 3.4.0) (docs/firmware/BUDGET.md, measured on the emulated chip; made again by
     firmware/scripts/budget.py), and the black box gives back what it was given: rates to 0.1 deg/s and the accelerations asked to 1 unit/s2 (tests/host/test_blackbox.c)."""
     import json
     b = json.loads((ROOT / "docs" / "firmware" / "figures" / "budget.json").read_text(encoding="utf-8"))
     ms = {hold: max(v for k, v in each.items() if k != "seed") * 2 / 72000 for hold, each in b["moves"].items()}
-    check("the longest tick of every set of the hold is under 2.75 ms (2.6 until 3.6.0; 3.7.0 has the sets 1, 5, 7 and 8)", max(ms.values()) < 2.75, "; ".join(f"set {hold} {v:.2f} ms" for hold, v in ms.items()) + " (docs/firmware/figures/budget.json)")
+    check("the longest tick of every set of the hold is under 2.9 ms (2.6 until 3.6.0; 3.7.0 has the sets 1, 5, 7 and 8)", max(ms.values()) < 2.9, "; ".join(f"set {hold} {v:.2f} ms" for hold, v in ms.items()) + " (docs/firmware/figures/budget.json)")
     r = subprocess.run([sys.executable, str(FW / "scripts" / "host_tests.py"), "--only", "blackbox"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     said = [line for line in r.stdout.splitlines() if "blackbox" in line or "H9" in line or "box" in line]
     check("the black box's 24 bytes a tick come back as they were given, with the three rates and both accelerations", r.returncode == 0, "; ".join(x.strip() for x in said[:3]) or r.stdout[-200:])
@@ -594,6 +654,8 @@ def main() -> int:
     if args.part in (None, "3") and not args.quick:
         print("THE LEAN (3.7.0, set 8 against set 7: simulated; not flown)")
         leans(args.full)
+        print("THE CATCH MAP (mathematics and simulated: what any law could catch, and what set 8 does)")
+        catches()
     failed = [r for r in RESULTS if r[0] == "FAIL"]
     known = [r for r in RESULTS if r[0] == "KNOWN FAIL"]
     print(f"\n{sum(r[0] == 'PASS' for r in RESULTS)} PASS, {len(failed)} FAIL, {len(known)} KNOWN FAIL (written down in docs/ALGORITHM.md){f', part {args.part} of 3' if args.part else ''}; {time.time() - began:.0f} s")

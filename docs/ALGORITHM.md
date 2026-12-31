@@ -665,6 +665,16 @@ lean**, from 0.6 m/s backward to 0.45 forward, needs 1.05 m/s at 1.19 m/s²: 0.8
 about zero that is a swing: on flight 11 the old law took the robot back in 11 of 11 fast legs. Under set 8 the guard reads the observer's rate less the rate the
 plan asks, and counts half swings of that difference that do not die away (each at least 0.8 of the one before, within 0.6 s). SIMULATED, 192 runs a set: taken
 back 51 times under set 7 and 10 under set 8; 4 falls and 1.
+**How many half swings make a fault** (part B). Six, at first: in 128 simulated runs of flight 12 the old law then took the robot back 58 times, 36 of them in an
+arc at speed, and the same runs flown with no guard at all ended no worse (123 whole for 122; on robots 35 % off 93 for 90). Three of the six runs that ended in a
+fall did so within three seconds of a take-back, and did not fall without one: the old law in the middle of a curve at 0.5 m/s is no rescue. So it is **twelve**: a
+swing that has not died away after two seconds. 6 take-backs in the same 128 runs, 123 whole; 35 % off, 92 whole. Each of the six left is in the slalom or a
+tight curve at 0.4 to 0.6 m/s with the drive's command at its limit, the body swinging about its plan by 28 to 48 °/s: the law asks for more than the motor
+has there, and that is a fault. The proof of the first seconds of standing (the closer guard) is as it was.
+**On the model before, the pessimist's, the count makes no difference, and set 8 is not safe there**: of 64 robots' short drives 6 fall with six half swings and 7
+with twelve (8, 9 and 10 half swings: 7, 9 and 8), where the old law falls in none. Until this was flown with 64 robots the proof said "nothing falls" there, of
+16: luck. It is a known fail now. **Set 7 falls there in 11 of 64**, and set 7 flew flight 11's 43 minutes without a fall: that model is too hard on these laws
+to foretell a flight, and set 8 is no worse on it than what flew. Its drive answers in 15 ms; the flights say 150 (chapter 3), and one law for both is F29's.
 
 **Sideways: what holds a lean in a curve.** Rolling at `v` and turning at `ψ'` the body is pushed outward by `v ψ'`, so sideways
 
@@ -694,10 +704,93 @@ truth, blended in** (CT-61) are in the specification; **the drive at 20 kHz** an
 |---|---|
 | The plan's lean | 10.5° front to back, 12° into an arc: the owner's bound for runs that are no limit run is 12 and 12 |
 | A start's share by its length | 0.3 to 1 of the lean, full from 40 cm on |
-| The guard's sizes | 20 °/s front to back, 12 sideways, six half swings that keep 0.8 of their size |
+| The guard's sizes | 20 °/s front to back, 12 sideways, twelve half swings that keep 0.8 of their size (six until part B, below) |
 | An arc's gain of speed | 0.3 counts a tick per second for each unit/s² of A − B, at most 12 |
 | The carry of a cut arc | only into an arc the other way round, at most 120° |
 | Everything in set 7's table, and every stop | as there |
+
+**A circle's purse** (part D). Turning the body against the floor is paid by the common speed of the two reaction wheels: A + B follows the net angle turned
+(left takes it down, right up), rolling ahead pulls it up and rolling back down, and it comes back to zero only when a turn on the spot lets it down while the tyre
+stands, at about 30 units a second. SIMULATED under set 8: a full circle to the left of 15 to 45 cm costs 60 to 95 units at 0.4 m/s and 90 to 145 at 0.3; to the
+right, against the pull, 130 to 140 and 150 to 200. The wheels have 160 to 170 either way before the arc is cut. So whether a circle comes round is decided before
+it begins, by where the move before left the wheels: of 64 circles of flight 12's plan as it first was, 15 came round within 10° (14 with flight 10's drive); with
+left and right in turns 33. **Wound to the far side first** by a half turn on the spot the other way (about 100 units): 48 and 41 of 64; a full turn the other way
+gives 49 and 45, a quarter turn 31 and 26. The spiral, two circles as one arc: 613° of 720 to the left and 219 to the right in the middle as it was, 719 and 561
+wound. Flight 12's circles, its spiral and two of its ladders therefore begin 83 cm ahead with a half turn the other way, and the ride's full turn on the spot is
+followed by a circle the other way. A turn on the spot pays in sweeps with let-downs between and always arrives: 224 turns of 90, 180 and 360°, all within 7°;
+a full turn takes 7 to 9.5 s. **Not in the firmware**: winding at the order, without turning the body (it has the means: the let-down runs either way), is F29's.
+
+### The catch map
+
+**The question** (the owner, F28): from which lean and tipping rate, at which speed, can *any* law still catch the robot, and how much of that does set 8 reach?
+`python algorithm/catch.py --check` answers the first half, `python algorithm/live/catch.py` the second; the proof makes both again in spots. SIMULATED throughout.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/algorithm/catch-dark.svg"><img src="assets/algorithm/catch-light.svg" width="830" alt="Two charts: the largest shove that any law can catch, by speed, front to back and sideways, and what set 8 of firmware 3.7.0 catches of it"></picture>
+
+**A shove, in one number.** A fall is `q = lean + rate / w` (above). A shove that leaves the body tipping at `r` is as a lean of `r / w` held still and let go: front to
+back 67 °/s is as 10°. The map shoves the body for 0.1 s and counts the tipping rate that leaves behind.
+
+**Any law, as a linear program.** Take 3 s in steps of 10 ms. The unknowns are the states `x₁ … x_N` and the commands `u₀ … u_N₋₁`. Everything that binds them is linear:
+
+- the model itself, `x_k₊₁ = A x_k + B u_k + G d_k`: front to back the lean, its rate and the wheel's speed with its lag (τ = 148 ms), with friction and rolling
+  resistance by the way it rolls; sideways the roll, its rate, the rate of turning, both wheels and their accelerations, with the curve's term `−w_r² v ψ′ / g` and
+  the tyre's patch, so that steering under the fall is in it;
+- what the firmware would stop: the lean within 15° (SF-1), the drive wheel within 70 counts a tick for less than half a second and within 52 otherwise (SF-5),
+  each reaction wheel within 130 units, within 120 from half a second on and 110 from a second on (SF-3);
+- what the motors can: the drive's command within 7,000 PWM; a reaction wheel's acceleration below its motor's line, which falls with its speed, and no faster
+  than its driver lets the command rise;
+- the end: not tipping, the same as a tenth of a second before, the drive within 0.6 m/s.
+
+If numbers exist that meet all of it, that sequence of commands catches the robot, so a law that catches it exists. If none exist, no law does, on this model.
+Halving on the size of the shove gives the limit. Nothing here is a gain or a design: it is the edge of what the model, the motors and the stops allow.
+
+| The largest shove any law can catch, °/s | rolling back at 0.6 | 0.4 | 0.2 | standing | forward at 0.2 | 0.4 | 0.6 m/s |
+|---|---|---|---|---|---|---|---|
+| front to back, a shove forward (the drive beyond its play, 148 ms) | 400 or more | 392 | 336 | **260** | 191 | 135 | 80 |
+| ... if the belt had no play (15 ms) | 400 or more | 400 or more | 400 or more | 400 or more | 349 | 248 | 148 |
+| sideways, the two wheels alone | 147 | 147 | 147 | **147** | 147 | 147 | 147 |
+| sideways, steering under the fall as well | 197 | 151 | 149 | 147 | 149 | 151 | 197 |
+
+A shove against the roll is the easy one: the wheel has its whole way down to zero and up the other side to spend. A shove the way it already rolls costs wheel
+speed that is nearly used up: at 0.6 m/s only 80 °/s are left, a lean of 12°. Sideways the wheels' speed is the purse (130 units), and steering only helps from
+about 0.5 m/s on, where a turn of the heading throws the body back up. Let go still and leaning, the same programs give **28° front to back** (with the stop
+at 30°, as in a limit run), **13° sideways** on the spot and **16.5°** rolling at 0.5 m/s.
+
+**Is that bound real, or an artefact of the linear model?** A law that solves the program again every 10 ms, from wherever the whole model is (the belt's play,
+friction, the firmware's stops with their clocks), catches 258 °/s standing where the program says 260, and 109, 174, 341 and 400 at +0.5, +0.25, −0.25 and
+−0.5 m/s (the program: 107, 177, 351, 400). So front to back the bound can be reached. Sideways, standing, a law with two numbers (everything against the fall,
+and a little more, so that the body comes to lean the other way and its weight slows the wheels down) catches 132 of the program's 147: the truth is between.
+The older table in chapter 6 (full power towards the fall, no law) gave 25° and 10.6°; it could not plan the way back, and it had the model of flight 9.
+
+**What the firmware's sets catch**, the same shoves on the firmware's own code (the fitted robot; in brackets the middle of 16 robots each up to 20 % off, and
+what nine in ten of them catch):
+
+| | set 7 (3.6.0) | **set 8 (3.7.0)** | any law | set 8's share |
+|---|---|---|---|---|
+| standing, front to back | 113 (99; 76) | **202** (167; 118) | 260 | **78 %** |
+| rolling at 0.32 m/s, shoved the way it rolls | 94 (86; 69) | 118 (99; 74) | 157 | 75 % |
+| ... shoved against its roll | 113 (86; 67) | 241 (212; 121) | 370 | 65 % |
+| at 0.40 m/s (the sprint), the way it rolls | 84 (79; 62) | 89 (81; 62) | 135 | 66 % |
+| ... against its roll | 103 (94; 49) | 241 (217; 116) | 392 | 61 % |
+| standing, sideways | 99 (103; 79) | 99 (103; 79) | 147 | 67 % |
+| at 0.40 m/s, sideways, to the left and to the right | 123 and 74 | 123 and 74 | 151 | 81 % and 49 % |
+
+**The owner's goal, 80 % of what physics allows, is not met**; the proof says so as a known fail. Front to back it is close while standing, and it was 45 %
+until the map showed why:
+
+- **A shove is no wheel in the air.** From 120 °/s on, every catch ended after 0.13 s with the motors switched off at 2 to 6° of lean: SF-21, the rule for a
+  drive wheel without hold. It expects the body to answer the wheel; in the first tenths of a second after a shove the pitch rate shows the shove and not the
+  wheel's answer. Under set 8 the rule now waits while the body falls off its plan (`w` times the lean plus the rate, both against the plan, 40 °/s or more),
+  for half a second in a row at most ([SF-21](firmware-spec/04-safety.md)). 200 lifted and 200 grabbed simulated robots are stopped to the tick as before.
+  That alone took the standing catch from 113 to 202 °/s. Flight 12's simulated runs are the same with and without it: no robot is shoved in them.
+- **What ends a catch now, front to back**: SF-5's hundred ticks for a wheel above 52 counts a tick. The program brakes the wheel in time by leaning the body
+  back hard as soon as the fall is over; the law comes back gently, and the clock runs out with the robot upright. A hard shove against the roll is taken for
+  a wall, and the wall's answer holds the command at 2,000 to 2,500 PWM where 7,000 are needed.
+- **Sideways**: the wheels are asked for no more from 115 units on (a fall that is lost must not race them, CD-22), 15 below the stop, and the law does not
+  lean the body the other way to slow them down. To the right at speed it catches less than to the left: A + B is then already spent one way by the pull.
+
+All three are F29's, with their numbers: a catch that ends in a planned hard stop, a wall told from a shove by the wheel's own speed, and the wheels' purse
+planned through a catch.
 
 ## 10. Simulated: new beside 3.1.2
 

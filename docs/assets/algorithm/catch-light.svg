@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 664" width="960" height="664" role="img" aria-labelledby="t d" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+<title id="t">The catch map: from which shove can the robot still be caught?</title><desc id="d">Two charts. The largest shove that any law can catch, by speed, front to back and sideways, and what set 8 of firmware 3.7.0 catches of it.</desc>
+<rect width="960" height="664" rx="10" fill="#FFFFFF"/>
+<text x="34.0" y="44.0" font-size="22" fill="#1B1B1B" text-anchor="start" font-weight="600">From which shove can it still be caught?</text>
+<text x="34.0" y="70.0" font-size="16" fill="#565C66" text-anchor="start" font-weight="400">SIMULATED on the model fitted to flight 11. A shove lasts 0.1 s; its size is the tipping rate it leaves behind.</text>
+<line x1="34.0" y1="95.0" x2="62.0" y2="95.0" stroke="#1B1B1B" stroke-width="3" stroke-linecap="round"/>
+<text x="72.0" y="100.0" font-size="15" fill="#1B1B1B" text-anchor="start" font-weight="400">the most ANY law can catch</text>
+<circle cx="314.0" cy="95.0" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="338.0" y="100.0" font-size="15" fill="#1B1B1B" text-anchor="start" font-weight="400">set 8 of 3.7.0: the fitted robot</text>
+<circle cx="590.0" cy="95.0" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<text x="614.0" y="100.0" font-size="15" fill="#1B1B1B" text-anchor="start" font-weight="400">nine in ten of 16 robots, each 20 % off</text>
+<circle cx="48.0" cy="119.0" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="72.0" y="124.0" font-size="15" fill="#1B1B1B" text-anchor="start" font-weight="400">set 7 (3.6.0), the fitted robot</text>
+<text x="34.0" y="158.0" font-size="19" fill="#1B1B1B" text-anchor="start" font-weight="600">Front to back: a shove forward</text>
+<line x1="96.0" y1="500.0" x2="436.0" y2="500.0" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="87.0" y="505.0" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">0</text>
+<line x1="96.0" y1="422.5" x2="436.0" y2="422.5" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="87.0" y="427.5" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">100</text>
+<line x1="96.0" y1="345.0" x2="436.0" y2="345.0" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="87.0" y="350.0" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">200</text>
+<line x1="96.0" y1="267.5" x2="436.0" y2="267.5" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="87.0" y="272.5" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">300</text>
+<line x1="96.0" y1="190.0" x2="436.0" y2="190.0" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="87.0" y="195.0" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">400</text>
+<text x="96.0" y="522.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">−0.6</text>
+<text x="181.0" y="522.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">−0.3</text>
+<text x="266.0" y="522.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">0</text>
+<text x="351.0" y="522.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">0.3</text>
+<text x="436.0" y="522.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">0.6</text>
+<line x1="96.0" y1="500.0" x2="436.0" y2="500.0" stroke="#565C66" stroke-width="1" stroke-linecap="round"/>
+<text x="266.0" y="546.0" font-size="16" fill="#1B1B1B" text-anchor="middle" font-weight="400">rolling at, m/s (minus: backwards, away from the shove)</text>
+<text x="56.0" y="174.0" font-size="16" fill="#1B1B1B" text-anchor="start" font-weight="400">deg/s</text>
+<path d="M96.0 190.0L124.3 190.0L152.7 190.0L181.0 190.0L209.3 190.0L237.7 190.0L266.0 190.0L294.3 191.2L322.7 229.8L351.0 269.1L379.3 307.8L407.7 346.4L436.0 385.1" fill="none" stroke="#8A919C" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 5"/>
+<text x="305.7" y="205.5" font-size="14" fill="#565C66" text-anchor="start" font-weight="400">if the belt had no play</text>
+<path d="M96.0 190.0L124.3 190.0L152.7 196.0L181.0 217.2L209.3 239.5L237.7 262.5L266.0 298.7L294.3 328.9L322.7 351.9L351.0 374.2L379.3 395.4L407.7 417.1L436.0 438.2" fill="none" stroke="#4A1FA8" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M118.3 190.0h12M124.3 184.0v12" stroke="#1B1B1B" stroke-width="2" stroke-linecap="round"/>
+<path d="M189.2 235.6h12M195.2 229.6v12" stroke="#1B1B1B" stroke-width="2" stroke-linecap="round"/>
+<path d="M260.0 300.3h12M266.0 294.3v12" stroke="#1B1B1B" stroke-width="2" stroke-linecap="round"/>
+<path d="M330.8 365.0h12M336.8 359.0v12" stroke="#1B1B1B" stroke-width="2" stroke-linecap="round"/>
+<path d="M401.7 415.4h12M407.7 409.4v12" stroke="#1B1B1B" stroke-width="2" stroke-linecap="round"/>
+<circle cx="266.0" cy="412.2" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="266.0" cy="404.6" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="358.0" cy="427.5" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="174.0" cy="412.2" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="339.1" cy="423.7" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="192.9" cy="438.9" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="378.2" cy="435.1" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="153.8" cy="419.8" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="266.0" cy="408.4" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="266.0" cy="404.6" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="358.0" cy="442.7" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="174.0" cy="406.5" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="339.1" cy="438.9" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="192.9" cy="406.5" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="378.2" cy="452.3" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="153.8" cy="410.3" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="266.0" cy="343.5" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="266.0" cy="343.5" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="358.0" cy="408.4" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="174.0" cy="313.0" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="339.1" cy="404.6" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="192.9" cy="290.1" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="378.2" cy="431.3" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="153.8" cy="313.0" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="34.0" y="578.0" font-size="16" fill="#1B1B1B" text-anchor="start" font-weight="600">Set 8 catches 78 % of what any law can, standing,</text>
+<text x="34.0" y="600.0" font-size="16" fill="#1B1B1B" text-anchor="start" font-weight="600">and 69 % on average while it rolls.</text>
+<text x="508.0" y="158.0" font-size="19" fill="#1B1B1B" text-anchor="start" font-weight="600">Sideways</text>
+<line x1="570.0" y1="500.0" x2="910.0" y2="500.0" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="561.0" y="505.0" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">0</text>
+<line x1="570.0" y1="422.5" x2="910.0" y2="422.5" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="561.0" y="427.5" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">60</text>
+<line x1="570.0" y1="345.0" x2="910.0" y2="345.0" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="561.0" y="350.0" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">120</text>
+<line x1="570.0" y1="267.5" x2="910.0" y2="267.5" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="561.0" y="272.5" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">180</text>
+<line x1="570.0" y1="190.0" x2="910.0" y2="190.0" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="561.0" y="195.0" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">240</text>
+<text x="570.0" y="522.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">0</text>
+<text x="683.3" y="522.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">0.2</text>
+<text x="796.7" y="522.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">0.4</text>
+<text x="910.0" y="522.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">0.6</text>
+<line x1="570.0" y1="500.0" x2="910.0" y2="500.0" stroke="#565C66" stroke-width="1" stroke-linecap="round"/>
+<text x="740.0" y="546.0" font-size="16" fill="#1B1B1B" text-anchor="middle" font-weight="400">rolling at, m/s</text>
+<text x="530.0" y="174.0" font-size="16" fill="#1B1B1B" text-anchor="start" font-weight="400">deg/s</text>
+<path d="M570.0 310.5L626.7 310.5L683.3 310.5L740.0 310.5L796.7 310.5L853.3 310.5L910.0 310.5" fill="none" stroke="#8A919C" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 5"/>
+<text x="910.0" y="330.5" font-size="14" fill="#565C66" text-anchor="end" font-weight="400">the two wheels alone</text>
+<text x="808.0" y="246.8" font-size="14" fill="#565C66" text-anchor="end" font-weight="400">steering under the fall</text>
+<path d="M570.0 310.5L626.7 309.5L683.3 307.4L740.0 306.5L796.7 305.5L853.3 274.2L910.0 246.1" fill="none" stroke="#0B6BD3" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M564.0 329.6h12M570.0 323.6v12" stroke="#1B1B1B" stroke-width="2" stroke-linecap="round"/>
+<circle cx="570.0" cy="372.8" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="570.0" cy="372.8" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="754.0" cy="353.7" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="754.0" cy="398.2" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="716.1" cy="353.7" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="716.1" cy="391.8" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="794.4" cy="341.0" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="794.4" cy="404.5" r="5.0" fill="#8A919C" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="570.0" cy="398.2" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="570.0" cy="395.0" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="754.0" cy="398.2" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="754.0" cy="395.0" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="716.1" cy="398.2" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="716.1" cy="391.8" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="794.4" cy="398.2" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="794.4" cy="395.0" r="5.0" fill="#FFFFFF" stroke="#1B1B1B" stroke-width="1.8"/>
+<circle cx="570.0" cy="372.8" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="570.0" cy="372.8" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="754.0" cy="353.7" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="754.0" cy="398.2" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="716.1" cy="353.7" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="716.1" cy="391.8" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="794.4" cy="341.0" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<circle cx="794.4" cy="404.5" r="6.0" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="1.8"/>
+<text x="508.0" y="578.0" font-size="16" fill="#1B1B1B" text-anchor="start" font-weight="600">Set 8 catches 67 % of what any law can, standing,</text>
+<text x="508.0" y="600.0" font-size="16" fill="#1B1B1B" text-anchor="start" font-weight="600">and 65 % on average while it rolls.</text>
+<line x1="486.0" y1="140.0" x2="486.0" y2="606.0" stroke="#CDD1D8" stroke-width="1.0" stroke-linecap="round"/>
+<text x="34.0" y="630.0" font-size="14" fill="#565C66" text-anchor="start" font-weight="400">The line: linear programs on the model, with the firmware&#x27;s stops as bounds. Crosses: the limit flown on the whole model, with the belt&#x27;s play,</text>
+<text x="34.0" y="648.9" font-size="14" fill="#565C66" text-anchor="start" font-weight="400">by a law that plans again every 10 ms. Points left of zero: the same shove with the robot rolling the other way.</text>
+</svg>

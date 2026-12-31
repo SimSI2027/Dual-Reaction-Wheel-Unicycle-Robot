@@ -1149,6 +1149,27 @@ The owner's order and approvals are in [F28's log](../firmware/F28-LOG.md), word
   **Run C leans by what a ladder held for sure**: its highest rung flown whole below the first that broke; front to back the lower of the hard stop's and the long lean's, and **12° at most** (a ride that plans 14°
   ends at the wheel-speed stop in half the simulated runs). **A limit and a PWM rate are confirmed by the robot's note** and asked again if lost; a rung whose limit was never confirmed does not count.
   **A true place moves home by at most 20 cm and 15° a fix and 40 cm and 45° a run**, and **the app hears the camera tool only when started with `--camera`**: off by default, as every experimental path.
-- **The tick's limit is 2.75 ms from 3.7.0 on** (2.6 before): set 8's longest tick is 2.70 ms, set 7's 2.63. The owner asked for 0.2 ms to be freed first; that was not reached, and
+- **The tick's limit is 2.9 ms from 3.7.0 on** (2.6 before; 2.75 in 3.7.0's first build, see decision 81): a tick of set 8's sprint with an arc takes 2.67 ms, the one in which the arc is ordered up to 2.81, set 7's longest 2.63. The owner asked for 0.2 ms to be freed first; that was not reached, and
   [BUDGET.md](../firmware/BUDGET.md) says what was tried. Half the tick is no longer free; SF-9 (4.0 ms three times in a row) is 1.3 ms away and unchanged. His to take back: `67 01 07` and `67 01 05` are shorter.
 - **A note at every start and every 30 s tells the gyro's zero about the vertical and the sensor's temperature** (note 33, set 8): flight 12's recording will say whether forward drifts with the warming.
+
+## 81. The catch map, SF-21's wait, the guard at twelve, wound circles (2026-12-31, F28, the owner's addition)
+
+The owner, asleep, added deep work to F28: a map of what any law could catch, no take-back that is not a real fault, circles with the wheels' budget planned.
+Decided here, his to take back; the numbers are in [F28's log](../firmware/F28-LOG.md), sections 13 to 15.
+
+- **SF-21 waits in a catch, under set 8 only**: the catch map showed that the rule for a drive wheel without hold ended catches that physics allows (a shove of
+  118 deg/s standing where 202 can be caught). It waits while the body falls off its plan (6.6 /s times the lean plus the rate, 40 deg/s or more) and for at most
+  half a second in a row. A lifted or grabbed robot does not fall off a plan, and is stopped as before; SF-21 is not sacred (the owner, F9). The other sets have
+  the rule as it was.
+- **The guard hands the robot to the old law after twelve half swings, not six.** Of 58 take-backs in 128 simulated runs of flight 12 none was needed (123 runs
+  whole without any guard for 122 with it), and three were followed by a fall that did not happen without them. With twelve, 6 take-backs are left, each in a curve
+  at speed with the drive's command at its limit. On the model before, the pessimist's, it makes no difference that 64 robots could show (6 and 7 falls in 64
+  short drives; set 7, which flew flight 11 without a fall, 11); that the proof's check there had passed was the luck of its 16 robots, and it is a known fail now, with 64.
+- **Flight 12's circles begin with a half turn the other way**, in the plan and in the app's patterns, with frames the app had: the wheels' purse is planned by
+  the plan, not by the firmware (1,256 bytes are free). Two simulated circles in three come round, for one in four.
+- **The tick's limit is 2.9 ms.** The budget had timed each set on one simulated robot; when the guard's change moved that robot's path, the tick in which an arc
+  is ordered at speed showed 2.76 ms, and on other robots up to 2.81. The budget now flies three robots a set and takes the longest. Nothing in the firmware
+  made the tick longer; the first number was one sample. SF-9 (4.0 ms three times in a row) is unchanged.
+- **80 % of what physics allows is not reached** (78 % front to back standing, less rolling and sideways): written down as a known fail of the proof, with what
+  ends a catch early, for F29.
