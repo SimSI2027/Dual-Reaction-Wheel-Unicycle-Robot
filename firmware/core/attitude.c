@@ -134,7 +134,7 @@ static struct {
     float known[3];                          /* heard_ss of every calm so far, the older the less (kept from run to run) */
 } a;
 
-static struct { float way[2]; int8_t told[2]; bool known; } scale;   /* CT-33: the gyro's scale as calibrated, below */
+static struct { float way[3]; int8_t told[2]; bool known; } scale;   /* CT-33: the gyro's scale as calibrated, below: to the left, to the right, and set 7's one for both */
 
 /*
  * 3.6.0 (F27, CT-53; algorithm/forward.py): which way is forward. Only while the hold's set asks for it (set 7): with it off every line is as it was.
@@ -193,7 +193,7 @@ static void normalise(float v[3])
 static float heading_rate(const float rate[3], const float u[3])
 {
     const float r = (rate[0] * u[0] + rate[2] * u[2]) * (1.0f + u[1] * u[1]) / GYRO_COUNTS_PER_DEG_S;
-    return r * (1.0f + scale.way[r < 0.0f]);
+    return r * (1.0f + scale.way[fwd.on ? 2 : r < 0.0f]);
 }
 
 void attitude_scale_set(int8_t left, int8_t right)
@@ -202,6 +202,10 @@ void attitude_scale_set(int8_t left, int8_t right)
     scale.told[1] = right;
     scale.way[0] = (float)left / GYRO_SCALE_STEPS;
     scale.way[1] = (float)right / GYRO_SCALE_STEPS;
+    /* 3.6.0 (CT-53): one sensor has one scale. Two that differ make a run that turns as far left as right end off course by their difference times what it
+     * turned (flight 10 was told +15 and 0: 11 deg in its second long run; simulated 19 deg for 5). Under set 7 both ways turn by one scale: the mean of the
+     * two, or the one that was measured where the other is still nothing. What that one scale has wrong cancels in a run that turns as far left as right. */
+    scale.way[2] = (float)(left == 0 ? right : right == 0 ? left : (left + right) / 2) / GYRO_SCALE_STEPS;
     scale.known = true;
 }
 

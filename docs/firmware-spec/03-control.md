@@ -542,6 +542,39 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
   with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
   At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
+- **CT-55 The law in every arc.** *(3.6.0, F27; the owner's order of 2026-12-30: "Slalom arcs asked below 0.2 m/s are steered by the rules. Let the arc wait for its
+  speed or start the law lower. An arc cut by the next order is made up.")* Under the hold's **set 7**, which has set 6's plan and law for an arc (CT-52):
+  **An arc waits.** A turn asked while a drive by distance speeds up, with the wheel still below the law's 15 counts a tick, is held back until the wheel has that
+  speed, for at most 300 ticks; then the plan begins. A drive that is not speeding up towards it (it brakes, it rolls back, it is nearly there) does not wait.
+  **An arc that is cut is made up.** When a new turn is ordered before the one under way is done, what that one had left is added to the new order (set 6 and before
+  dropped it, CT-41). What is still owed when the drive ends is turned on the spot, as before.
+  **A full circle is the rules'.** A turn of 180 deg or more is not given to the plan (under the law its wheels paid for about 147 of 360 deg, under the rules for
+  about 275). **Not built**: a circle that begins wound to the far side.
+- **CT-54 Room to catch itself.** *(3.6.0, F27; the owner's approval of 2026-12-30: "the drive's command may go up to 7,000 of 7,200, ONLY to catch a fall, never for
+  a planned speed. All stops keep their meaning and their times; the stop for a drive at its limit follows the new limit." And: "planned speed <= top speed - dv ...
+  put it into the planner as a law: the planned speed follows the room there is, battery included.")* Under the hold's set 7 only.
+  **The law.** Front to back the body obeys `q'' = w2 q - c v'` (q the lean in deg, v the wheel's speed in counts a tick, [ALGORITHM.md](../ALGORITHM.md), chapter 2)
+  and the wheel follows its command with the time constant tau. A body that leans q and tips at r is caught only if the wheel can still gain
+  `dv = (w q + r)(1 + w tau) / c`, with `w = sqrt(w2)` (the derivation is in ALGORITHM.md, chapter 9; `algorithm/room.py` integrates the equations and finds the
+  same dv within 0.3 %). With flight 10's numbers (w 6.6 /s, c 5.24 deg/s2 per count a tick per second, tau 0.146 s): 0.375 counts a tick for each deg/s of
+  `w q + r`; the fall that must always be caught, 4 deg and 15 deg/s (`ROOM_LEAN`, `ROOM_TIPS`), takes 15.5 counts a tick, 0.21 m/s.
+  **The plan's top speed** is what the wheel reaches at 7,000 PWM, by the strength the firmware has learnt of this drive (a low battery is a weak drive), less
+  that dv; never above the 42 counts a tick that SF-5 leaves. **A plan gains speed** by at most `(top - speed) x w / (1 + w tau)` a second (3.36 /s): the lean that
+  goes with a gain of speed needs room too. **A brake begins** only as hard as the wheel can run ahead for below 6,000 PWM (at least 10 counts a tick per second).
+  **The command** is bounded at 6,000 PWM as ever, and at up to 7,000 (`DRIVE_CMD_CATCH`) only while the body falls: the bound opens by 250 PWM for each count a
+  tick that `|w q + r| x 0.375` is beyond 2. No plan can ask for it. **SF-5's clause** "the drive command at its limit for 100 ticks" counts the limit of the tick
+  it is in ([04-safety](04-safety.md)); every other stop is unchanged.
+- **CT-53 Which way is forward.** *(3.6.0, F27; the owner's order of 2026-12-30: "Mend what is proven, make the rest harmless. Goal: within 5 degrees after 12 minutes
+  in simulation, with a warming gyro and knocks.")* Under the hold's set 7 only; with another set every line of the attitude filter is as it was.
+  **While it runs** nothing is learnt about the gyro's bias about the vertical from a body that balances (until 3.5.0 a line followed it by up to 0.03 deg/s, and
+  what it followed was the body's own small turns), and the accelerometer no longer moves that bias. The bias is what the rest before the run found, and it goes with
+  the sensor's own temperature along a slope: every rest (lying still, the motors off) is a point of the line bias against temperature; from two rests 0.5 deg apart
+  on, the slope is their least-squares line, at most 2 counts a degree, kept until power-off. **Before the first run there is one rest and no slope.**
+  **One scale.** The gyro's scale told by command 66 for the left and for the right (CT-33) becomes one for both ways: their mean, or the one that was told where
+  the other is nothing. What one scale has wrong cancels in a run that turns as far left as right; two that differ do not.
+  **With the motors off** the heading is no longer a sum that leaves out the turn about the axle: a direction fixed in the room is turned with the body as "up" is,
+  and the heading is the angle from it to where the wheel points, read while the axle is within 60 deg of level. A robot rolled onto its side, turned there and stood
+  up again knows how far it was turned.
 - **CT-52 Arcs under the law.** *(3.5.0, F26; the owner's order of 2026-12-30: "TURNING UNDER THE LAW: firmware 3.5.0, a new set 6 ... a feedback works on what the
   motors can reach. Check it, then build it ... Sets 1, 4 and 5 stay tick for tick ... No stop changes.")* The hold's **set 6**: set 5 (CT-51) with one difference: an arc
   (a turn asked for while a drive rolls at 15 counts a tick, 0.20 m/s, or more) is steered by a plan and a law, not by the rules of CT-41. Sets 0 to 5 are 3.4.0's, tick for

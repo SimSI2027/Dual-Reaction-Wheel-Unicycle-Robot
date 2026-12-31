@@ -1,0 +1,99 @@
+# Flight 11: open firmware 3.6.0: three long runs under set 7
+
+The owner's order F27 (2026-12-30), made in [F27](F27-LOG.md); what the firmware does: [CONTROL.md](CONTROL.md#360-room-to-catch-itself-f27) and
+[the algorithm, 3.6.0](../ALGORITHM.md#360-room-to-catch-itself-which-way-is-forward-the-law-in-every-arc-set-7-f27-not-flown). One page; the evening is: write and fly.
+No Space test, no ritual, no video, no tape, nothing told by hand. The tension wheel stays. One sentence approves the day, the write of 3.6.0 and every run below; typed
+once to the session and once in the app:
+
+> I approve the flight day for <date>
+
+**3.6.0**: the sum that counts is in the [ledger](../development/LEDGER.md). **After switch-on it is set 7.** It plans its speed by the room its wheel needs to catch
+the body (0.55 m/s at most; the drive's command may go from 6,000 to 7,000 of 7,200 only while the body falls), keeps its direction through a warming gyro and through
+the hands, lets an arc wait for the law's speed and makes up an arc that the next order cut. **The way back needs no write**: `67 01 05` is flight 10's behaviour tick
+for tick, `67 01 04` flight 9's. 3.5.0 is on the robot.
+
+## The goals, written before the flight
+
+1. **No hit.** Every block fits the landing for nine simulated robots in ten, from a start in the middle of its width (the table below).
+2. **No speed fall**: no fall forward with the drive's command at its limit. (Flight 10: two, both at the end of a slalom arc.)
+3. **Forward within 10° after each run**, by the yardstick: the robot is stood up facing the same way at every start, and the app says how far its "forward" has gone
+   since the first start. (Flight 10: 19° and 41° after the two long runs.) Simulated: 3.5° after run A in the middle robot, within 8.4° for nine in ten; **the first run after
+   switch-on is the exception**, see the gambles.
+4. Beside them, counted and not goals: slalom arcs that end within 4° under set 7 against set 5 (simulated 96 against 92 in 100, with a push 94 against 70); seconds
+   of jagged standing (flight 10: 9 %; simulated 3 and 6 %); how often the old law took the robot back (flight 10: 27 times; simulated 5 a run).
+
+## The three runs
+
+Each run has **one start**, is made of blocks said aloud, and each block ends with "come home". **After a fall or a stop the run goes on at its next block: stand the
+robot up at the starting place and let go.** Every run turns as far to the left as to the right, on the spot and in its arcs. Space, Esc, STOP and a spoken "stop" end the
+flight as ever.
+
+| Run | Its blocks, in order | Simulated on two judges: minutes (9 in 10 within), score, whole |
+|---|---|---|
+| **A, arcs and room** | turns on the spot; the slalom (three times); tight curves (20 and 15 cm, to the left, then to the right); to and fro (twice two laps of 1.46 m, a push on each leg); hard stops (full speed for 1.4, 1.8 and 2.2 s, then the order back); the eight (15 cm); a circle of 20 cm each way | 7.1 and 7.3 (8.3 and 8.6); 88 and 86 of 100; 31 and 32 of 32 (one fall, in the circles) |
+| **B, set 7 and set 5** | the slalom twice under set 7, then 5, then 5, then 7, each block said with its set; turns on the spot; tight curves to both sides | 6.7 and 6.6 (7.2 and 7.1); 92 and 91; 29 and 32 of 32 (two falls under set 5, one stop under set 7, all in the slalom) |
+| **C, the free ride** | four times "the ride" (a leg there and back, the slalom, a full turn on the spot, a tight curve, a hard stop), to the left and to the right in turn, turns on the spot between; **flown again until the battery no longer arms** | 8.3 and 8.5 (9.9 and 9.6); 82 and 81; 31 and 32 of 32 (one fall) |
+
+Simulated with 3.6.0 on 32 robots on each of two judges: the model with flight 10's numbers (the drive at 146 ms) and the one before it. It rolls at up to 0.59 m/s
+when it catches itself; **the plan's top is 0.55 m/s** (3.5.0: 0.51 planned with 0.13 m/s of room; now 0.21 m/s of room is kept, which is what 4° of lean and 15°/s of
+tipping take). It leans 7° sideways and 10° front to back (13° at worst). The fast legs run along the middle of the landing and end 1.4 to 1.9 m short of the wall ahead.
+
+## Where it starts, and the floor it needs
+
+**Every run starts "back, in the middle": 65 cm from either side wall, half a metre in front of the wall behind**, facing down the landing. That leaves 3.15 m ahead,
+0.65 m to each side and 0.5 m behind. The app says the place before each run. Simulated, cm from the start, nine robots in ten within, on the two judges (the worst of
+32 in brackets):
+
+| Block | ahead | behind | left | right |
+|---|---|---|---|---|
+| the slalom | 243 and 248 (298) | 8 (12) | 48 and 41 (114) | 31 and 14 (41) |
+| tight curves | 61 and 64 (153) | 9 (12) | 61 and 62 (77) | 62 and 64 (106) |
+| to and fro | 162 (177) | 17 (21) | 10 (53) | 15 and 47 (148) |
+| hard stops | 127 (132) | 42 (48) | 5 (10) | 10 (15) |
+| the eight | 53 (75) | 20 (27) | 52 and 61 (65) | **66** and 21 (75) |
+| circles | 81 (118) | 38 (52) | 44 and 55 (111) | 57 (68) |
+| run B: the slalom, set 7 | 245 (255) | 7 (11) | 38 (105) | 12 (64) |
+| run B: the slalom, set 5 | 269 (315) | 7 (11) | 48 (69) | 11 (121) |
+| the ride | 240 (280) | 28 (56) | 57 (129) | 64 (94) |
+
+So nine robots in ten stay inside in every block but the eight on one judge (1 cm over on the right). **The worst simulated robots do not**: a figure that went wrong
+rolls out up to half a metre too far to a side. A wall ends such a figure now (below). As a block begins the robot is truly 3 cm from its start (9 in 10 within 8 to
+11) and faces 2° off (within 5).
+
+## What is new on the day
+
+- **The yardstick is said.** A second and a half after every start but the first the app says "Forward is 4 degrees to the right of the first start" and writes it
+  down. Stand the robot up facing the same way each time; nothing else is asked.
+- **A hit ends the figure.** Once the robot says that it felt a wall, the app says "It hit something, so the figure is off", sends its stop (the robot goes down, as
+  at any stop) and the run goes on at the next block after it is stood up at the start. It does not come home from a place it no longer knows.
+- **The drive may sound harder for a moment**: up to 7,000 of 7,200 while it catches itself, never for a planned speed. The stop for a drive at its limit follows that limit.
+
+## What is a gamble
+
+- **Set 7 has not flown.** Simulated with flight 10's numbers it fell in none of 120 slaloms and curves where set 5 fell in five; in the long runs it stopped or
+  fell 3 times in 192 (the circles, the slalom, the ride).
+- **Forward in the first run after switch-on is not mended.** The gyro's drift with warmth is learnt from the rests, lying still with the motors off; before the first
+  run there is one rest. Simulated with a gyro that warms by 4° in the run: 43° off after the first run, 3.5° after the next. How much the real sensor warms is not
+  known: the yardstick of the day says it.
+- **A wall that is not there**: in 192 simulated runs the firmware said "a wall" three times on an open floor. Such a figure is ended as if it had hit.
+- **Circles and the eight are no better.** A full circle stays with the rules (under the law its wheels paid for 147° of 360°); a start wound to the far side is not built.
+- **Under set 5 the slalom of run B falls in about one simulated run of sixteen**, as on flight 10. That block breaks off and the run goes on.
+- **84 bytes are free in the slot, and the longest tick is at its limit** ([BUDGET.md](BUDGET.md)).
+- **Motor heat is not modelled.** The drive is asked for about 1,700 PWM (root mean square) as on flight 10; commands above 6,000 last tenths of a second.
+- Jagged standing and the old law taking the robot back are not mended beyond what the room to catch itself gives ([F27's log](F27-LOG.md), part 4).
+
+## The start prompt (Opus, bench mode, a new conversation)
+
+> Flight 11, bench mode. At most 20 minutes of preparation, then the owner. Read .claude/CLAUDE.md, docs/development/LEDGER.md and docs/firmware/FLIGHT-11.md. Build the app
+> (`.\scripts\build.ps1 -Test`). `python firmware/scripts/fill_and_build.py` gives 3.6.0 with the sum in the ledger; set the write tool to that sum and try it on the simulated chip.
+> No quick suite (F27 ran it), no Space test, no video, no tape. Then he types "I approve the flight day for <date>" to you and in the app. Write, read back, wait for
+> "confirmed", plug out. In the app: the open firmware's setting, supervised verification, the start by itself, the flight patterns and the fast data on; one click on "Fly the
+> day". Tell him once: three runs of seven to nine minutes, one start each; **every run starts back, in the middle of the landing's width, half a metre in front of the wall
+> behind, facing the same way every time**; the app says each block as it begins, in run B with its set, and after each start how far "forward" has gone; after a fall he
+> only stands it up at the starting place and it goes on with the next block; if it touches a wall the app stops that figure and says so. Ask nothing between runs. To end
+> the day early: "End the flight", which also disarms; in doubt the emergency stop first. Afterwards: the black boxes, the export, `flight_report.py`; then against the plan's
+> goals: every hit (note 2) with its block; every fall with its block, its set, the drive's command and the lean in the last second (was the command at its limit, 6,000 to
+> 7,000?); the yardstick at every start as the app wrote it ("Forward at this start"), and `python algorithm/forward.py flown` with the new recordings in the data pack;
+> from run B where each slalom arc ended against where it was asked, set 7 beside set 5 (the plan says 96 against 92 in 100 within 4°); how often the command was above
+> 6,000 and for how long; jagged seconds while it stands and how often the old law took it back (note 25); the top speed of each leg (the plan says 0.55 m/s). Then
+> `python scripts/verify_algorithm.py` and `python algorithm/fit.py` with the new recordings. The log `docs/firmware/history/FLIGHT-11-LOG.md`, the ledger, commit, push.

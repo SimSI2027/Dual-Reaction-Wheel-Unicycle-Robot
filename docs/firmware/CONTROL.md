@@ -15,6 +15,28 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.6.0: room to catch itself (F27)
+
+3.5.0 and one more set of the hold, **7, the set after switch-on** ([CT-53, CT-54 and CT-55](../firmware-spec/03-control.md), [PR-32](../firmware-spec/02-protocol.md)): set 6 with three differences. Sets 0 to 6 are 3.5.0's tick for tick
+once they are told (`python algorithm/live/same.py`: 84 runs, every value of every tick), so `67 01 05` is flight 10's robot again without a write. Not flown.
+
+**Room to catch itself.** Both speed falls of flight 10 were the same: at the end of a slalom arc the plan sped up at 0.4 m/s, the body tipped 4 to 5° forward, the command stood at 6,000 and the wheel could not get under it. A
+body that leans q and tips at r is caught only if the wheel can still gain `dv = (w q + r)(1 + w tau) / c`: 0.21 m/s for 4° and 15 °/s (`python algorithm/room.py`). 3.5.0 planned 0.51 m/s on a robot whose wheel reaches 0.64
+at 6,000: 0.13 m/s of room. Set 7 plans the top speed from what the wheel reaches at **7,000 PWM, which only a catch may use** (the owner's approval), less that dv: 0.55 m/s; a plan gains speed only as fast as the room above it
+allows, and a brake begins only as hard as the wheel can run ahead for. Simulated with flight 10's numbers (the drive at 146 ms), 24 robots, 120 slaloms and curves a set: set 5 falls 5 times, set 7 not once.
+
+**Which way is forward.** Three causes, each simulated alone: the line that followed the gyro's bias while the robot balanced (with a gyro that warms it made the heading worse than no line at all); two scales for one sensor (told
++15 to the left and 0 to the right, flight 10's second long run ends 11° off by that alone); and the heading's sum with the motors off, which loses the turn about the axle (rolled onto its side, turned by 50° and stood up, 3.5.0
+says 1.5°, set 7 50.2°). Set 7 learns nothing about that bias while it balances, takes it from the rests and lets it go with the sensor's temperature, uses one scale both ways, and with the motors off turns a direction of the room
+with the body. Simulated, 32 robots, a gyro that warms by 4° in the run, six knocks, the two scales of flight 10, the second run of the day: after flight 10's run A set 5 is 69° off in the middle and set 7 6°; after flight 11's
+run A, which turns as far left as right, 35° and 3.5°. **The first run after switch-on is not mended** (43°): there is one rest before it and so no slope.
+
+**The law in every arc.** An arc asked while the drive still speeds up waits for the law's 0.2 m/s; an arc cut by the next order is made up in that order; a full circle stays with the rules. Simulated, 24 robots a judge, arcs that
+end within 4° in 100, set 5 against set 7: with flight 10's numbers the slalom 92 against 96, with a push 70 against 94, quarter curves 93, 89 and 90 against 94, 96 and 96; on the model before 94, 72, 94, 93 and 97 against 99,
+98, 100, 97 and 97. The slalom asked early with every arc cut: its four arcs' sum is off by 57° under set 5 and 1.3° under set 7 (nine in ten within 10°: the goal of 4° is not met there). The eight and the circles are no better.
+
+**The build.** 112,044 bytes of 112,128: the table of sets lost the fields that were the same in every row, and the attitude filter is built small. The longest tick: [BUDGET.md](BUDGET.md). The numbers and what is not done: [F27's log](F27-LOG.md).
+
 ## 3.5.0: arcs under the law (F26)
 
 3.4.0 and one more set of the hold, **6: set 5 with its arcs steered by a plan and a law** ([CT-52](../firmware-spec/03-control.md), [PR-31](../firmware-spec/02-protocol.md)). **Set 5 is still the set after switch-on**;

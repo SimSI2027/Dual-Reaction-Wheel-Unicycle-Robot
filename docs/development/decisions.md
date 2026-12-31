@@ -1099,3 +1099,18 @@ data. After a fall the run goes on at the next block. A block that falls twice i
 - A run in blocks is never dropped from the later rounds because a round of it broke off, and a run played to its end leaves nothing to resume.
 - Tried in two new tests of `Flight10RehearsalTests`, and flown on 2026-12-30: "the ride" broke twice and was left out ([the log](../firmware/history/FLIGHT-10-LOG.md)).
 - **Seen on the day**: with the ride left out, run C was one minute of turns on the spot. For a run whose blocks are the same block, leaving it out leaves nothing worth flying.
+
+## 78. Set 7, flight 11, the yardstick, and a hit that ends the figure (2026-12-30)
+
+The owner's order F27 (row 33 of [APP-CHANGES](../firmware/APP-CHANGES.md); [the log](../firmware/F27-LOG.md), [the plan](../firmware/FLIGHT-11.md)): "The app reports the yardstick at every start
+and may learn from it; nothing for me to do. After a hit it says so, stops the figure and does not drive on as if it knew its place."
+
+- `67 01 07` is one more of the hold's frames, sent only to a 3.6.0 or later (`UnicycleFirmware.FirstWithRoom`); the shared test vectors have it, and set 8 is the forbidden one now.
+- **Flight 11** is three runs in blocks under set 7, begun "back, in the middle" (65 cm from either side wall): the two models disagree on the side the robot drifts to, so neither side gets less.
+  Every run turns as far left as right (a test adds the degrees up), which also makes one wrong gyro scale harmless.
+- **The yardstick** (`SafetyController.Forward.cs`): a second and a half after the robot has taken a start, its heading is held against the first start of the connection; written to the journal with
+  every firmware, said aloud from 3.6.0 on. Not at the start itself: the owner's hands are still on the robot then and "let go" comes first. The app only reports; it tells the firmware nothing.
+- **A hit**: the firmware's note "a wall" (or "rolled back"), in a pattern made for 3.6.0, ends the block by the app's stop, the same way a fall does, and a run in blocks goes on at its next block.
+  **Why a stop and not a stand**: the robot no longer knows its place, "come home" would drive on as if it did, and a robot that stands where it hit can only be moved by hand. The cost: it goes
+  down once more than it had to; and a "wall" that the firmware only believed (3 in 192 simulated runs on an open floor) ends a figure too.
+- Tried in `Flight11RehearsalTests` (the day's list, every run flown whole on the app's simulated robot, a wall 1.5 m ahead in the slalom, no hit rule for flight 10's patterns). Not flown.

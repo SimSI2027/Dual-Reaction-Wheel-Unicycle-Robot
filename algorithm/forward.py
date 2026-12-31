@@ -199,15 +199,16 @@ def prepare(library: str, told) -> None:
 
 
 def simulated(world: str = "play", robots: int = 16, hold: int = 5, warm: float = 4.0, knocks: int = 6, told=(15, 0), scale: float = 0.0, run: str = "A", first: int = 7000, rests: int = 1,
-              defines: tuple[str, ...] = (), build: str = "model-forward", say=print) -> dict:
+              defines: tuple[str, ...] = (), build: str = "model-forward", flight: int = 10, say=print) -> dict:
     import day
     import delay_budget
     import workers
     from monte_carlo import fwcore
 
     library = str(fwcore.build(fwcore.FW / "build" / build, *(f"-D{d}" for d in defines)))
-    name = next(k for k in day.FLIGHT10 if k.startswith(run))
-    steps = [({"hold": hold} if "hold" in s and hold is not None else s) for s in day.FLIGHT10[name]]
+    runs = day.FLIGHT11 if flight == 11 else day.FLIGHT10            # (flight 11's runs turn as far left as right)
+    name = next(k for k in runs if k.startswith(run))
+    steps = [({"hold": hold} if "hold" in s and hold is not None else s) for s in runs[name]]
     late = delay_budget.budget()["expected_us"] / 1000
     tasks = [(name, steps, first + n, late, world, hold, warm, knocks, told, scale, 720.0, rests) for n in range(robots)]
     with workers.Pool(initializer=prepare, initargs=(library, told)) as pool:
@@ -215,7 +216,7 @@ def simulated(world: str = "play", robots: int = 16, hold: int = 5, warm: float 
     end, most = np.abs([r["end"] for r in rows]), np.array([r["most"] for r in rows])
     out = {"end": float(np.median(end)), "end9": float(np.percentile(end, 90)), "worst": float(end.max()), "most": float(np.median(most)), "fell": sum(r["fell"] for r in rows),
            "whole": sum(r["how"] == "whole" for r in rows), "within5": int((end <= 5.0).sum()), "robots": robots, "rows": rows}
-    say(f"{world}, run {run}, set {hold}, {'the first run after switch-on' if not rests else f'after {rests} run(s) of {BEFORE:.0f} s and a rest'}, the gyro warms by {warm:g} deg, {knocks} knocks, told {told}, its scale {scale:g}: believed against true after {np.median([r['seconds'] for r in rows]):.0f} s: "
+    say(f"{world}, flight {flight}'s run {run}, set {hold}, {'the first run after switch-on' if not rests else f'after {rests} run(s) of {BEFORE:.0f} s and a rest'}, the gyro warms by {warm:g} deg, {knocks} knocks, told {told}, its scale {scale:g}: believed against true after {np.median([r['seconds'] for r in rows]):.0f} s: "
         f"{out['end']:.1f} deg off in the middle, 9 in 10 within {out['end9']:.1f}, worst {out['worst']:.1f}; within 5 deg {out['within5']} of {robots}; at its worst in the run {out['most']:.1f}; "
         f"whole {out['whole']}, fell {out['fell']}")
     return out
@@ -263,6 +264,7 @@ def main() -> int:
     ap.add_argument("--warm", type=float, default=4.0)
     ap.add_argument("--knocks", type=int, default=6)
     ap.add_argument("--told", default="15,0")
+    ap.add_argument("--flight", type=int, default=10, help="10: flight 10's long runs (A, B, C); 11: flight 11's")
     ap.add_argument("--scale", type=float, default=0.0)
     ap.add_argument("--run", default="A")
     ap.add_argument("--rests", type=int, default=1, help="runs and rests before the run that is measured (0: the first run after switch-on)")
@@ -278,7 +280,7 @@ def main() -> int:
         hands()
         return 0
     told = None if args.told in ("", "none") else tuple(int(x) for x in args.told.split(","))
-    out = simulated(args.world, args.robots, args.set, args.warm, args.knocks, told, args.scale, args.run, rests=args.rests, defines=tuple(args.define), build=args.build)
+    out = simulated(args.world, args.robots, args.set, args.warm, args.knocks, told, args.scale, args.run, rests=args.rests, defines=tuple(args.define), build=args.build, flight=args.flight)
     if args.each:
         for r in out["rows"]:
             print(f"  robot {r['robot']}: {r['how']} after {r['seconds']:.0f} s, warms {r['warm']:+.0f}; off at the end {r['end']:+.1f}, minute by minute " + " ".join(f"{x:+.1f}" for x in r["minutes"]))

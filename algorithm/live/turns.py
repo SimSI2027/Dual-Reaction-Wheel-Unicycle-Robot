@@ -65,6 +65,7 @@ def measure(worlds: list[str], sets: list[int], robots: int, only: list[str] | N
                 out[(world, hold, name)] = one
                 if "cut" in name:   # the four orders add up to nothing: how far off the heading is when the last has ended
                     alls = [abs(a["all"] - a["deg"]) for a in made]
+                    one["cut"] = (float(np.median(alls)), float(np.percentile(alls, 90)), float(100 * np.mean(np.array(alls) <= 4)))
                     say(f"{world:6s} set {hold} {name:24s} the four arcs' sum is off by {np.median(alls):.1f} deg in the middle, 9 in 10 within {np.percentile(alls, 90):.1f}, within 4 deg {100 * np.mean(np.array(alls) <= 4):.0f} in 100 ({len(alls)} legs); fell {one['fell']} of {one['runs']}, whole {one['whole']}", flush=True)
                     continue
                 say(f"{world:6s} set {hold} {name:24s} arcs within 4 deg {one['arcs']:3.0f} in 100 ({within} of {asked}; off {one['miss']:.1f}, 9 in 10 within {one['miss9']:.1f} deg); score {one['score']:3.0f}; "

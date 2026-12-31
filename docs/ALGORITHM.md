@@ -9,7 +9,7 @@ changes the rules around it, as a set of its own: every order is taken at once**
 **Every claim here has a check that anyone can run:**
 
 ```
-python scripts/verify_algorithm.py          # about three minutes (a slow computer: over ten): PASS or FAIL for each claim, with the numbers
+python scripts/verify_algorithm.py          # about ten minutes (a slow computer: half an hour): PASS or FAIL for each claim, with the numbers
 python scripts/verify_algorithm.py --quick  # 20 seconds: without the fit and the simulated flights
 python scripts/verify_algorithm.py --full   # some minutes more: also the simulated lab and three old versions
 ```
@@ -19,7 +19,7 @@ repository. **The project's CI runs it on a fresh Linux machine at every push** 
 
 **Flown and simulated are never mixed.** FLOWN means read from recordings of the real robot (flights 6 to 8, in
 `docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm flew for
-the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): better than the old law in seven of the lab's eight pairs, no fall in eight runs. **On 2026-12-30 its later sets flew** ([flight 10](firmware/history/FLIGHT-10-LOG.md)): 26 minutes, two falls and two hits at the wall. The figures below are from before both unless a line says FLOWN. What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
+the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): better than the old law in seven of the lab's eight pairs, no fall in eight runs. **On 2026-12-30 its later sets flew** ([flight 10](firmware/history/FLIGHT-10-LOG.md)): 26 minutes, two falls and two hits at the wall. **3.6.0 (F27, [chapter 9](#360-room-to-catch-itself-which-way-is-forward-the-law-in-every-arc-set-7-f27-not-flown)) answers both, simulated: the planned speed follows the room the wheel needs to catch the body, and the robot keeps its direction.** The figures below are from before both unless a line says FLOWN. What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
 
 | | |
 |---|---|
@@ -31,6 +31,7 @@ the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): b
 | The planner's arithmetic | [`algorithm/planner.py`](../algorithm/planner.py) |
 | Arcs under the law: the feedback without the tie, its plan, its check (F26) | [`algorithm/turn.py`](../algorithm/turn.py); set 5 against set 6 on the firmware: [`algorithm/live/turns.py`](../algorithm/live/turns.py) |
 | The fastest leg and stop the model allows, the sensitivity peaks (F26) | [`algorithm/limit.py`](../algorithm/limit.py) |
+| Room to catch itself: the law against the model's own equations; which way is forward, flown and simulated (F27) | [`algorithm/room.py`](../algorithm/room.py), [`algorithm/forward.py`](../algorithm/forward.py) |
 | The firmware's numbers, generated | [`firmware/core/control_alg_gains.h`](../firmware/core/control_alg_gains.h), by [`algorithm/generate.py`](../algorithm/generate.py) |
 | The firmware's code | [`firmware/core/control_alg.c`](../firmware/core/control_alg.c); the lab: [`firmware/core/control_lab.c`](../firmware/core/control_lab.c) |
 | Random orders, shoves, every rule on trial, the edge of falling, flight 9's day with its score (F24) | [`algorithm/live`](../algorithm/live) |
@@ -443,7 +444,7 @@ need a new frame). SIMULATED (new model, 32 robots): circles turned 350° of 360
 and 313° (on the model before: 360° for 286 and 292; all measured with the law as first computed, for 80 ms: chapter 10 has the final law's); falls as without it; quarter curves, and every run of one drive, as before. **The rest of the planner of curves, circles and spins is 3.1.2's** (it leans into the curve and ends
 an arc whose wheels are spent); it was not rebuilt. Ten spins stay out of reach, as calculated: 270° of 3,600 simulated (340° when the drive sets out wound for them, which the firmware cannot know in a run's first drive).
 
-## 9. In the firmware (3.2.0 to 3.5.0)
+## 9. In the firmware (3.2.0 to 3.6.0)
 
 **3.3.0 adds set 4, the algorithm that always answers** ([CT-50](firmware-spec/03-control.md)). The law, its observer and its numbers are those of set 2; what is different is what stands between an order and the law: nothing waits, the newest order wins, the
 plan starts hard so that the lean comes first and gravity does the pushing, limits come from what the motors have left (chapter 6), and the guard goes by swinging to and fro instead of by one hard shove. SIMULATED (play, 100 robots, ten
@@ -554,6 +555,73 @@ only costs time). One degree of lean is 0.119 m/s². Within 9° and 0.56 m/s:
 
 These are the goals now; the 3.5 s and 0.5 s of F25 are gone (0.5 s was below what the model allows at 9°). With 15° of lean the limits are 3.12 and 0.56 s: more
 lean buys little on the leg and much on the stop. F25's "0.60 s" was the time until the wheel first stands after an order to go back, with the body still leaning.
+
+### 3.6.0: room to catch itself, which way is forward, the law in every arc (set 7, F27; not flown)
+
+**Set 7 is set 6 with three differences, and it is the set after switch-on** ([CT-53, CT-54, CT-55](firmware-spec/03-control.md), [F27's log](firmware/F27-LOG.md), `python algorithm/room.py`,
+`python algorithm/forward.py`). Sets 0 to 6 are 3.5.0's tick for tick. SIMULATED throughout; flight 11 is its first flight.
+
+**Flight 10's true numbers** (FLOWN, `algorithm/params-flight10.json`): a fall grows at `w = 6.6 /s` (`w2 = 44.5`); one count a tick per second of wheel acceleration tips the body at `c = 5.24 °/s²`
+(394 °/s² per m/s²); at speed the drive follows its command with `τ = 146 ms` (80 was fitted before); at 6,000 PWM the wheel reached 0.64 m/s. Both speed falls: at the end of a slalom arc the plan sped up
+at 0.42 m/s, the body tipped 4 to 4.5° forward, the command stood at 6,000 and the body went on over.
+
+**The law, derived.** Chapter 2's equation front to back, in the firmware's units (q the lean in degrees, v the wheel's speed):
+
+```
+q'' = w² q − c v'          the body falls by gravity, and a wheel that speeds up pushes it back
+v'  = (u − v) / τ          the wheel follows what its command asks for, u
+```
+
+Take the one combination that grows, `ξ = w q + q'` (how fast the body is falling over, in °/s). Then `ξ' = w q' + q'' = w ξ − c v'`: a first-order equation, unstable, with the wheel's acceleration as its
+only brake. Its solution is `ξ(t) e^(−wt) = ξ(0) − c ∫ e^(−ws) v'(s) ds`, so ξ stays bounded exactly if `ξ(0) = c ∫₀^∞ e^(−ws) v'(s) ds`. The most the wheel can do is a step of its command by all
+the speed it has left, Δ: then `v' = (Δ/τ) e^(−t/τ)`, the integral is `Δ / (1 + w τ)`, and
+
+```
+Δ = dv = (w q + r) (1 + w τ) / c          r = q', the rate of tipping
+```
+
+**A body that leans q and tips at r is caught only if the wheel can still gain dv.** A slow drive pays twice: `1 + w τ` is 1.96 at 146 ms and 1.53 at 80. For 4° and 15 °/s: `(6.6 × 4 + 15) × 1.96 / 394 =
+0.21 m/s` (the owner's own sum, with the older c of 370: 0.22). `algorithm/room.py` integrates the two equations with a step of 0.5 ms and finds the least Δ by bisection for eight falls: the formula
+within 0.3 %. So:
+
+- **The planned top speed is the top speed less dv**, with the top taken at 7,000 PWM, which only a catch may use (the owner's approval): `top(7,000) − 0.21 m/s`, by the drive's strength as the firmware
+  has learnt it rolling, so a low battery lowers the plan by itself. A robot whose wheel reaches 0.64 m/s at 6,000: 3.5.0 planned 0.51 and kept 0.13 of room; set 7 plans **0.55 m/s** and keeps 0.21.
+- **A plan gains speed only as the room allows.** A gain of speed `a` goes with a lean `c a / w²` (set `q'' = 0`), and standing up from that lean again takes `a (1 + w τ) / w` of wheel speed. So
+  `a ≤ (top − v) × w / (1 + w τ)`: 3.4 counts a tick per second for each count a tick of room. Flight 10's falls began with a gain of 30 a second where the wheel had 10 counts a tick left: the gain alone
+  needed 9 of them, and the catch another 16.
+- **A brake begins only as hard as the wheel can run ahead for** below 6,000: the hard brake first runs the wheel forward to tip the body back, and at full speed there was no room for that.
+- **The command goes beyond 6,000 only to catch**: the bound opens towards 7,000 as `|ξ| × (1 + w τ)/c` passes 2 counts a tick, and SF-5's clause for a command at its limit counts the limit of that tick.
+
+SIMULATED with flight 10's numbers, 24 robots, 120 slaloms and curves a set: **set 5 falls 5 times, as on flight 10; set 7 not once.** Flight 11's three long runs, 32 robots on each of two judges:
+3 stops or falls under set 7 in 192 runs of seven to nine minutes.
+
+**Which way is forward.** The yardstick is the owner's: he stands the robot up facing the same way at every start, and the heading runs on between the runs. FLOWN, flight 10: −19°, −4°, +41° and +6°
+from start to start; over flights 6 to 10, 31 gentle starts are 5° off in the middle and 11 after the robot lay on a side or hit something 76°. What the recording cannot say is where in the minute between
+two runs the error came in. Three causes were each made in simulation, alone: (a) the line that let the bias about the vertical follow by 0.03 °/s while the robot balanced: with a gyro that warms it is
+worse than no line (104° for 62° after twelve minutes), because what it follows is the body's own small turns; (b) two scales for one sensor, +15 and 0 steps of 1/4000: 11° in flight 10's second long run by
+arithmetic, and 19° for 5° simulated; (c) the heading's sum with the motors off, which leaves out the turn about the axle: a robot rolled onto its side, turned by 50° and stood up again says 1.5°. Knocks
+alone do nothing. Set 7: the bias is taken from the rests and goes with the sensor's temperature along a line fitted through the rests; one scale both ways; with the motors off a direction of the room is
+turned with the body. SIMULATED, 32 robots, the second run of the day, a gyro that warms by 4° in the run, six knocks, flight 10's two scales, believed against true heading at the end: flight 10's run A
+(nine and a half minutes) 69° under set 5 and **6°** under set 7; flight 11's run A (seven and a half minutes, as far left as right) 35° and **3.5°** (nine in ten within 8°). **Not mended: the first run
+after switch-on** (43°): one rest gives no line. The warming of 4° is an assumption; flight 11's yardstick measures the real one.
+
+**The law in every arc.** Flight 10's slalom arcs were asked at 0.1 to 0.15 m/s, below the law's 0.2, so both sets flew them by the rules. Under set 7 an arc asked while the drive still speeds up waits
+for that speed, and an arc that the next order cuts has its rest added to that order. SIMULATED, arcs within 4° in 100, set 5 against set 7, with flight 10's numbers and on the model before: the slalom 92
+and 94 against **96 and 99**, with a push 70 and 72 against **94 and 98**, quarter curves 89 to 97 against 94 to 100. The slalom asked early with every arc cut: the four arcs' sum is 57° off under set 5,
+1.3° under set 7 in the middle, but only 55 in 100 within 4° (the proof's known fail). A full circle stays with the rules: under the law its wheels paid for 147° of 360°. **Circles do not start wound to
+the far side** (flown price: 0.55 units of A + B a degree at 0.3 m/s, 0.38 at 0.45): not built.
+
+**Jagged standing** (flight 10: 9 % of the standing seconds, the old law took the robot back 27 times; flight 9: 3 % and 3). SIMULATED on flight 10's run A with flight 10's numbers: set 4 1 % and 0.9
+times a run, set 5 3 % and 4.6, set 7 2 % and 4.9. So it is set 5's ride that does it: its hard brake plans 9° of lean and its start is brisk, and the guard takes that tipping for a swing and hands the
+robot to the old law for a second. Not mended.
+
+| Still a rule under set 7 (written by hand) | |
+|---|---|
+| The fall that must always be caught | 4° and 15 °/s: flight 10's falls, not a computed bound |
+| How the command's bound opens towards 7,000 | 250 PWM for each count a tick of need beyond 2 |
+| An arc's wait, and making up a cut arc | up to 1.5 s; the rest is added to the next order |
+| Full circles, turns on the spot, the hold on a straight line, "come home", the purse and the hand-over, the guard | as in the table above |
+| Every stop | all of it; only SF-5's command clause follows the limit |
 
 ## 10. Simulated: new beside 3.1.2
 

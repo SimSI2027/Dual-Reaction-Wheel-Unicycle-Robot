@@ -282,6 +282,22 @@ are about the bike; for the unicycle:
   set 6 beats it in the slalom and the curves and falls more often in the fast eight. Sets 0 to 5 are 3.4.0's tick for tick; none was removed. Every stop is as it was; the app's limits are 3.4.0's.
   **Flight 10's patterns are made for 3.5.0** (`docs/firmware/FLIGHT-10.md`, `TestPattern.Flight10Day`): runs A and C as in F25, under set 5; run B with set 5, 6, 6 and 5 the slalom, tight
   curves and the eight, each block said with its set; under the rules of every flight pattern and of a run in blocks. Flight 10 is flown with 3.5.0 or later.
+- **Open firmware 3.6.0, room to catch itself, and flight 11** (the owner's order F27, 2026-12-30; built in F27, not on the robot until flight 11 writes it; `docs/firmware/F27-LOG.md`).
+  His approval, word for word: "the drive's command may go up to 7,000 of 7,200, ONLY to catch a fall, never for a planned speed. All stops keep their meaning and their times; the stop for a
+  drive at its limit follows the new limit." "New behaviour is a new set 7; sets 1, 4, 5 and 6 stay tick for tick. Sets 0, 2 and 3 may go for room." And of the heading: "The app reports the
+  yardstick at every start and may learn from it; nothing for me to do. After a hit it says so, stops the figure and does not drive on as if it knew its place."
+  **How F27 read them** (until the owner says otherwise). **No new frame.** The hold's **set 7** is set 6 that plans its speed by the room its wheel needs to catch the body, keeps its direction
+  (the gyro's bias from the rests and by temperature, one scale both ways, the heading through the hands), lets an arc wait for the law's speed and makes up an arc that was cut. **It is the set
+  after switch-on**; `67 01 SS` takes 0 to 7 with 3.6.0, the app sends `67 01 07` only after a 3.6.0 or later was read in the same connection, and `67 01 05` goes back to flight 10's behaviour
+  without a write. Sets 0 to 6 are 3.5.0's tick for tick; none was removed. **The drive's command** is bounded at 6,000 as ever and at up to 7,000 only while the body falls (set 7 only); **SF-5's
+  clause** for a command at its limit counts the limit of that tick, its 100 ticks are as they were. Every other stop is as it was; the app's limits are 3.4.0's.
+  **The yardstick**: at every start the app holds the robot's heading against the first start of the connection, writes it down, and from 3.6.0 on says it; it sends nothing for it.
+  **A hit**: in a pattern made for 3.6.0, with 3.6.0 or later read in the same connection, once the robot says that it felt a wall the app says so and ends the figure with its stop, as after a
+  fall; in a run in blocks the run goes on at its next block once the owner has stood the robot up at the start.
+  **Flight 11's patterns** (`docs/firmware/FLIGHT-11.md`, `TestPattern.Flight11Day`): run A arcs and room (turns on the spot, the slalom, tight curves to both sides, to and fro, hard stops, the
+  eight, a circle each way), run B set 7 and set 5 (the slalom under sets 7, 5, 5, 7, then turns and curves), run C the free ride, flown again until the battery no longer arms; each begun "back,
+  in the middle, 65 centimetres from either side wall, half a metre in front of the wall behind", every block said aloud and ended with "come home", as many turns left as right, under the rules
+  of every flight pattern and of a run in blocks. Flight 11 is flown with 3.6.0 or later; flight 10's patterns stay in the list.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.

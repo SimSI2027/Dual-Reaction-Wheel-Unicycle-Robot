@@ -431,6 +431,11 @@ Until 3.2.0 byte 12 was the drive command (48 PWM), byte 13 the phase and its bi
   driving law that is chosen, and stops by itself; flag 16384 is set from the command until it stands at its end (the same flag as on the way home: an
   app waits for it to go out). A direction or a turn of the joystick ends it at once, "come home" ends it, a wall ends it as it ends any drive, and
   every stop of 04-safety holds. It ends with note 9 when it went as ordered; after a wall there is note 2 or 10 and no note 9.
+- **PR-32** *(F27, from 3.6.0; the owner's order of 2026-12-30: "New behaviour is a new set 7; sets 1, 4, 5 and 6 stay tick for tick. Sets 0, 2 and 3 may go for
+  room.")* **Room to catch itself.** `67 01 07` chooses the hold's set 7 ([CT-53, CT-54, CT-55](03-control.md)), which is **in force after switch-on**; `67 01 08` and
+  beyond are refused. `67 01 00` to `67 01 06` choose the sets of 3.5.0, which behave as in 3.5.0 tick for tick from the moment they are told
+  (`algorithm/live/same.py`); none was removed. No frame is new. In the fast data the drive's command is told in steps of 96 up to 6,048: a command beyond that
+  reads 6,048 there; the black box has it whole.
 - **PR-31** *(F26, from 3.5.0; the owner's order of 2026-12-30: "firmware 3.5.0, a new set 6 ... Set 6 is on after switch-on only if it beats set 5; otherwise ship it
   as a choice and say so.")* **Arcs under the law.** `67 01 06` chooses the hold's set 6 ([CT-52](03-control.md)); `67 01 07` and beyond are refused. **Set 5 is still
   the set after switch-on**, and `67 01 00` to `67 01 05` choose the sets of 3.4.0, which behave as in 3.4.0 tick for tick (`algorithm/live/same.py`). Orders are taken

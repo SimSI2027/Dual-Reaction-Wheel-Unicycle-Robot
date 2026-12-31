@@ -137,7 +137,7 @@ jobs:
   algorithm:
     name: The algorithm's proof (docs/ALGORITHM.md)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45   # 15 minutes here until 3.5.0; 3.6.0's chapter flies two more sets and four long runs (F27)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -565,13 +565,86 @@ def laws(full: bool) -> None:
             "is not built; and in flight 9's fast eight set 6 fell 5 times in 48 on one judge for set 5's 1, which is why set 5 is still the set after switch-on. docs/firmware/F26-LOG.md", known=True)
 
 
+def room(full: bool) -> None:
+    """Claims (3.6.0, set 7; docs/ALGORITHM.md, chapter 9, "3.6.0"). The room to catch itself: a body that leans q deg and tips at r deg/s is caught only if the wheel
+    can still gain dv = (w q + r)(1 + w tau) / c; the formula is the model's own equations, solved (algorithm/room.py integrates them and finds the least dv by
+    bisection), the firmware's constants are that formula's, and the command goes beyond 6,000 only up to the owner's 7,000 of 7,200. Simulated with flight 10's
+    numbers: set 5 falls in the slalom as on flight 10, set 7 does not; nine arcs in ten end within 4 deg. Which way is forward: lying on its side and turned, set 7
+    counts the turn; after a run and a rest, with a gyro that warms by 4 deg in the run, six knocks and flight 10's two scales, it is within 5 deg in the middle robot after flight 11's
+    run A. Known fails, written down: 9 robots in 10 within 5 deg; flight 10's longer run; the first run after switch-on; the slalom asked early and cut, 9 in 10."""
+    import re
+    sys.path.insert(0, str(ROOT / "algorithm" / "live"))
+    import importlib.util
+
+    import forward
+    import turns
+    spec = importlib.util.spec_from_file_location("room_law", ROOT / "algorithm" / "room.py")   # (the model's folder has a room.py of its own: the floor)
+    law = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(law)
+    r = law.check(say=lambda *a, **k: None)
+    text = (FW / "core" / "control.c").read_text(encoding="utf-8")
+    defs = (FW / "core" / "fw_defs.h").read_text(encoding="utf-8")
+    have = {k: float(re.search(rf"#define\s+{k}\s+\(?([-0-9.]+)", text).group(1)) for k in ("ROOM_W", "ROOM_PER_FALL", "ROOM_RATE", "ROOM_LEAN", "ROOM_TIPS")}
+    catch, limit = (int(re.search(rf"#define\s+{k}\s+(\d+)", defs).group(1)) for k in ("DRIVE_CMD_CATCH", "DRIVE_CMD_MAX"))
+    per_fall, rate = (1 + r["w"] * r["tau"]) / r["c"], r["w"] / (1 + r["w"] * r["tau"])
+    check("the room to catch itself: dv = (w q + r)(1 + w tau) / c is what the model's own equations give when they are integrated (eight falls, each within 3 %)",
+          r["agree"] <= 0.03, f"largest difference {100 * r['agree']:.1f} %; w {r['w']:.2f} /s, c {r['c']:.2f} deg/s2 per count a tick per s, tau {1000 * r['tau']:.0f} ms; "
+          f"4 deg and 15 deg/s need {r['dv']:.1f} counts a tick, {r['dv'] * 0.0133:.2f} m/s (the owner's sum: 0.22)")
+    check("the firmware's constants are that law's (within 3 %), and the command goes beyond 6,000 only to the owner's 7,000 of 7,200",
+          abs(have["ROOM_W"] - r["w"]) <= 0.03 * r["w"] and abs(have["ROOM_PER_FALL"] - per_fall) <= 0.03 * per_fall and abs(have["ROOM_RATE"] - rate) <= 0.03 * rate
+          and (have["ROOM_LEAN"], have["ROOM_TIPS"]) == (4.0, 15.0) and (limit, catch) == (6000, 7000),
+          f"control.c: w {have['ROOM_W']:g} ({r['w']:.2f}), counts a tick per deg/s of falling {have['ROOM_PER_FALL']:g} ({per_fall:.3f}), a plan's gain per count a tick of room "
+          f"{have['ROOM_RATE']:g} /s ({rate:.2f}); DRIVE_CMD_MAX {limit}, DRIVE_CMD_CATCH {catch}")
+    top = [(s, plan * 0.0133, was * 0.0133) for s, t6, t7, plan, was in r["rows"]]
+    check("the planned top speed follows the room: top speed at 7,000 less the catch, for every strength of the drive (a low battery is a weak drive), never above SF-5's 0.56 m/s",
+          all(plan <= (t7 - r["dv"]) + 1e-9 and plan <= 42.0 + 1e-9 for s, t6, t7, plan, was in r["rows"]),
+          "; ".join(f"strength {s:.2f}: {plan:.2f} m/s (3.5.0: {was:.2f})" for s, plan, was in top))
+    robots = 48 if full else 24
+    names = ("the slalom", "the slalom with a push", "curves, 20 cm", "curves, 15 cm", "curves with a push")
+    got = turns.measure(["play10", "play"], [5, 7], robots, say=lambda *a, **k: None)
+    falls = {(kind, hold): sum(got[(kind, hold, name)]["fell"] for name in names) for kind in ("play10", "play") for hold in (5, 7)}
+    runs = sum(got[("play10", 7, name)]["runs"] for name in names)
+    check("SIMULATED with flight 10's numbers (the drive at 146 ms): set 5 falls in the slalom as it did on flight 10, set 7 falls in none of the slalom and the curves",
+          falls[("play10", 5)] > 0 and falls[("play10", 7)] == 0 and falls[("play", 7)] == 0,
+          f"{robots} robots, {runs} runs a set: set 5 fell {falls[('play10', 5)]} times (the slalom {got[('play10', 5, 'the slalom')]['fell']}, with a push {got[('play10', 5, 'the slalom with a push')]['fell']}), "
+          f"set 7 {falls[('play10', 7)]}; on the model before, set 5 {falls[('play', 5)]}, set 7 {falls[('play', 7)]}")
+    arcs = "; ".join(f"{kind}: " + ", ".join(f"{name} {got[(kind, 5, name)]['arcs']:.0f} -> {got[(kind, 7, name)]['arcs']:.0f}" for name in names) for kind in ("play10", "play"))
+    check("SIMULATED, set 5 -> set 7: nine arcs in ten end within 4 deg in the slalom and the quarter curves, with the slow drive and with a push in every lap",
+          all(got[(kind, 7, name)]["arcs"] >= 90.0 for kind in ("play10", "play") for name in names), f"arcs within 4 deg in 100; {arcs}")
+    cut = {(kind, hold): got[(kind, hold, "the slalom, early and cut")]["cut"] for kind in ("play10", "play") for hold in (5, 7)}
+    check("SIMULATED: the slalom asked before the law's speed and each arc cut by the next order: under set 7 the four arcs add up (their sum off by less than 4 deg in the middle; set 5: 40 or more)",
+          all(cut[(kind, 7)][0] < 4.0 for kind in ("play10", "play")) and all(cut[(kind, 5)][0] > 20.0 for kind in ("play10", "play")),
+          "; ".join(f"{kind}: set 5 off {cut[(kind, 5)][0]:.1f} deg, set 7 {cut[(kind, 7)][0]:.1f} (9 in 10 within {cut[(kind, 7)][1]:.1f})" for kind in ("play10", "play")))
+    check("... the owner's goal there too: nine in ten within 4 deg", all(cut[(kind, 7)][2] >= 90.0 for kind in ("play10", "play")),
+          "not met: " + ", ".join(f"{kind} {cut[(kind, 7)][2]:.0f} in 100" for kind in ("play10", "play")) + ". An arc that waited for its speed and was then cut has "
+          "its rest made up after the next one; what is left when the drive ends is turned on the spot, and that end is what misses", known=True)
+    h = forward.hands(say=lambda *a, **k: None)
+    check("which way is forward, in the hands: lying on its side and turned by 50 deg about the vertical, set 7's heading counts the turn (set 5's sum loses it)",
+          abs(h["set 7"][0] - h["set 7"][1]) <= 2.0 and abs(h["set 5"][0] - h["set 5"][1]) >= 20.0,
+          "; ".join(f"{k}: turned {v[1]:+.0f} deg, the heading says {v[0]:+.1f}" for k, v in h.items()) + " (the firmware's own filter, a perfect sensor)")
+    f5, f7 = (quiet(forward.simulated, "play", 32, hold, build="model-forward-run", flight=11, say=lambda *a, **k: None) for hold in (5, 7))   # (its own folder: the library above is still loaded here)
+    check("SIMULATED: after flight 11's run A (seven and a half minutes, as far left as right), the second run of the day, with a gyro that warms by 4 deg in the run, six knocks and the "
+          "two scales flight 10 was told, set 7 knows forward within 5 deg in the middle robot",
+          f7["end"] <= 5.0 and f5["end"] > 20.0, f"32 robots, believed against true heading at the end: set 5 {f5['end']:.1f} deg off (9 in 10 within {f5['end9']:.1f}), set 7 {f7['end']:.1f} ({f7['end9']:.1f}; "
+          f"worst {f7['worst']:.1f}; within 5 deg {f7['within5']} of 32)")
+    more = [quiet(forward.simulated, "play", 32, 7, build="model-forward-run", say=lambda *a, **k: None),
+            quiet(forward.simulated, "play", 32, 7, rests=0, build="model-forward-run", flight=11, say=lambda *a, **k: None)] if full else None
+    check("... the owner's goal: within 5 deg after 12 minutes, for nine robots in ten, and in the first run after switch-on as well",
+          f7["end9"] <= 5.0 and more is not None and more[0]["end"] <= 5.0 and more[1]["end"] <= 5.0,
+          f"not met: 9 in 10 within {f7['end9']:.1f} deg; after flight 10's run A (nine and a half minutes, more to the left than to the right) "
+          + (f"{more[0]['end']:.1f} deg off in the middle; in the first run after switch-on {more[1]['end']:.1f}" if more else "6.1 deg off in the middle (set 5: 69.5); in the first run after "
+             "switch-on 42.9 (measured in F27; --full measures both again)")
+          + ": the gyro's bias per degree of warmth is learnt from the rests, lying still with the motors off, and before the first run there is one rest. "
+            "The simulated warming (4 deg in a run) is an assumption; flight 11's yardstick measures the real one", known=True)
+
+
 def the_chip() -> None:
     """Claims: every set's longest tick stays under the 2.6 ms of the specification (2.5 until 3.4.0) (docs/firmware/BUDGET.md, measured on the emulated chip; made again by
     firmware/scripts/budget.py), and the black box gives back what it was given: rates to 0.1 deg/s and the accelerations asked to 1 unit/s2 (tests/host/test_blackbox.c)."""
     import json
     b = json.loads((ROOT / "docs" / "firmware" / "figures" / "budget.json").read_text(encoding="utf-8"))
     ms = {hold: max(each.values()) * 2 / 72000 for hold, each in b["moves"].items()}
-    check("the longest tick of every set of the hold is under 2.6 ms (2.5 until 3.4.0: 3.5.0 is built smaller so that set 6 fits its slot)", max(ms.values()) < 2.6, "; ".join(f"set {hold} {v:.2f} ms" for hold, v in ms.items()) + " (docs/firmware/figures/budget.json)")
+    check("the longest tick of every set of the hold is under 2.6 ms (2.5 until 3.4.0: 3.5.0 and 3.6.0 are built smaller so that sets 6 and 7 fit the slot)", max(ms.values()) < 2.6, "; ".join(f"set {hold} {v:.2f} ms" for hold, v in ms.items()) + " (docs/firmware/figures/budget.json)")
     r = subprocess.run([sys.executable, str(FW / "scripts" / "host_tests.py"), "--only", "blackbox"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     said = [line for line in r.stdout.splitlines() if "blackbox" in line or "H9" in line or "box" in line]
     check("the black box's 24 bytes a tick come back as they were given, with the three rates and both accelerations", r.returncode == 0, "; ".join(x.strip() for x in said[:3]) or r.stdout[-200:])
@@ -631,6 +704,8 @@ def main() -> int:
         rides(args.full)
         print("ARCS UNDER THE LAW (3.5.0, set 6: simulated; flown on flight 10, see its log)")
         laws(args.full)
+        print("ROOM TO CATCH ITSELF, FORWARD, THE LAW IN EVERY ARC (3.6.0, set 7: mathematics and simulated; not flown)")
+        room(args.full)
     failed = [r for r in RESULTS if r[0] == "FAIL"]
     known = [r for r in RESULTS if r[0] == "KNOWN FAIL"]
     print(f"\n{sum(r[0] == 'PASS' for r in RESULTS)} PASS, {len(failed)} FAIL, {len(known)} KNOWN FAIL (written down in docs/ALGORITHM.md); {time.time() - began:.0f} s")
