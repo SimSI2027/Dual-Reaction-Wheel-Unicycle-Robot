@@ -344,7 +344,7 @@ public sealed class LawsTests
                 // 3.7.0, the owner's approval F28: a limit run's lean (front to back 8 to 26 deg, into an arc 8 to 22, a tip of 0.5 to 10 deg), its end, or 80 % of what a ladder held
                 PatternAction.Limit => step.For == TimeSpan.Zero && (step.OfLadder is not null ? step.Amount is 0x100 or 0x200 : step.Amount == 0
                     || UnicycleFrameCodec.ForbiddenReason(UnicycleFrameCodec.Find(BalanceControl.Core.Protocol.DriveCommand.Limit(step.Amount >> 8, step.Amount & 0xFF)).Bytes.ToArray()) is null),
-                PatternAction.Pwm => step.Amount is 10 or 20 && step.For == TimeSpan.Zero, // ... and the drive's PWM, "for a comparison by ear"
+                PatternAction.Pwm => step.Amount is 10 or 20 or 0 && step.For == TimeSpan.Zero, // 0: as the rest of the flight has it, 10 or 20 (SafetyController.ChooseRestPwm takes nothing else); "for a comparison by ear"
                 PatternAction.Push => step.Amount == 0 && step.For <= TimeSpan.FromSeconds(1),
                 PatternAction.Arc => UnicycleFrameCodec.Turns.Contains(step.Amount) || UnicycleFrameCodec.PatternTurns.Contains(step.Amount),
                 _ => step.For > TimeSpan.Zero,

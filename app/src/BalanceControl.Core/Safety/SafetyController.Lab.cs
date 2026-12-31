@@ -322,6 +322,13 @@ public sealed partial class SafetyController
             return null;
         }
 
+        var kHz = step.Amount == 0 ? _restPwm : step.Amount;
+        if (step is { Action: PatternAction.Pwm, Amount: 0 } && order.Sends == 0 && snapshot.Told.Pwm.Last is { } has && has.A == kHz)
+        {
+            _order = null; // the robot said in this connection that it has it
+            return null;
+        }
+
         var limit = step.Amount & 0xFF;
         if (step is { Action: PatternAction.Limit, OfLadder: { } ladder })
         {
@@ -345,7 +352,7 @@ public sealed partial class SafetyController
             PatternAction.Kept => DriveCommand.HoldSet(SetLocked(_labKept is { } kept && kept < HoldSetsLocked ? kept : 1)),
             PatternAction.Hold => DriveCommand.HoldSet(SetLocked(step.Amount < HoldSetsLocked ? step.Amount : 1)),
             PatternAction.Limit => DriveCommand.Limit(step.Amount >> 8, limit),
-            PatternAction.Pwm => DriveCommand.Pwm(step.Amount),
+            PatternAction.Pwm => DriveCommand.Pwm(kHz),
             PatternAction.Push => DriveCommand.LabProgram(2),
             PatternAction.Radius => DriveCommand.ArcRadius(step.Amount),
             PatternAction.Roll => DriveCommand.Distance(step.Amount),
@@ -369,11 +376,34 @@ public sealed partial class SafetyController
             }
             else if (step.Action == PatternAction.Pwm)
             {
-                (_orderNotes, _orderValue) = (snapshot.Told.Pwm.Count, step.Amount);
+                (_orderNotes, _orderValue) = (snapshot.Told.Pwm.Count, kHz);
             }
         }
 
         return send;
+    }
+
+    private int _restPwm = 20;
+
+    /// <summary>The drive's PWM of every block that does not compare the two, in kHz.</summary>
+    public int RestPwm => _restPwm;
+
+    /// <summary>
+    /// The owner, 2026-12-31, for flight 12: "if 20 kHz makes the robot stand rougher than 10, fly the rest at 10". Nothing is sent here: the next block of the
+    /// pattern tells it, standing, as its own step (frame 6B).
+    /// </summary>
+    public void ChooseRestPwm(int kHz)
+    {
+        if (kHz is not (10 or 20))
+        {
+            throw new ArgumentOutOfRangeException(nameof(kHz));
+        }
+
+        Run(_ =>
+        {
+            _restPwm = kHz;
+            _journal.Add(EventCategory.Safety, EventSeverity.Info, string.Create(CultureInfo.InvariantCulture, $"The rest of the flight at {kHz} kHz"), "from the next block on");
+        });
     }
 
     private void OrderLeftLocked(string why)

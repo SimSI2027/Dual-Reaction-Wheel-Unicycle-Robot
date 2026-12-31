@@ -150,6 +150,7 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
             3 => string.Create(CultureInfo.CurrentCulture, $"limit run: a tip of {(Amount & 0xFF) / 10.0:0.0}° sideways"),
             _ => "the limit run ends",
         },
+        PatternAction.Pwm when Amount == 0 => "the drive's PWM of the rest of the flight",
         PatternAction.Pwm => string.Create(CultureInfo.CurrentCulture, $"the drive's PWM at {Amount} kHz"),
         PatternAction.Align => string.Create(CultureInfo.CurrentCulture, $"left and right arrow until it faces as at the start, then up ({For.TotalSeconds:0} s)"),
         PatternAction.Distance => string.Create(CultureInfo.CurrentCulture, $"{(Amount > 0 ? "forward" : "back")} {Math.Abs(Amount) * Devices.Unicycle.UnicycleFrameCodec.MetresPerQuarter * 100:0} cm"),
@@ -1038,6 +1039,9 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     private static PatternStep Pwm(int kHz) => new(PatternAction.Pwm, Amount: kHz);
 
+    /// <summary>The drive's PWM as the rest of the flight has it: 20 kHz, or 10 once the owner's order for flight 12 asks for it (<see cref="SafetyController.RestPwm"/>). Told only if the robot has another.</summary>
+    private static readonly PatternStep RestPwm = Pwm(0);
+
     private static string Words(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The ladders of run B, by the names the app says and counts them under (the hard stop has two: from full speed and from a slow roll).</summary>
@@ -1046,7 +1050,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>A rung: its name is said, it stands 2 s, tells its laws and set 8, then its limit and its trick; the limit ends before it comes home.</summary>
     private static PatternStep[] Rung12(string ladder, string name, int rung, int drives, params PatternStep[] moves) =>
     [
-        new(PatternAction.Stand, TimeSpan.FromSeconds(2)) { Block = $"{ladder}, {name}", Ladder = ladder, Rung = rung }, Laws(1, drives), new(PatternAction.Hold, Amount: Lean), Radius(0),
+        new(PatternAction.Stand, TimeSpan.FromSeconds(2)) { Block = $"{ladder}, {name}", Ladder = ladder, Rung = rung }, Laws(1, drives), new(PatternAction.Hold, Amount: Lean), Radius(0), RestPwm,
         .. moves, Rolled, NoLimit, ComeHome,
     ];
 
@@ -1097,7 +1101,8 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         .. new[] { 30, 40, 50, 60, 70, 80, 100 }.SelectMany(v => Rung12(LadderCatch, Words($"{v / 10} degrees"), v / 10, 1, [Limit(3, v), Stand(3), Limit(3, v), Stand(3)])),
     ];
 
-    private static readonly PatternStep[] Sound12 = [Roll(16, 1.4), Rolled, Roll(-16, 1.4), Rolled];
+    /// <summary>Ten seconds of standing first (the owner, 2026-12-31: "if 20 kHz makes the robot stand rougher than 10, fly the rest at 10"): the two are compared on it.</summary>
+    private static readonly PatternStep[] Sound12 = [Stand(10), Roll(16, 1.4), Rolled, Roll(-16, 1.4), Rolled];
 
     /// <summary>A curve of 90° at 0.5 m/s rolls out 60 to 70 cm to its side (simulated), and the landing has 65: a step of 21 cm to the other side first.</summary>
     private static readonly PatternStep[] Curves12 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Turn(-90), Way(4), Turn(90), Radius(cm), Roll(6, 0.5), Arc(90) }.Concat(Home10))];
@@ -1121,16 +1126,17 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>
     /// Run A, the best of set 8 at speed: the drive's sound at 20 and at 10 kHz (the owner: "a frame that switches 10 and 20 for a comparison by ear"), hard stops, the long
-    /// lean, the slalom, tight curves, turns on the spot, circles each way, the spiral. About 8 minutes.
+    /// lean, the slalom, tight curves, turns on the spot, circles each way, the spiral. About 8 minutes. Three blocks that broke off end it, and run B follows (the
+    /// owner, 2026-12-31: "if run A breaks off three blocks, go on to run B all the same: run B is the purpose of the day").
     /// </summary>
     public static TestPattern Flight12Best { get; } = OfFlight12("run A, the best of set 8",
     [
         Stand(2), .. Block10("the sound at 20 kilohertz", 1, 3, Lean, [Pwm(20), .. Sound12]), .. Block10("the sound at 10 kilohertz", 1, 3, Lean, [Pwm(10), .. Sound12]),
-        .. Block10("hard stops", 1, 3, Lean, [Pwm(20), .. Stop12, .. Home10, .. Stop12, .. Home10, .. Stop12, .. Home10]), .. Block10("the long lean", 1, 3, Lean, [.. Long12, .. Home10, .. Long12]),
-        .. Block10("the slalom", 2, 3, Lean, [.. Slalom11, .. Slalom11]), .. Block10("tight curves", 2, 3, Lean, [.. Curves12, .. Mirror(Curves12)]), .. Block10("turns on the spot", 3, 1, Lean, Spot10),
-        .. Block10("circles to the left", 1, 3, Lean, Circles12), .. Block10("circles to the right", 1, 3, Lean, Circles12Right),
-        .. Block10("the spiral", 1, 3, Lean, [Turn(90), Way(4), Turn(-90), .. Spiral12, Turn(-90), Way(4), Turn(90), .. Mirror(Spiral12)]), Stand(1), // (each reaches 70 to 100 cm to its side, simulated: a step of 21 cm the other way first)
-    ]);
+        .. Block10("hard stops", 1, 3, Lean, [RestPwm, .. Stop12, .. Home10, .. Stop12, .. Home10, .. Stop12, .. Home10]), .. Block10("the long lean", 1, 3, Lean, [RestPwm, .. Long12, .. Home10, .. Long12]),
+        .. Block10("the slalom", 2, 3, Lean, [RestPwm, .. Slalom11, .. Slalom11]), .. Block10("tight curves", 2, 3, Lean, [RestPwm, .. Curves12, .. Mirror(Curves12)]), .. Block10("turns on the spot", 3, 1, Lean, [RestPwm, .. Spot10]),
+        .. Block10("circles to the left", 1, 3, Lean, [RestPwm, .. Circles12]), .. Block10("circles to the right", 1, 3, Lean, [RestPwm, .. Circles12Right]),
+        .. Block10("the spiral", 1, 3, Lean, [RestPwm, Turn(90), Way(4), Turn(-90), .. Spiral12, Turn(-90), Way(4), Turn(90), .. Mirror(Spiral12)]), Stand(1), // (each reaches 70 to 100 cm to its side, simulated: a step of 21 cm the other way first)
+    ], fallsMost: 3);
 
     /// <summary>
     /// Run B, the limit run (the owner's approval F28: "LIMIT RUNS only ...: the robot's lean stop at 30 degrees front to back and 25 sideways ... Falls are the purpose
@@ -1149,8 +1155,8 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     public static TestPattern Flight12FreeRide { get; } = OfFlight12("run C, the free ride",
     [
         Stand(2),
-        .. Block10("the ride", 2, 3, Lean, Told(RideLimits12, Ride12)), .. Block10("turns on the spot", 3, 1, Lean, Spot10),
-        .. Block10("the ride", 2, 3, Lean, Told(RideLimits12, Mirror(Ride12))), Stand(1),
+        .. Block10("the ride", 2, 3, Lean, [RestPwm, .. Told(RideLimits12, Ride12)]), .. Block10("turns on the spot", 3, 1, Lean, [RestPwm, .. Spot10]),
+        .. Block10("the ride", 2, 3, Lean, [RestPwm, .. Told(RideLimits12, Mirror(Ride12))]), Stand(1),
     ]);
 
     /// <summary>What flight 12 flies (the owner's order F28): the best of set 8, the limit run, the free ride.</summary>

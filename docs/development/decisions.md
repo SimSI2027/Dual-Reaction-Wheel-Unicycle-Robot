@@ -1210,3 +1210,12 @@ The owner, as 3.7.0 and flight 12 were frozen: "we have too many rules, and prog
 - **Rules as dials** are not built. The list he asked for, ranked by what each cost on flights 9 to 11 and in flight 12's simulations, with the first ten as dials,
   is in [F28's log, section 18](../firmware/F28-LOG.md#18-rules-as-dials-for-f29). Fixed for good, his words: "Space stops it, a fallen robot switches off, the
   battery stop, a lost link ends in motors off, and that wheel-speed stops exist."
+
+## 83. The owner's additions to flight 12 (2026-12-31, flight 12's session)
+
+His words: "If run A breaks off three blocks, go on to run B all the same: run B is the purpose of the day." "If 20 kHz makes the robot stand rougher than 10, fly the rest at 10 and write it down."
+
+- **Run A ends with its third block that broke off** (`FallsMost` 3, as run B's 12) and run B follows. It ends a run earlier; no stop, frame or limit is different.
+- **The drive's PWM of the rest of the flight** is one number in the app (`SafetyController.RestPwm`, 20 kHz). Every block after the comparison tells it as its own step,
+  standing, only if the robot has not said that it has it already (note 32). The button "The rest at 10 kHz" changes it while a flight is on; the frames are the two of `6B` that were approved.
+- **Each sound block begins with ten seconds of standing**, so that there is something to compare.

@@ -208,6 +208,16 @@ public sealed partial class RunViewModel : ObservableObject
 
     public string FlyTheDayLabel => Live.FlightOn ? "End the flight" : "Fly the day";
 
+    /// <summary>The drive's PWM for the rest of the flight (flight 12): the button says the one it would change to.</summary>
+    public string RestPwmLabel => _safety.RestPwm == 20 ? "The rest at 10 kHz" : "The rest at 20 kHz";
+
+    [RelayCommand]
+    private void ChangeRestPwm()
+    {
+        _safety.ChooseRestPwm(_safety.RestPwm == 20 ? 10 : 20);
+        OnPropertyChanged(nameof(RestPwmLabel));
+    }
+
     /// <summary>The flight asks for 50 readings a second (the owner's order for flight 4). On unless he switches it off for a flight.</summary>
     [ObservableProperty] public partial bool FlightFifty { get; set; } = true;
 

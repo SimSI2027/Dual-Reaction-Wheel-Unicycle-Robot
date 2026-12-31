@@ -102,6 +102,20 @@ start, the wall half a metre behind it (it begins 125 cm ahead for that: with a 
 - **The drive's command reaches 7,000 on the robot for the first time.** 3.6.0's driver cut every command at 6,000, so flight 11's set 7 never had the 7,000 that
   were approved for the catch; 3.7.0's driver takes them (set 7's and set 8's catch, and a limit run's plan).
 
+## The owner's additions of the day (2026-12-31, before the sentence)
+
+1. **After the write the robot lies still, switched on, for ten full minutes before the first start** (a warm gyro). Supervised verification stays off until they are
+   over, so "Fly the day" cannot begin earlier (on flight 11 it began after 4 min 14 s).
+2. **If run A breaks off three blocks, the day goes on to run B all the same**: run B is the purpose of the day. The app does it by itself ("3 falls: this run is
+   over. Next: run B").
+3. **If the battery gets low before run B is done, the session tells the owner: he charges it, and run B is finished before run C.** The app stays open; the flight waits
+   for the robot and goes on with run B's next rung. A rung that the battery's own stop ended says nothing about the lean and is marked in the map.
+4. **If 20 kHz makes the robot stand rougher than 10, the rest is flown at 10, and it is written down.** For that each of the two sound blocks begins with ten seconds of
+   standing. The rule, fixed now: over the still seconds of the two blocks, 20 kHz is rougher if the body's rate front to back (its spread) **and** the drive command's
+   are both more than 1.25 times those at 10 kHz. Then the session presses "The rest at 10 kHz", and the next block tells it.
+
+At the end one question: which sound was better, and what was exciting, boring or bad?
+
 ## Predictions, written before the flight
 
 From the simulations above, taken down by what flight 11 flew of what was simulated for it. In brackets the range I would be surprised to see it leave.

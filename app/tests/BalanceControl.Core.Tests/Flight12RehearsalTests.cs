@@ -49,7 +49,8 @@ public sealed class Flight12RehearsalTests(ITestOutputHelper output)
         Assert.True(TestPattern.Flight12Limits.LimitRun);
         Assert.True(TestPattern.Flight12FreeRide.LimitRun);
         Assert.Equal(12, TestPattern.Flight12Limits.FallsMost);
-        Assert.Equal([20, 10, 20], TestPattern.Flight12Best.Steps.Where(s => s.Action == PatternAction.Pwm).Select(s => s.Amount));
+        Assert.Equal(3, TestPattern.Flight12Best.FallsMost); // the owner, 2026-12-31: then run B all the same
+        Assert.Equal([20, 10, 0, 0, 0, 0, 0, 0, 0, 0], TestPattern.Flight12Best.Steps.Where(s => s.Action == PatternAction.Pwm).Select(s => s.Amount));
 
         // Run B: five ladders, each rung harder than the one before it, each rung a block that tells its limit, ends it and comes home.
         var rungs = TestPattern.Flight12Limits.Steps.Where(s => s.Block is not null).ToList();
@@ -261,6 +262,36 @@ public sealed class Flight12RehearsalTests(ITestOutputHelper output)
         _ = decoder.Decode(System.Text.Encoding.ASCII.GetBytes("A:0.0B:0.0C:25.00VD:0E:0F:0G620H560I200J250K300\r\n"));
         var still = Assert.IsType<FastDataFrame>(Assert.Single(decoder.Decode(frame)));
         Assert.Equal(wide.Roll, still.Roll, 3);
+    }
+
+    /// <summary>The owner, 2026-12-31: "if run A breaks off three blocks, go on to run B all the same".</summary>
+    [Fact]
+    public void Three_blocks_that_broke_off_end_run_A_and_run_B_follows()
+    {
+        using var day = Day([TestPattern.Flight12Best, TestPattern.Flight12Limits]);
+        day.Begin();
+        FallsIn(day, "hard stops.");
+        FallsIn(day, "It goes on with: the long lean.");
+        FallsIn(day, "It goes on with: the slalom.");
+        day.Until(() => day.Said.Any(s => s.StartsWith("3 falls: this run is over. ", StringComparison.Ordinal) && s.Contains("run B", StringComparison.Ordinal)), 200);
+        day.Until(() => day.Said.Contains("the hard stop, 12 degrees."), 400);
+        Assert.True(day.Safety.Status.FlightOn);
+        Assert.DoesNotContain(day.Said, s => s.Contains("tight curves", StringComparison.Ordinal));
+    }
+
+    /// <summary>The owner, 2026-12-31: "if 20 kHz makes the robot stand rougher than 10, fly the rest at 10". Chosen in the middle of a run, told by the next block, once.</summary>
+    [Fact]
+    public void The_rest_of_the_flight_can_be_flown_at_ten_kilohertz()
+    {
+        using var day = Day([TestPattern.Flight12Best, TestPattern.Flight12FreeRide]);
+        day.Begin();
+        day.Until(() => day.Said.Contains("hard stops."), 400);
+        day.Until(() => day.Robot.Pwm == 20, 30);
+        day.Safety.ChooseRestPwm(10);
+        day.Until(() => !day.Safety.Status.FlightOn, 1600);
+        Assert.Equal(["0014", "000A", "0014", "000A"], day.Frames.Where(f => f.Hex.StartsWith("79786B", StringComparison.Ordinal)).Select(f => f.Hex[6..10]));
+        Assert.Equal(10, day.Robot.Pwm);
+        Assert.Throws<ArgumentOutOfRangeException>(() => day.Safety.ChooseRestPwm(15));
     }
 
     /// <summary>"At most 12 falls": the run is over with its twelfth block that broke off.</summary>
