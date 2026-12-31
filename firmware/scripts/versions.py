@@ -50,6 +50,7 @@ VERSIONS = {
     "3.3.0": ("b81cabd", "c0e70fc658059b62c7007135ef3b213d60735ab6e262c120d02cd40ce5198ab3", "29 December 2026"),   # F24: the hold's set 4: every order is taken in its tick; the black box with the gyro's rates and the asked accelerations
     "3.4.0": ("0bc85df", "0ff6b6cef588dcec1391247e5c0b7e926df75235211f49ac486ca4b18feb9b53", None),   # F25: the hold's set 5, on after switch-on: it brakes hard, reads its own lean, ends an arc on its heading; SF-1 is 20 deg front to back while it brakes
     "3.5.0": ("b69804a", "45cd2f9618a6ebb766afb7b26ab286feca298aa0d7c650f4257cf8e60b6b4e1b", "30 December 2026"),   # F26: the hold's set 6, a choice: an arc of a drive follows a plan under a feedback computed from the model, with the tie taken out of it; sets 0 to 5 are 3.4.0's tick for tick
+    "3.6.0": ("259ccb9", "980a8910fa170b6e7ddbac17f10155077c59f9fc9d2f039bbf5d344ca6f45253", None),   # F27: the hold's set 7, on after switch-on: the planned speed follows the room the wheel needs to catch the body (the command up to 7,000 only for a catch), the direction kept through a warming gyro and the hands, an arc waits for the law's speed and a cut one is made up
 }
 # What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
 LAWS = {
