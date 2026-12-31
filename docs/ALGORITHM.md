@@ -451,15 +451,17 @@ plan starts hard so that the lean comes first and gravity does the pushing, limi
 random orders each): 96 of 100 orders done right where set 2 has 60, the motors act within 0.1 s in 98 % (81), 0.08 m/s within 1.0 s in 96 % (52), no fall (1). **Not met**: the motors act within 0.1 s not always, and a robot that rolls the other way needs 0.8 s in the middle, up to 2.1 (the proof's second KNOWN FAIL; the third is the day on the model before, chapter 11). It drives rougher: 11.8 °/s of tipping for 5.0. The table of every rule, with what it protects
 against and what happens without it, is in [the log](firmware/F24-LOG.md). The lab's duel compares sets 2 and 4 with set 1.
 
-**Who answers a shove** (SIMULATED, play, 100 robots shoved to both sides over 0.1 s; `python algorithm/live/shoves.py 100 --worlds play --sets 1,2,4`; of 100: fell / the guard gave the robot to the old law for a second):
+**Who answers a shove** (SIMULATED, play, 100 robots shoved to both sides over 0.1 s; `python algorithm/live/shoves.py 100 --worlds play --sets 1,7,8`; of 100: fell / the guard gave the robot to the old law for a second):
 
 | Sideways, °/s | 30 | 50 | 80 | 100 |
 |---|---|---|---|---|
-| Old law, set 1 | 0 | 0 | 1 | 17 |
-| 3.2.0, set 2 | 0 / 100 | 0 / 100 | 8 / 100 | 44 / 100 |
-| 3.3.0, set 4 | 0 / 3 | 0 / 3 | 4 / 3 | 20 / 4 |
+| Old law, set 1 (3.7.0) | 0 | 0 | 0 | 18 |
+| 3.6.0, set 7 (3.7.0) | 0 / 0 | 0 / 0 | 4 / 0 | 22 / 0 |
+| 3.7.0, set 8 | 0 / 1 | 0 / 1 | 4 / 1 | 17 / 1 |
+| 3.2.0, set 2 (as measured with 3.3.0; no longer in 3.7.0) | 0 / 100 | 0 / 100 | 8 / 100 | 44 / 100 |
+| 3.3.0, set 4 (as measured with 3.3.0; no longer in 3.7.0) | 0 / 3 | 0 / 3 | 4 / 3 | 20 / 4 |
 
-So set 2 is a law for standing and driving, and leaves shoves to the old law; set 4 answers them itself, and bears hard ones no better than the old law does. Front to back none of them falls up to 100 °/s.
+So set 2 was a law for standing and driving, and left shoves to the old law; from set 4 on the algorithm answers them itself, and bears hard ones no better than the old law does. Front to back none of them falls up to 100 °/s.
 
 The rest of this chapter is 3.2.0's:
 
@@ -622,6 +624,80 @@ robot to the old law for a second. Not mended.
 | An arc's wait, and making up a cut arc | up to 1.5 s; the rest is added to the next order |
 | Full circles, turns on the spot, the hold on a straight line, "come home", the purse and the hand-over, the guard | as in the table above |
 | Every stop | all of it; only SF-5's command clause follows the limit |
+
+### 3.7.0: lean as the way to move (set 8, F28; not flown)
+
+**Set 8 is set 7 with another plan, another guard and three small things in its arcs, and it is the set after switch-on** ([CT-57 to CT-62](firmware-spec/03-control.md),
+[F28's log](firmware/F28-LOG.md), `python algorithm/lean_lp.py`, `python algorithm/live/lean.py`). Sets 5 and 7 are 3.6.0's tick for tick; sets 2, 3, 4 and 6 left the
+firmware to make room. SIMULATED throughout; flight 12 is its first flight.
+
+**Flight 11's numbers** (FLOWN, `algorithm/params-flight11.json`): a fall grows at `w = 6.72 /s` (`w² = 45.2`); a count a tick per second of wheel acceleration tips the
+body at `c = 5.34 °/s²`; beyond the belt's play the drive follows its command with `τ = 148 ms`, inside the play (one count wide) with 15 ms.
+
+**A lean is an acceleration.** Front to back the body obeys `q'' = w² q − c v'` (chapter 2). Hold a lean `q₀` still (`q'' = 0`) and
+
+```
+v' = (w² / c) q₀ = 8.47 counts a tick per second for each degree = 0.113 m/s² a degree
+```
+
+So "lean hard and counter with acceleration" is one line of the model, read from right to left: the only way to hold a lean is to speed up under it, and the only
+way to speed up is to lean. Set 7 planned its speed and let the lean follow, about 8° at most and seldom more than 1° on the day. Set 8 plans the lean: every start, stop
+and reversal goes to **10.5°** (1.19 m/s²), bounded only by what fits before the goal, by the room the command has (0.8 of it, less what the speed already takes,
+over the drive's 148 ms) and by the room to catch (CT-54).
+
+**Getting into a lean costs wheel speed the other way.** With `ξ = w q + q'` (how fast it falls over) the body obeys `ξ' = w ξ − c v'`. To come from upright to a
+steady lean `q₀` the wheel has to push the body over first, by speeding up the wrong way; by the integral of the chapter on 3.6.0 the least such step of the command
+is `Δ = w q₀ (1 + w τ) / c`: **2.5 counts a tick (3.3 cm/s) for each degree**, and the same again to stand up at the end. That is the whole reason a hard stop from
+full speed breaks at the wheel-speed stop and not by falling: stopping from 38 counts a tick (0.5 m/s) with 16° of lean first runs the wheel ahead by 40 more, and
+SF-5 stops the robot at 70 for ten ticks. Simulated in a limit run the hard stop holds 14° and breaks at 16 to 18°, 55 of 70 break-offs by SF-5
+([flight 12's plan](firmware/FLIGHT-12.md)).
+
+**Lean times time is bounded by the wheel's range.** Holding `q₀` for `T` seconds changes the wheel's speed by `(w²/c) q₀ T`, and tipping in and out costs `2Δ`; all
+of it must fit between the top speed backward and the top speed forward. For a wheel within 0.64 m/s the one line of algebra gives 0.72 s at 8.6°, 0.33 s at 12.3°
+and nothing beyond 19°. A linear program on the same model finds the best command (`algorithm/lean_lp.py`: the wheel within 0.64 m/s, the command within 7,000 PWM,
+upright and still before and after; it tips in while it already speeds up, which the algebra does not): **0.96 s at 8.6°, 0.57 s at 12.3°, 0.29 s at 17.6°, 0.12 s
+at 23.8°.** The Chief of Staff's figures on `params-flight10.json` were 1.0, 0.6 and 0.3 s and "a moment": confirmed within 0.05 s. With the command held to what
+the wheel's top speed asks for (the algebra's assumption) the program gives 0.82, 0.43 and 0.18 s. Set 8's plan at 10.5° has 0.72 s by the program; **the long
+lean**, from 0.6 m/s backward to 0.45 forward, needs 1.05 m/s at 1.19 m/s²: 0.88 s of lean if the wheel had the range, and simulated it is there after 1.2 s at 8.9°
+(set 7: 2.2 to 2.5 s at 7.2°, in two leans).
+
+**The guard judges the body against the plan** (CT-58). A planned lean of 10° that comes on in 0.3 s tips the body at 30 °/s, and to a guard that counts swings
+about zero that is a swing: on flight 11 the old law took the robot back in 11 of 11 fast legs. Under set 8 the guard reads the observer's rate less the rate the
+plan asks, and counts half swings of that difference that do not die away (each at least 0.8 of the one before, within 0.6 s). SIMULATED, 192 runs a set: taken
+back 51 times under set 7 and 10 under set 8; 4 falls and 1.
+
+**Sideways: what holds a lean in a curve.** Rolling at `v` and turning at `ψ'` the body is pushed outward by `v ψ'`, so sideways
+
+```
+φ'' = w_r² (φ − v ψ' / g) − k_r (A − B)'          w_r² = 61.7 /s², k_r = 0.75 °/s² per unit/s²
+```
+
+with φ in radians inside the bracket. In a steady circle of radius `R`, `ψ' = v / R` and the bracket is zero at `tan φ = v² / (g R)`: **7.3° at 0.5 m/s on 20 cm,
+9.6° on 15 cm, 12° at 0.56 m/s on 15 cm and at 0.65 m/s on 20 cm.** There the lean costs the reaction wheels nothing. One degree beside it costs them `w_r² / k_r =
+82 units/s²` of A − B for as long as it lasts: a second of 4° too much or too little lean is a whole wheel's range. The same degree can be bought by steering:
+1 °/s more turn rate at 0.5 m/s is worth 0.05° of lean, so a degree is 20 °/s, which the body gets from 8 units of A + B, once. And a leaning tyre steers into its
+lean by itself (the fitted cone: 23 °/s for each count a tick at a sine of 1): at 0.5 m/s that alone takes 77 % of gravity's pull away, and from 0.57 m/s on a
+rolling robot would hold its lean with no wheels at all, as a coin does. This is the owner's "roll is caught by A − B and by steering under the fall; a lean is
+held by the curve and its speed, not by the wheels".
+
+**What set 8 has of it is the speed** (CT-59). An arc may lean 12° (11 before), and while it turns it speeds up in proportion to what A − B is paying to hold the
+body, up to 0.61 m/s, and no further once the lean is within 1° of its limit: the faster circle of the same radius leans more by itself, and the wheels are let
+off. SIMULATED, 48 robots: the eight leans 11.6° in the middle of its curves (set 7: 7.3), circles 10.1 to 10.6° (6.6 to 6.8). In a limit run the circle of 20 cm
+leans 7.4 to 7.8° at 0.51 to 0.53 m/s, which is the v²/(gR) of that speed: the wheel-speed stop's reserve bounds the speed, and so the lean. **Steering under the
+fall as one law (the turn rate's reference moved by the roll's error, in the plan of an arc) is not in the chip**: full circles are still the rules', which let the
+lean steer; the planned arcs still hold their turn rate and pay the roll with A − B. It is the next step for circles, with the numbers above.
+
+**What a cut arc leaves** (CT-62) shortens the next arc the other way round, so that a slalom ends where its orders add up to. **The limit run** (CT-60) and **the
+truth, blended in** (CT-61) are in the specification; **the drive at 20 kHz** and what was tried against the command's jumps are in F28's log.
+
+| Still a rule under set 8 (written by hand) | |
+|---|---|
+| The plan's lean | 10.5° front to back, 12° into an arc: the owner's bound for runs that are no limit run is 12 and 12 |
+| A start's share by its length | 0.3 to 1 of the lean, full from 40 cm on |
+| The guard's sizes | 20 °/s front to back, 12 sideways, six half swings that keep 0.8 of their size |
+| An arc's gain of speed | 0.3 counts a tick per second for each unit/s² of A − B, at most 12 |
+| The carry of a cut arc | only into an arc the other way round, at most 120° |
+| Everything in set 7's table, and every stop | as there |
 
 ## 10. Simulated: new beside 3.1.2
 

@@ -17,8 +17,6 @@ enum { ALG_TUNE_FIRM = 0, /* front to back: the answer to lean and tipping */
 
 void  alg_init(void);
 void  alg_start(void);
-bool  alg_tune(uint8_t which, uint8_t per_cent);
-uint8_t alg_tuned(uint8_t which);
 float alg_hum(void);                    /* PWM */
 
 float alg_pitch(float pitch, float rate, float wheel, float plan_speed, float plan_acc, float place, float limit); /* the drive's command, PWM */
@@ -69,5 +67,14 @@ uint8_t alg_shakes(float pitch_rate, float roll_rate, float most, float most_sid
    The same bits, once `swings` were counted. Called every tick. */
 uint8_t alg_swings(float pitch_rate, float roll_rate, float most, float most_sideways, uint8_t swings);
 float alg_shake(int which); /* 0: front to back, 1: sideways; deg/s */
+/* 3.7.0 (F28), set 8: the guard's eye on what the law itself is off by: the observer's rate less the rate the plan's lean changes at. Bit 0 front to back, bit 1
+   sideways: it swings beyond `most`, `swings` half swings in a row of which none is smaller than the one before. Called every tick, after alg_pitch and alg_roll. */
+float alg_acc_per_lean(void); /* 3.7.0: counts a tick per s of planned acceleration that go with a degree of lean: w2 / -c */
+#ifdef ALG_TWO_LAWS
+void alg_law(uint8_t which); /* front to back, 0: the law of 3.2.0 to 3.7.0, computed for a drive of 34 ms; 1: the law for the drive under load, 80 to 148 ms (algorithm/both.py; PC only) */
+uint8_t alg_law_is(void);
+#endif
+uint8_t alg_strays(float most, float most_sideways, uint8_t swings);
+float alg_stray(int which); /* deg/s: the largest rate of the last half swing */
 
 #endif

@@ -106,8 +106,8 @@ static void start(void)
     CHECK_EQ(core_hz, 72e6);
     CHECK_EQ(now_in(FLASH_ACR_ADDR), 0x12);
     CHECK(now_in(RCC_CR) & CR_CSSON);
-    /* PWM: 20 and 10 kHz, duty 0, no complementary output (HW-3) */
-    CHECK(now_in(TIM_ARR(TIM1_BASE)) == 3599 && now_in(TIM_ARR(TIM8_BASE)) == 7199);
+    /* PWM: 20 kHz for all three from 3.7.0 on (the drive's was 10 kHz, and is again by command 6B), duty 0, no complementary output (HW-3) */
+    CHECK(now_in(TIM_ARR(TIM1_BASE)) == 3599 && now_in(TIM_ARR(TIM8_BASE)) == 3599);
     CHECK(now_in(TIM_CCR(TIM1_BASE, 1)) == 0 && now_in(TIM_CCR(TIM1_BASE, 4)) == 0);
     CHECK_EQ(now_in(TIM_CCER(TIM1_BASE)) & 0x0CCCu, 0);
     CHECK(pin_driven(BOARD_FLY_A_PWM_PIN) == 2 && pin_driven(BOARD_DRIVE_PWM_REV_PIN) == 2);
@@ -149,11 +149,11 @@ static void clocks(void)
         const double real = CASES[i].ok ? core_hz / 9.0 * 9.0 : (double)CASES[i].hz;
         CHECK(core_hz == real && core_hz <= 74e6);
         CHECK_EQ(now_in(TIM_ARR(TIM1_BASE)) + 1u, CASES[i].hz / 20000u);
-        CHECK_EQ(now_in(TIM_ARR(TIM8_BASE)) + 1u, CASES[i].hz / 10000u);
+        CHECK_EQ(now_in(TIM_ARR(TIM8_BASE)) + 1u, CASES[i].hz / 20000u);
         const double baud = (double)CASES[i].hz / 2.0 / now_in(USART_BRR(USART2_BASE));
         CHECK(baud > 9600 * 0.99 && baud < 9600 * 1.01);
         /* the motors get the same share of the voltage */
-        const sup_motor_out_t m = {1750, -1750, -3600, true};
+        const sup_motor_out_t m = {1750, -1750, -3600, true, true};
         drive(&m);
         const double share = (double)now_in(TIM_CCR(TIM1_BASE, 1)) / (now_in(TIM_ARR(TIM1_BASE)) + 1u);
         CHECK(share > 0.483 && share < 0.4865);
@@ -219,13 +219,18 @@ static void motors(void)
     sup_boot_t found;
     power_on();
     whole_start(&found);
-    sup_motor_out_t m = {1000, 2000, 3000, true};
+    sup_motor_out_t m = {1000, 2000, 3000, true, true};
     drive(&m);
+    /* 3.7.0: at 20 kHz the drive's period is 3,600 counts: the same share of the voltage is half the count */
+    CHECK(now_in(TIM_ARR(TIM8_BASE)) == 3599 && now_in(TIM_CCR(TIM8_BASE, 1)) == 0 && now_in(TIM_CCR(TIM8_BASE, 2)) == 1500);
+    m.drive_fast = false; /* command 6B with 10: the period and the count follow in the same call, the share stays */
+    drive(&m);
+    CHECK(now_in(TIM_ARR(TIM8_BASE)) == 7199);
     CHECK(pin_driven(BOARD_FLY_ENABLE_PIN) == 0 && pin_driven(BOARD_DRIVE_ENABLE_PIN) == 1);
     CHECK(now_in(TIM_CCR(TIM1_BASE, 1)) == 1000 && now_in(TIM_CCR(TIM1_BASE, 4)) == 2000);
     CHECK(pin_latch(BOARD_FLY_A_DIR_PIN) == 1 && pin_latch(BOARD_FLY_B_DIR_PIN) == 0);
     CHECK(now_in(TIM_CCR(TIM8_BASE, 1)) == 0 && now_in(TIM_CCR(TIM8_BASE, 2)) == 3000); /* positive = backward (HW-5) */
-    m = (sup_motor_out_t){-1000, -2000, -3000, true};
+    m = (sup_motor_out_t){-1000, -2000, -3000, true, false};
     drive(&m);
     CHECK(pin_latch(BOARD_FLY_A_DIR_PIN) == 0 && pin_latch(BOARD_FLY_B_DIR_PIN) == 1);
     CHECK(now_in(TIM_CCR(TIM8_BASE, 1)) == 3000 && now_in(TIM_CCR(TIM8_BASE, 2)) == 0);
@@ -242,9 +247,16 @@ static void motors(void)
         }
     }
     /* beyond the limits: cut off here too */
-    m = (sup_motor_out_t){32767, -32768, 32767, true};
+    m = (sup_motor_out_t){32767, -32768, 32767, true, false};
     drive(&m);
-    CHECK(now_in(TIM_CCR(TIM1_BASE, 1)) == 3500 && now_in(TIM_CCR(TIM1_BASE, 4)) == 3500 && now_in(TIM_CCR(TIM8_BASE, 2)) == 6000);
+    CHECK(now_in(TIM_CCR(TIM1_BASE, 1)) == 3500 && now_in(TIM_CCR(TIM1_BASE, 4)) == 3500 && now_in(TIM_CCR(TIM8_BASE, 2)) == 7000);
+    /* 3.7.0: what the owner approved beyond the law's 6,000 reaches the motor whole (a catch's 7,000, a limit run's plan): until 3.6.0 the driver cut it at 6,000 */
+    m = (sup_motor_out_t){0, 0, 7000, true, true};
+    drive(&m);
+    CHECK(now_in(TIM_ARR(TIM8_BASE)) == 3599 && now_in(TIM_CCR(TIM8_BASE, 2)) == 3500);
+    m = (sup_motor_out_t){0, 0, -6500, true, false};
+    drive(&m);
+    CHECK(now_in(TIM_ARR(TIM8_BASE)) == 7199 && now_in(TIM_CCR(TIM8_BASE, 1)) == 6500 && now_in(TIM_CCR(TIM8_BASE, 2)) == 0);
     /* off: the enables go first, then the duties, whatever the commands say */
     const int from = n_log;
     m.enable = false;
@@ -259,7 +271,7 @@ static void motors(void)
     CHECK(all_off());
     for (uint32_t ch = 1; ch <= 4; ch++) { CHECK(now_in(TIM_CCR(TIM1_BASE, ch)) == 0 && now_in(TIM_CCR(TIM8_BASE, ch)) == 0); }
     /* the safe state takes the pins away from the running timers */
-    m = (sup_motor_out_t){3000, 3000, 3000, true};
+    m = (sup_motor_out_t){3000, 3000, 3000, true, false};
     drive(&m);
     hal_safe_state();
     CHECK(all_off() && pin_driven(BOARD_FLY_A_PWM_PIN) == 0 && pin_driven(BOARD_DRIVE_PWM_REV_PIN) == 0);

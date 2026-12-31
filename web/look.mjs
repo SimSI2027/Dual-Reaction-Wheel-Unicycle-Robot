@@ -747,13 +747,16 @@ try {
     await picture('algorithm-push');
     const who = () => read('who');
     check(/3\.\d+\.\d+: the algorithm has it$/.test(await who()), `it opens with the set that answers by itself: "${await who()}"`);
-    await set('law', 'algorithm');
     await set('size', '50');
     await until('bench.seconds > 1', 20);
     await press('[data-push="1,0"]');
-    check(await until('document.getElementById("who").textContent.endsWith("to the old law")', 5), `with 3.2.0's it says who answers a push: "${await who()}"`);
     await wait(0.4);
+    check((await who()).endsWith('the algorithm has it'), `pushed at 50° a second it answers itself: "${await who()}"`);
+    await set('law', 'old');
+    await until('bench.seconds > 1', 20);
+    check((await who()).endsWith(': the old law'), `and with the old law chosen it says so: "${await who()}"`);
     await picture('algorithm-guard');
+    await set('law', 'leans');
     check(await until('document.getElementById("who").textContent.endsWith("has it")', 10), 'and that the algorithm has it back');
     await press('#weight');
     check(await until('bench.look().balance < 1.5', 5), 'the weight moves its balance point');

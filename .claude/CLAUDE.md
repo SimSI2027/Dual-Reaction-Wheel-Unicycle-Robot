@@ -298,6 +298,27 @@ are about the bike; for the unicycle:
   eight, a circle each way), run B set 7 and set 5 (the slalom under sets 7, 5, 5, 7, then turns and curves), run C the free ride, flown again until the battery no longer arms; each begun "back,
   in the middle, 65 centimetres from either side wall, half a metre in front of the wall behind", every block said aloud and ended with "come home", as many turns left as right, under the rules
   of every flight pattern and of a run in blocks. Flight 11 is flown with 3.6.0 or later; flight 10's patterns stay in the list.
+- **Open firmware 3.7.0, lean, the limit run, and flight 12** (the owner's order F28, 2026-12-30; built in F28, not on the robot until flight 12 writes it; `docs/firmware/F28-LOG.md`).
+  His approvals, word for word, "for 3.7.0 and flights 12 and 13": "LIMIT RUNS only, told by one new frame, RAM only, over at the end of the run: the robot's lean stop at 30 degrees front to back
+  and 25 sideways, the app's stop behind it, planned drive command up to 7,000. Falls are the purpose there. In all other runs the stops stay, but planned lean may go to 12 degrees sideways and 12
+  front to back." "One new frame that tells the robot its true place and heading: RAM only, bounded, blended in smoothly." "The drive's PWM at 20 kHz, and a frame that switches 10 and 20 for a
+  comparison by ear." "Space, wheel-speed and battery stops, 'a fallen robot's motors go off' and the lost link stay exactly as they are." "New behaviour is a new set 8. Sets 5 and 7 stay tick for
+  tick; every other set may go, but keep the old law the guard needs."
+  **How F28 read them** (until the owner says otherwise; decision 80). **The hold's sets are 0, 1, 5, 7 and 8 with 3.7.0**; set 8 leans and is the set after switch-on; the app sends `67 01 08` only
+  after a 3.7.0 or later was read in the same connection, `67 01 07` is flight 11's behaviour again without a write, and to 3.7.0 it sends no set 2, 3, 4 or 6, no `67 00 01`, `03` or `04` and no `68`.
+  **Three new frames**, behind the same experimental setting and after a version 3.7.0 or later was read in the same connection, RAM only:
+  `79 78 69 KK VV` (**the limit run**: `01 VV` the planned lean front to back, 8 to 26°; `02 VV` the lean into an arc, 8 to 22°; `03 VV` a tip on the spot, 5 to 100 tenths of a degree; `00 00` its
+  end) and `79 78 6B 00 0A` and `79 78 6B 00 14` (**the drive's PWM** at 10 and at 20 kHz): only as a step of a flight pattern made for 3.7.0, in a supervised run, with the stick released, while
+  the robot stands between moves. `79 78 6A hi lo` (**the true place and heading**: the top two bits say which part, centimetres ahead, centimetres to the left or tenths of a degree, the rest the
+  signed value, within 1,000 cm and 180.0°): only from the camera tool's reading (`camera/`, heard on the PC's own loopback only), in a supervised run of a pattern made for 3.7.0, while the robot stands with the
+  stick released (no turn, order, drive by distance or way home under way), from a reading at most 0.3 s old and good; three frames, one fix every 3 s at most; the app listens for the tool only when it was started with `--camera`, and the firmware takes at most 20 cm and 15° from a fix
+  and 40 cm and 45° from all fixes of a run. A `69 01`, `69 02` or `6B` that the robot does not confirm (notes 30, 32) is asked again, three times at most; a tip (`69 03`) never. Never `69`, `6A` or `6B` with another argument.
+  **In a limit run** (from `69 01`, `02` or `03` to `69 00 00`, to "come home", to the link's hold, to a direction or to any stop, and at most 3 s longer, until the body is back within 10°) the robot's own lean stop is at 30° front to back and 25° sideways and the app's at 34° and 27°; in
+  every other run the stops are as on flight 11 (the app's 14° and 21°). A stop of the robot in a rung counts as a fall does. Every other stop is as it was.
+  **Flight 12's patterns** (`docs/firmware/FLIGHT-12.md`, `TestPattern.Flight12Day`): run A the best of set 8 (it begins with the same two legs at 20 and at 10 kHz), run B the limit run (six
+  ladders: the hard stop, the slow stop, the long lean, the circle at speed, the tightest circle, the catch; a ladder ends once it broke off twice, the run after twelve break-offs), run C the free
+  ride, leaning by 80 % of what run B held for sure (below a ladder's first rung that broke; front to back the lower of the hard stop's and the long lean's, 12° at most), flown again until the battery no longer arms; each begun at the rear centre, every block said aloud and ended with "come home", under the rules of every
+  flight pattern and of a run in blocks. Flight 12 is flown with 3.7.0 or later; flight 11's patterns stay in the list.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.

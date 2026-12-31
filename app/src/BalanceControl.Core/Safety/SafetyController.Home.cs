@@ -149,6 +149,7 @@ public sealed partial class SafetyController
         if (send is not null)
         {
             _home = home with { Sends = home.Sends + 1, At = now };
+            LimitOverLocked(now); // 3.7.0: the way home ends a limit run
         }
 
         return send;

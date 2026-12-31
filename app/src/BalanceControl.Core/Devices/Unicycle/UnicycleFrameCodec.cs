@@ -119,13 +119,109 @@ public static class UnicycleFrameCodec
         .. Enumerable.Range(0, LabPrograms + 1).Select(p => Command(string.Create(CultureInfo.InvariantCulture, $"lab_{p}"), DriveCommand.LabProgram(p), 0x67)),
         .. Enumerable.Range(0, HoldSets).Select(s => Command(string.Create(CultureInfo.InvariantCulture, $"hold_set_{s}"), DriveCommand.HoldSet(s), 0x67)),
         .. ArcRadii.Select(cm => Command(string.Create(CultureInfo.InvariantCulture, $"arc_radius_{cm}"), DriveCommand.ArcRadius(cm), 0x67)),
+
+        // The owner's approval F28 (2026-12-30), from 3.7.0 on: the drive's PWM at 10 or 20 kHz (6B), "a frame that switches 10 and 20 for a comparison by ear".
+        PwmFrame(10), PwmFrame(20),
     ];
+
+    private static UnicycleFrame PwmFrame(int kHz)
+    {
+        byte[] body = [0x6B, 0x00, (byte)kHz];
+        return new UnicycleFrame(string.Create(CultureInfo.InvariantCulture, $"pwm_{kHz}"), DriveCommand.Pwm(kHz), [0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]);
+    }
 
     /// <summary>The lab's programs (firmware-spec PR-27): 1 the sets and the pushes, 2 the pushes and the random orders, 3 the sets, 4 the random orders.</summary>
     public const int LabPrograms = 4;
 
     /// <summary>The sets of the standing wheel's hold that the firmware has (CT-40).</summary>
-    public const int HoldSets = 8;
+    public const int HoldSets = 9;
+
+    /// <summary>The limit run's bounds (firmware-spec PR-33), as the firmware holds them: the planned lean front to back and into an arc in degrees, a tip on the spot in tenths.</summary>
+    public const int LimitPitchLeast = 8;
+
+    /// <inheritdoc cref="LimitPitchLeast"/>
+    public const int LimitPitchMost = 26;
+
+    /// <inheritdoc cref="LimitPitchLeast"/>
+    public const int LimitRollLeast = 8;
+
+    /// <inheritdoc cref="LimitPitchLeast"/>
+    public const int LimitRollMost = 22;
+
+    /// <inheritdoc cref="LimitPitchLeast"/>
+    public const int LimitTipLeast = 5;
+
+    /// <inheritdoc cref="LimitPitchLeast"/>
+    public const int LimitTipMost = 100;
+
+    /// <summary>The true place's bounds (firmware-spec PR-34): cm from home either way, and tenths of a degree.</summary>
+    public const int TruthFar = 1000;
+
+    /// <inheritdoc cref="TruthFar"/>
+    public const int TruthTurn = 1800;
+
+    /// <summary>
+    /// Command 69 (open firmware 3.7.0 on; the owner's approval F28, 2026-12-30): "LIMIT RUNS only, told by one new frame, RAM only, over at the end of the run".
+    /// 00 00 ends it; 01 the planned lean front to back; 02 the lean into an arc; 03 a tip on the spot. Null for anything outside the firmware's own bounds.
+    /// </summary>
+    private static UnicycleFrame? LimitFrame(DriveCommand command)
+    {
+        if (command.Kind != CommandKind.Lab || (command.Argument >> 16) != 2)
+        {
+            return null;
+        }
+
+        var (what, value) = ((command.Argument >> 8) & 0xFF, command.Argument & 0xFF);
+        var allowed = what switch
+        {
+            0 => value == 0,
+            1 => value is >= LimitPitchLeast and <= LimitPitchMost,
+            2 => value is >= LimitRollLeast and <= LimitRollMost,
+            3 => value is >= LimitTipLeast and <= LimitTipMost,
+            _ => false,
+        };
+        if (!allowed)
+        {
+            return null;
+        }
+
+        byte[] body = [0x69, (byte)what, (byte)value];
+        return new UnicycleFrame("limit", command, [0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]);
+    }
+
+    /// <summary>Exactly a frame of <see cref="LimitFrame"/>: built again from what it says and compared.</summary>
+    private static bool IsLimitFrame(ReadOnlySpan<byte> frame) =>
+        frame.Length == 8 && frame[2] == 0x69 && LimitFrame(DriveCommand.Limit(frame[3], frame[4])) is { } expected && frame.SequenceEqual(expected.Bytes.ToArray());
+
+    /// <summary>The fourteen signed bits of a part of the true place, as a number.</summary>
+    private static int TruthValue(int argument) => ((argument & 0x3FFF) ^ 0x2000) - 0x2000;
+
+    /// <summary>
+    /// Command 6A (open firmware 3.7.0 on; the owner's approval F28): "One new frame that tells the robot its true place and heading: RAM only, bounded".
+    /// The top two bits say which part, the other fourteen its value. Null for a fourth part, a place beyond 10 m or a heading beyond 180°.
+    /// </summary>
+    private static UnicycleFrame? TruthFrame(DriveCommand command)
+    {
+        if (command.Kind != CommandKind.Lab || (command.Argument >> 16) != 3)
+        {
+            return null;
+        }
+
+        var (which, value) = ((command.Argument >> 14) & 3, TruthValue(command.Argument));
+        if (which > 2 || Math.Abs(value) > (which == 2 ? TruthTurn : TruthFar))
+        {
+            return null;
+        }
+
+        var argument = (which << 14) | (value & 0x3FFF);
+        byte[] body = [0x6A, (byte)(argument >> 8), (byte)argument];
+        return new UnicycleFrame("truth", command, [0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]);
+    }
+
+    /// <summary>Exactly a frame of <see cref="TruthFrame"/>: built again from what it says and compared.</summary>
+    private static bool IsTruthFrame(ReadOnlySpan<byte> frame) =>
+        frame.Length == 8 && frame[2] == 0x6A && TruthFrame(DriveCommand.Truth(frame[3] >> 6, TruthValue((frame[3] << 8) | frame[4]))) is { } expected
+        && frame.SequenceEqual(expected.Bytes.ToArray());
 
     /// <summary>The algorithm's numbers that command 68 names (firmware-spec PR-28): the answer to lean and tipping front to back, to the wheel's speed and place, to lean and tipping sideways, the hum's size.</summary>
     public const int AlgorithmNumbers = 4;
@@ -242,7 +338,7 @@ public static class UnicycleFrameCodec
     public static UnicycleFrame Find(DriveCommand command) =>
         Frames.FirstOrDefault(f => f.Command == command) ?? BeltFrame(command)
         ?? (command.Kind == CommandKind.GyroScale ? ScaleFrame(new GyroScale(command.Argument >> 8, (sbyte)command.Argument)) : null)
-        ?? NumberFrame(command)
+        ?? NumberFrame(command) ?? LimitFrame(command) ?? TruthFrame(command)
         ?? throw new InvalidOperationException($"The unicycle has no frame for {command}.");
 
     /// <summary>Null only for the exact bytes of one of <see cref="Frames"/>.</summary>
@@ -261,7 +357,7 @@ public static class UnicycleFrameCodec
             return IsBeltFrame(frame) ? null : ParameterFrame;
         }
 
-        if (frame.Length > 1 && frame[0] == 0x79 && frame[1] == 0x78 && (IsScaleFrame(frame) || IsNumberFrame(frame)))
+        if (frame.Length > 1 && frame[0] == 0x79 && frame[1] == 0x78 && (IsScaleFrame(frame) || IsNumberFrame(frame) || IsLimitFrame(frame) || IsTruthFrame(frame)))
         {
             return null;
         }

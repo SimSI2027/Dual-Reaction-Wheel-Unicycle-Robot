@@ -121,6 +121,97 @@ FLIGHT11 = {
 }
 
 
+# ---- Flight 12, the breaking point (F28, firmware 3.7.0; docs/firmware/FLIGHT-12.md). The app's: TestPattern.cs, Flight12Day. Every run begins at the rear centre. ----
+# Run A: the best of set 8 at speed (it begins with the drive's sound at 20 and at 10 kHz). Run B, the limit run: five ladders, each rung a block of its own that
+# tells its limit (command 69), does its trick, ends the limit and comes home; in the app a ladder ends once it broke off twice. Run C: the free ride, leaning at
+# 80 % of what B held (here: of what the simulated ladders held in 9 of 10 robots).
+def limit(what: int, value: int) -> dict:
+    return {"limit": (what, value)}
+
+
+FREE = limit(0, 0)
+SET = 8
+
+
+def rung(name: str, turns: int, drives: int, *moves: dict) -> list[dict]:
+    return [{"mark": name}, {"stand": 2}, law(turns, drives), {"hold": SET}, {"radius": 0}, *moves, {"rolled": 1}, FREE, {"home": 1}]
+
+
+STOP_12 = [roll(32, 1.6), roll(-10, 1.0)]                                          # full speed, then the order to go back
+LONG_12 = [roll(32, 2.4), {"rolled": 1}, roll(-28, 1.5), roll(14, 1.6)]            # out, back at full speed, and in the middle of that the order forward: one long lean
+CIRCLE_12 = [roll(6, 0.3), {"arc": 360}]                                             # (after a step ahead: a circle that is cut rolls out backwards too, and the wall behind is 50 cm away)
+AHEAD_12 = {"dist": 6}
+# The gate after part 4: a stop that fails ends at the wheel-speed stop rolling backwards at 0.7 to 0.86 m/s, 60 to 84 cm behind where it began, and the wall behind
+# the start is 50 cm away. So every rung of a stop begins 62 cm ahead, and its limit is told there, standing.
+BACK_12 = {"dist": 12}
+# What breaks a hard stop from full speed is the wheel's own speed (SF-5: 52 counts a tick for half a second, 70 for a twentieth): to lean back the wheel first runs
+# ahead, by about 2.5 counts a tick for each degree. So the stop is also flown from a slow roll (driving law 2, 0.33 m/s), where the wheel has room for more lean.
+LADDERS = {
+    "the hard stop": [(f"{v} degrees", rung(f"the hard stop, {v} degrees", 1, 3, BACK_12, limit(1, v), *STOP_12)) for v in (12, 14, 16, 18)],
+    "the slow stop": [(f"{v} degrees", rung(f"the slow stop, {v} degrees", 1, 2, BACK_12, limit(1, v), *STOP_12)) for v in (14, 17, 20, 23, 26)],
+    "the long lean": [(f"{v} degrees", rung(f"the long lean, {v} degrees", 1, 3, limit(1, v), *LONG_12)) for v in (12, 14, 16, 18, 20)],
+    "the circle at speed": [(f"{v} degrees", rung(f"the circle at speed, {v} degrees", 1, 3, AHEAD_12, {"radius": 20}, limit(2, v), *CIRCLE_12)) for v in (8, 10, 11)],
+    "the tightest circle": [(f"{r} cm", rung(f"the tightest circle, {r} centimetres", 1, 3, *mirror([AHEAD_12, {"radius": r}, limit(2, v), *CIRCLE_12])))
+                            for r, v in ((15, 14), (12, 18))],     # (to the right: the ladder before it turns left; the lean is the speed's, and the wheel-speed stop bounds that)
+    "the catch": [(f"{v / 10:.0f} degrees", rung(f"the catch, {v / 10:.0f} degrees", 1, 1, limit(3, v), {"stand": 3}, limit(3, v), {"stand": 3})) for v in (30, 40, 50, 60, 70, 80, 100)],
+}
+SOUND_12 = [roll(16, 1.4), {"rolled": 1}, roll(-16, 1.4), {"rolled": 1}]
+# A curve of 90 deg at 0.5 m/s rolls out 60 to 70 cm to its side (simulated), and the landing has 65: a step of 21 cm to the other side first.
+CURVES_12 = [x for r in (20, 15) for x in ({"turn": -90}, {"dist": 4}, {"turn": 90}, {"radius": r}, roll(6, 0.5), {"arc": 90}, *HOME)]
+CIRCLES_12 = [x for r in (20, 15) for x in (AHEAD_12, {"radius": r}, *CIRCLE_12, *HOME)]
+# (to the right a circle rolls out further than to the left, 63 cm for nine robots in ten where the landing has 65: a step of 10 cm to the left first)
+CIRCLES_12_R = [x for r in (20, 15) for x in ({"turn": 90}, {"dist": 2}, {"turn": -90}, *mirror([AHEAD_12, {"radius": r}, *CIRCLE_12]), *HOME)]
+SPIRAL_12 = [{"dist": 8}, {"radius": 20}, roll(8, 0.3), {"arc": 360, "more": True}, {"arc": 360}, *HOME]      # two circles as one arc: it gets faster round them, and leans more
+# The ride (the gate): its circle begins 16 cm to the other side (mirrored with the ride: the second ride left the landing to the right in 9 of 32), its stop 62 cm ahead.
+RIDE_12 = [roll(28, 1.6), {"rolled": 1}, roll(-28, 1.6), *HOME, *SLALOM_L, {"turn": 360}, {"turn": -90}, {"dist": 3}, {"turn": 90}, AHEAD_12, {"radius": 20}, *CIRCLE_12, *HOME,
+           BACK_12, *STOP_12, *HOME, *LONG_12, *HOME]
+
+
+def told(limits: list[dict], steps: list[dict]) -> list[dict]:
+    """The limits at the beginning and again after every "come home" but the last: the way home ends a limit run (3.7.0, the gate)."""
+    last = max(k for k, x in enumerate(steps) if "home" in x)
+    return [*limits, *[y for k, x in enumerate(steps) for y in ((x, *limits) if "home" in x and k != last else (x,))]]
+
+
+def flight12(held: tuple[int, int] = (0, 0)) -> dict:
+    """held: the degrees run C leans by front to back and into an arc (0: no limit is told, as when run B held nothing)."""
+    limits = [limit(1, held[0])] if held[0] else []
+    limits += [limit(2, held[1])] if held[1] else []
+    return {
+        "A: the best of set 8": [{"stand": 2}, *block("the sound at 20 kilohertz", 1, 3, SET, {"pwm": 20}, *SOUND_12), *block("the sound at 10 kilohertz", 1, 3, SET, {"pwm": 10}, *SOUND_12),
+                                 *block("hard stops", 1, 3, SET, {"pwm": 20}, *[x for _ in range(3) for x in (*STOP_12, *HOME)]), *block("the long lean", 1, 3, SET, *LONG_12, *HOME, *LONG_12),
+                                 *block("the slalom", 2, 3, SET, *SLALOM_L, *SLALOM_L), *block("tight curves", 2, 3, SET, *CURVES_12, *mirror(CURVES_12)), *block("turns on the spot", 3, 1, SET, *SPOT),
+                                 *block("circles to the left", 1, 3, SET, *CIRCLES_12), *block("circles to the right", 1, 3, SET, *CIRCLES_12_R),
+                                 *block("the spiral", 1, 3, SET, *SPIRAL_12, {"turn": 90}, {"dist": 4}, {"turn": -90}, *mirror(SPIRAL_12)), {"stand": 1}],   # (to the right it rolls out 70 to 80 cm: a step to the left first)
+        "B: the limit run": [{"stand": 2}, *[x for rungs in LADDERS.values() for _, steps in rungs for x in steps], {"stand": 1}],
+        "C: the free ride": [{"stand": 2}, *[x for k in range(2) for x in (*block("the ride", 2, 3, SET, *told(limits, RIDE_12 if k % 2 == 0 else mirror(RIDE_12))),
+                                                                              *(block("turns on the spot", 3, 1, SET, *SPOT) if k < 1 else []))], {"stand": 1}],
+    }
+
+
+def ladders(worlds: str, robots: int, only: list[str] | None) -> int:
+    """Each rung by itself, from switch-on and one drive out and back (in which the robot learns its own lean): how many of the robots it breaks."""
+    import os
+
+    os.environ["FLY_RUN_S"] = "720"
+    import fly
+    from monte_carlo import fwcore
+
+    library = str(fwcore.build(fwcore.FW / "build" / "model-day"))
+    first = [{"stand": 3}, law(1, 3), {"hold": SET}, {"dist": 16}, {"dist": -16}]
+    table = {f"{ladder}: {name}": [*first, *steps, {"stand": 1}] for ladder, rungs in LADDERS.items() if not only or any(x in ladder for x in only) for name, steps in rungs}
+    for world in worlds.split(","):
+        rows = fly.fly(table, library, world, robots)
+        print(f"== {world}, SIMULATED, {robots} robots, set {SET}: each rung by itself. A ladder ends in the app once it broke off twice.")
+        for name in table:
+            r = [x for x in rows if x["pattern"] == name]
+            room = np.array([x["room"] for x in r])
+            print(f"{name:42s} fell {sum(x['fell'] for x in r):2d} of {len(r)}, whole {sum(x['how'] == 'whole' for x in r):2d}; leans {fly.mid([x['lean'] for x in r])} deg sideways (most {max(x['lean'] for x in r):.1f}), "
+                  f"{fly.mid([x['tips'] for x in r])} front to back (most {max(x['tips'] for x in r):.1f}); top {fly.mid([x['top'] for x in r], 2)} m/s; wheels {fly.mid([x['wheels'] for x in r], 0)}; "
+                  f"floor {room[:, 1].max():.0f} ahead, {-room[:, 0].min():.0f} behind, {room[:, 3].max():.0f} left, {-room[:, 2].min():.0f} right")
+    return 0
+
+
 def flight10(worlds: str, robots: int, only: list[str] | None, wrong: bool, table: dict | None = None, hold: int | None = None) -> int:
     import os
 
@@ -172,9 +263,15 @@ def main() -> int:
     ap.add_argument("--wrong", action="store_true", help="say what was wrong in each run")
     ap.add_argument("--flight10", action="store_true", help="flight 10's three long runs in place of flight 9's day")
     ap.add_argument("--flight11", action="store_true", help="flight 11's three long runs (3.6.0, set 7)")
+    ap.add_argument("--flight12", action="store_true", help="flight 12's three long runs (3.7.0, set 8)")
+    ap.add_argument("--ladders", action="store_true", help="flight 12's ladders, each rung by itself: where it breaks")
+    ap.add_argument("--held", default="0,0", help="flight 12, run C: the degrees it leans by front to back and into an arc (80 %% of what run B held)")
     args = ap.parse_args()
-    if args.flight10 or args.flight11:
-        return flight10(args.world, args.robots, args.only, args.wrong, FLIGHT11 if args.flight11 else None, args.hold)
+    if args.ladders:
+        return ladders(args.world, args.robots, args.only)
+    if args.flight10 or args.flight11 or args.flight12:
+        held = tuple(int(x) for x in args.held.split(","))
+        return flight10(args.world, args.robots, args.only, args.wrong, flight12(held) if args.flight12 else FLIGHT11 if args.flight11 else None, args.hold)
 
     import fly
     from monte_carlo import fwcore

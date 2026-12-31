@@ -264,8 +264,8 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
     const int32_t tips = angle_diff_cd(in->pitch_cd, in->zero_pitch_cd); /* positive: forward, as the drive wheel's speed */
     const bool brakes = s->phase == SF_PHASE_RUNNING && s->t >= SF1_BRAKE_FROM && ((tips < 0 && in->drive >= SF1_BRAKE_DRIVE) || (tips > 0 && in->drive <= -SF1_BRAKE_DRIVE));
     bool tilt = in_a_row(&s->n_tilt,
-                         abs32(in->roll_cd - in->zero_roll_cd - s->balance_cd) > SF1_TILT_CD
-                             || abs32(tips) > (brakes ? SF1_BRAKE_CD : SF1_TILT_CD),
+                         abs32(in->roll_cd - in->zero_roll_cd - s->balance_cd) > (in->limit_run ? SF1_LIMIT_ROLL_CD : SF1_TILT_CD)
+                             || abs32(tips) > (in->limit_run ? SF1_LIMIT_PITCH_CD : brakes ? SF1_BRAKE_CD : SF1_TILT_CD), /* 3.7.0: a limit run has its own */
                          SF1_TICKS);
     bool starting = s->phase == SF_PHASE_STARTING;
     bool held = held_start(s, in);

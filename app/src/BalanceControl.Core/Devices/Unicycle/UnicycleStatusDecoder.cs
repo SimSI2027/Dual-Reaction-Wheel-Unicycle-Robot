@@ -46,9 +46,18 @@ public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder
     private bool _damageTold; // one cut in the stream may look like several damaged frames: it is told once
     private (int Every, int Step)? _last;
     private bool _stepFromBase;
+    private volatile bool _wide; // the firmware is 3.7.0 or later: its data frames have the leans in steps of 0.02°. Never taken back in a connection (the gate, F28)
 
     [GeneratedRegex(@"A:(-?\d+\.\d)B:(-?\d+\.\d)C:(-?\d+\.\d{1,2})VD:(-?\d{1,5})E:(-?\d{1,5})F:(-?\d{1,5})G(-?\d{1,6})H(-?\d{1,6})I(-?\d{1,6})J(-?\d{1,6})K(-?\d{1,6})$")]
     private static partial Regex Line();
+
+    public void Knows(FirmwareInfo? firmware)
+    {
+        if (firmware is { IsOpen: true, Version: >= UnicycleFirmware.FirstWithLean })
+        {
+            _wide = true;
+        }
+    }
 
     public IReadOnlyList<TelemetryPacket> Decode(ReadOnlySpan<byte> data)
     {
@@ -91,7 +100,7 @@ public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder
 
         var bytes = _frame.ToArray();
         _frame.Clear();
-        if (UnicycleFastData.Decode(bytes) is { } frame)
+        if (UnicycleFastData.Decode(bytes, _wide) is { } frame)
         {
             (_framesSeen, _damageTold) = (true, false);
             packets.Add(Placed(frame));
@@ -138,6 +147,14 @@ public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder
             _synced = true;
             _afterDamage = false;
             Add(packets, match);
+
+            // The fourth page has the version as its third number. Page 2 can show 200 there (100 to 300) and once cleared this until page 4 came round again:
+            // after a gap in the link that the app rides out no page is turned, and the leans of a limit run were read at half. So a line only ever raises it,
+            // and the monitor says what the controller holds (Knows).
+            if (int.TryParse(match.Groups[9].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var third) && UnicycleFirmware.IsOpenVersion(third) && third >= UnicycleFirmware.FirstWithLean)
+            {
+                _wide = true;
+            }
         }
     }
 

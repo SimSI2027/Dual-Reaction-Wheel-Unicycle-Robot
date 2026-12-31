@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          360u   /* 3.6.0, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
+#define FW_VERSION          370u   /* 3.7.0, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
                                       robot's own program, which shows no version there.) */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
@@ -95,6 +95,10 @@ typedef enum {
 #define SF1_BRAKE_CD          2000   /* front to back, while the drive wheel rolls at SF1_BRAKE_DRIVE or more against the lean, and the run is past its start */
 #define SF1_BRAKE_DRIVE       3      /* counts a tick: 0.04 m/s */
 #define SF1_BRAKE_FROM        200    /* ticks since the motors came on: a body that tips as they come on is no brake (the data pack's u9b-00: R1) */
+/* 3.7.0 (the owner's approval, F28, 2026-12-30: "LIMIT RUNS only, told by one new frame, RAM only, over at the end of the run: the robot's lean stop at 30 degrees front to
+ * back and 25 sideways"). In a limit run (command 69) the robot is to find where it can no longer catch itself: beyond these it has fallen, and its motors go off as ever. */
+#define SF1_LIMIT_PITCH_CD    3000
+#define SF1_LIMIT_ROLL_CD     2500
 /* SF-2 battery. */
 #define SF2_STOP_MV           22200
 #define SF2_TICKS             1000

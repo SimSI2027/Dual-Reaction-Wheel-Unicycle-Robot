@@ -272,7 +272,7 @@ if (alone) {
       bench.run(1000);
       fell += bench.over;
     }
-    check(kept === { 1: 0, 2: 0, 4: 10 }[set] && told === 10, `who has the robot after a push, as the firmware notes it: the algorithm keeps it in ${kept} of 10`);
+    check(kept === { 1: 0, 8: 10 }[set] && told === 10, `who has the robot after a push, as the firmware notes it: the algorithm keeps it in ${kept} of 10`);
     check(stood === 10 && far < 8 && fell === 10 && Math.abs(found / 10 + 1) < 0.25, `the algorithm's page, set ${set} (${name}): ${stood} of 10 bear a push of 50 deg/s and lean ${far.toFixed(1)} deg at most, ${fell} of 10 fall at 130, and the observer finds ${(-found / 10).toFixed(2)} of a weight's 1.00 deg in 10 s`);
   }
 }

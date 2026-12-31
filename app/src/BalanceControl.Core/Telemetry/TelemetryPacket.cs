@@ -151,6 +151,21 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     /// <summary>3.2.0: one of the algorithm's numbers was set: which (<see cref="A"/>, 0 to 3) and its per cent of the computed value (<see cref="B"/>, 70 to 130).</summary>
     public const int Tuned = 28;
 
+    /// <summary>3.4.0: it has read its own lean for an acceleration: per cent of the computed lean it plans with now (<see cref="A"/>).</summary>
+    public const int Leans = 29;
+
+    /// <summary>3.7.0: a limit run was told (command 69): what (<see cref="A"/>: 0 its end, 1 the lean front to back, 2 into an arc, 3 a tip) and its value (<see cref="B"/>; the tip in 0.1°, signed).</summary>
+    public const int LimitTold = 30;
+
+    /// <summary>3.7.0: a true place and heading was taken (command 6A): mm it moves home by (<see cref="A"/>) and 0.1° it turns home's direction (<see cref="B"/>), after the bounds.</summary>
+    public const int TruthTaken = 31;
+
+    /// <summary>3.7.0: the drive's PWM rate was told (command 6B): kHz (<see cref="A"/>), and 1 if that changed it (<see cref="B"/>).</summary>
+    public const int PwmChosen = 32;
+
+    /// <summary>3.7.0: the gyro's zero about the vertical in use (<see cref="A"/>, 0.001 °/s) and the sensor's temperature (<see cref="B"/>, 0.01 °C): 2 s after a start and every 30 s.</summary>
+    public const int GyroZero = 33;
+
     public const int EndedTurn = 1;
     public const int EndedDrive = 2;
     public const int EndedWayHome = 4;
@@ -181,6 +196,12 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         LabSure when B <= 0 => string.Create(CultureInfo.CurrentCulture, $"The lab: set 1 stays; the algorithm was {Math.Abs(A) / 10.0:0.0} points {(A <= 0 ? "behind" : "ahead")}."),
         LabSure => string.Create(CultureInfo.CurrentCulture, $"The lab: the winner leads by {A / 10.0:0.0} points, {B / 10.0:0.0} times its scatter."),
         Tuned => string.Create(CultureInfo.CurrentCulture, $"The algorithm's number {A} ({TunedName(A)}) is at {B} per cent of the computed value."),
+        LimitTold when A == 0 => "The limit run is over.",
+        LimitTold when A == 3 => string.Create(CultureInfo.CurrentCulture, $"Limit run: a tip of {Math.Abs(B) / 10.0:0.0}° to the {(B < 0 ? "right" : "left")}."),
+        LimitTold => string.Create(CultureInfo.CurrentCulture, $"Limit run: it may lean {B}° {(A == 1 ? "front to back" : "into an arc")}."),
+        TruthTaken => string.Create(CultureInfo.CurrentCulture, $"The true place: home moves by {A / 10.0:0.0} cm and turns by {B / 10.0:0.0}°."),
+        PwmChosen => string.Create(CultureInfo.CurrentCulture, $"The drive's PWM is at {A} kHz."),
+        GyroZero => string.Create(CultureInfo.CurrentCulture, $"The gyro's zero about the vertical is {A / 1000.0:0.000} °/s at {B / 100.0:0.0} °C."),
         _ => $"{char.ToUpperInvariant(Text[0])}{Text[1..]}.",
     };
 
@@ -219,6 +240,11 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         LabPair => "the lab: a pair is over",
         LabSure => "the lab: how sure the winner is",
         Tuned => "one of the algorithm's numbers",
+        Leans => "its own lean for an acceleration",
+        LimitTold => "a limit run was told",
+        TruthTaken => "a true place was taken",
+        PwmChosen => "the drive's PWM rate",
+        GyroZero => "the gyro's zero and its temperature",
         Gone => "drive by distance over",
         Held => "touched from the side",
         Learnt => "sensor's misfit learnt",

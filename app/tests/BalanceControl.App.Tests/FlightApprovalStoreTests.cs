@@ -72,8 +72,10 @@ public sealed class FlightApprovalStoreTests : IDisposable
     {
         Assert.Equal(TestPattern.FlightDay, TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).List);
         Assert.Equal(TestPattern.FlightDay.Skip(1), TestPattern.FlightFrom(TestPattern.FlightDay[1].Name).List);
-        Assert.Equal(TestPattern.Flight11Day, TestPattern.FlightDay); // flight 11's three long runs are the day
-        Assert.All(TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).Again, p => Assert.Same(TestPattern.Flight11FreeRide, p)); // the free ride until the battery is low
+        Assert.Equal(TestPattern.Flight12Day, TestPattern.FlightDay); // flight 12's three runs are the day
+        Assert.All(TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).Again, p => Assert.Same(TestPattern.Flight12FreeRide, p)); // the free ride until the battery is low
+        Assert.Equal(TestPattern.Flight11Day, TestPattern.FlightFrom(TestPattern.Flight11Day[0].Name).List); // flight 11's stay, with their free ride after them
+        Assert.All(TestPattern.FlightFrom(TestPattern.Flight11Day[0].Name).Again, p => Assert.Same(TestPattern.Flight11FreeRide, p));
         var nine = TestPattern.FlightFrom(TestPattern.Flight9Day[1].Name); // flight 9's eight stay
         Assert.Equal(TestPattern.Flight9Day.Skip(1), nine.List);
         Assert.All(nine.Again.Select((p, i) => (p, i)), x => Assert.Equal(TestPattern.Flight9Wild[x.i % 5], x.p));

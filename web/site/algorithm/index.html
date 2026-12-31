@@ -35,7 +35,7 @@
         </div>
         <label class="slide">How hard <input id="size" type="range" min="10" max="120" step="5" value="50"><output id="size-says"></output></label>
         <div class="row">
-          <label>Law <select id="law"><option value="answers">The algorithm of 3.3.0</option><option value="algorithm">The algorithm of 3.2.0</option><option value="old">The old law, as flown</option></select></label>
+          <label>Law <select id="law"><option value="leans">The algorithm of 3.7.0</option><option value="old">The old law, as flown</option></select></label>
           <label>Time <select id="pace"><option value="1">Real</option><option value="0.25">A quarter</option><option value="0.05">A twentieth</option></select></label>
           <button id="weight" aria-pressed="false">Hang a weight on its left</button>
           <label class="tick"><input id="larger" type="checkbox" checked> Draw leans four times larger</label>
@@ -46,7 +46,7 @@
     <div class="cards">
       <div><h3>The observer</h3><p>The dotted lines are what it believes. Hang the weight on: the robot now balances 1° further to the right, no sensor says so, and the lowest plot shows the observer finding most of it within two seconds.</p></div>
       <div><h3>The law</h3><p class="equation">u = u<sub>ref</sub> − K (x̂ − x<sub>ref</sub>)</p><p>The third plot takes the drive's command apart: so much for the lean, so much for how fast it tips, the rest for the wheel's speed and place. K is computed from the model, not tried out.</p></div>
-      <div><h3>Where it ends</h3><p>Of 100 sideways shoves of 80° a second, at robots up to 20 % off, 4 end on the floor with the algorithm of 3.3.0 and 1 with the old law; at 100° a second 20 and 17. So it bears hard shoves no better than the old one. The algorithm of 3.2.0 gives most shoves from 30° a second on to the old law, for a second: the plots are shaded then.</p></div>
+      <div><h3>Where it ends</h3><p>Of 100 sideways shoves of 80° a second, at robots up to 20 % off, 4 end on the floor with the algorithm of 3.7.0 and none with the old law; at 100° a second 17 and 18. So it bears hard shoves no better than the old one. It answers them itself: a guard gives 1 shove in 100 to the old law, for a second, and the plots are shaded then. Until 3.2.0 that was every shove from 30° a second on.</p></div>
     </div>
   </section>
 

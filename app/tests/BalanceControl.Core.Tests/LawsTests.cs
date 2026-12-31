@@ -340,7 +340,11 @@ public sealed class LawsTests
                 PatternAction.Kept or PatternAction.Rolled => step.Amount == 0 && step.For == TimeSpan.Zero,
                 PatternAction.Radius => UnicycleFrameCodec.ArcRadii.Contains(step.Amount),
                 PatternAction.Roll => Math.Abs(step.Amount) is >= 1 and <= UnicycleFrameCodec.MostQuarters && step.For <= TimeSpan.FromSeconds(3), // 3.3.0 (F24): back as well, and as a new order in the middle of a drive
-                PatternAction.Hold => step.Amount is 2 or 4 or 5 or 6 or 7, // (3.4.0, F25: the set that rides; 3.5.0, F26: its arcs under the law; 3.6.0, F27: room to catch itself)
+                PatternAction.Hold => step.Amount is 2 or 4 or 5 or 6 or 7 or 8, // (3.4.0, F25: the set that rides; 3.5.0, F26: its arcs under the law; 3.6.0, F27: room to catch itself; 3.7.0, F28: the set that leans)
+                // 3.7.0, the owner's approval F28: a limit run's lean (front to back 8 to 26 deg, into an arc 8 to 22, a tip of 0.5 to 10 deg), its end, or 80 % of what a ladder held
+                PatternAction.Limit => step.For == TimeSpan.Zero && (step.OfLadder is not null ? step.Amount is 0x100 or 0x200 : step.Amount == 0
+                    || UnicycleFrameCodec.ForbiddenReason(UnicycleFrameCodec.Find(BalanceControl.Core.Protocol.DriveCommand.Limit(step.Amount >> 8, step.Amount & 0xFF)).Bytes.ToArray()) is null),
+                PatternAction.Pwm => step.Amount is 10 or 20 && step.For == TimeSpan.Zero, // ... and the drive's PWM, "for a comparison by ear"
                 PatternAction.Push => step.Amount == 0 && step.For <= TimeSpan.FromSeconds(1),
                 PatternAction.Arc => UnicycleFrameCodec.Turns.Contains(step.Amount) || UnicycleFrameCodec.PatternTurns.Contains(step.Amount),
                 _ => step.For > TimeSpan.Zero,

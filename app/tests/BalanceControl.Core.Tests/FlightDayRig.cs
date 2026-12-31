@@ -68,7 +68,7 @@ internal sealed class FlightDayRig : IDisposable
         {
             Said.Add(cue.Text);
             _output.WriteLine($"{Seconds:0.0} SAY {cue.Text}");
-            if (!cue.Text.StartsWith("It goes on with:", StringComparison.Ordinal)) // (flight 10: said with the start, while his hands still hold it: he goes on standing it up)
+            if (!cue.Text.Contains("It goes on with:", StringComparison.Ordinal)) // (flight 10; flight 12 says before it what a ladder held: said with the start, while his hands still hold it: he goes on standing it up)
             {
                 (_heard, _since) = (cue.Text, Seconds);
             }

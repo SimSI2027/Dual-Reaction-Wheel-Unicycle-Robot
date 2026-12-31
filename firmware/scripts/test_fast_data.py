@@ -78,7 +78,7 @@ def check(number: int, every: int) -> list[str]:
     if not runs or runs[0][1] is not None or len([x for x in rec.notes.get("turn_times", []) if x[1] is not None]) != len(test_pattern.TURNS):
         return [f"{name}: the pattern was not played to its end"]
     usb, states = usb_rows(rec)
-    frames, text, bad = fast_frames.split(bytes(rec.fast))
+    frames, text, bad = fast_frames.split(bytes(rec.fast), wide=True)  # 3.7.0: the leans in steps of 0.02 deg
     fast = [r for r in fast_frames.rows(frames) if r["tick"] > round(GO / 0.005) - 400]     # from when the asking was over
     if bad or text:
         wrong.append(f"{name}: {bad} damaged frames, {len(text)} bytes that belong to none")

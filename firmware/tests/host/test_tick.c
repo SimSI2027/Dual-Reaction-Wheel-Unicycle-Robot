@@ -197,12 +197,12 @@ int main(void)
                 if (f[0] == 0xC0 || f[0] == 0xE0) { continue; } /* the slow frames: the state, and in odd seconds the law (2.1.1) */
                 data++;
                 CHECK_EQ(f[0] & 0xE0, 0x80);
-                if (out.usb_len == TELEMETRY_F1_SIZE) { /* roll as F1 has it: 12 bits of 0.01 deg against a float in degrees */
+                if (out.usb_len == TELEMETRY_F1_SIZE) { /* roll as F1 has it: 12 bits of 0.02 deg (3.7.0) against a float in degrees */
                     uint32_t raw = ((uint32_t)out.usb[4] << 24) | ((uint32_t)out.usb[5] << 16) | ((uint32_t)out.usb[6] << 8) | out.usb[7];
                     float roll;
                     memcpy(&roll, &raw, sizeof roll);
                     const int coded = ((f[1] << 4) | (f[2] >> 4)) - ((f[1] & 0x80) ? 4096 : 0);
-                    CHECK(fabs((double)roll * 100.0 - coded) < 0.51);
+                    CHECK(fabs((double)roll * 50.0 - coded) < 0.51);
                 }
                 CHECK_EQ(((f[9] & 0x1F) << 2) | (f[10] >> 6), 9);    /* command A, bits 75 to 81: the stand-in's 500 PWM is 9 x 56 */
                 CHECK_EQ(f[11] & 0x7F, 7);                           /* drive command, the last 7 bits: 700 PWM is 7 x 96 */

@@ -102,9 +102,13 @@ public static class UnicycleFastData
         return crc;
     }
 
-    /// <summary>The frame, or null if these thirteen bytes are none (length, start byte, kind or checksum).</summary>
-    public static FastFramePacket? Decode(ReadOnlySpan<byte> frame)
+    /// <summary>
+    /// The frame, or null if these thirteen bytes are none (length, start byte, kind or checksum). <paramref name="wide"/>: the frame is from a firmware
+    /// 3.7.0 or later, whose data frames have the two leans in steps of 0.02° (to ±40.94°, so that a limit run's 30° fit; 0.01° and ±20.47° before).
+    /// </summary>
+    public static FastFramePacket? Decode(ReadOnlySpan<byte> frame, bool wide = false)
     {
+        var lean = wide ? 50.0 : 100.0;
         if (frame.Length != Size || !IsStart(frame[0]) || Crc8(frame[..^1]) != frame[^1])
         {
             return null;
@@ -150,17 +154,18 @@ public static class UnicycleFastData
 
         return kind == 2
             ? new FastStateFrame(v[0], v[1], v[2], v[3] / 100.0, v[4] / 10.0, v[5] / 100.0, v[6] / 100.0, v[7])
-            : new FastDataFrame(kind == 0 ? 4 : 8, frame[0] & 31, v[0] / 100.0, v[1] / 100.0, v[2] / 100.0, v[3] / 4.0, v[4] / 4.0, v[5] / 4.0, v[6] * 56, v[7] * 56, v[8] * 96);
+            : new FastDataFrame(kind == 0 ? 4 : 8, frame[0] & 31, v[0] / lean, v[1] / lean, v[2] / 100.0, v[3] / 4.0, v[4] / 4.0, v[5] / 4.0, v[6] * 56, v[7] * 56, v[8] * 96);
     }
 
-    /// <summary>A data frame as the firmware builds it; values outside a field's range are held at its end, as there.</summary>
+    /// <summary>A data frame as the firmware builds it; values outside a field's range are held at its end, as there. <paramref name="wide"/>: as 3.7.0 does, the leans in steps of 0.02°.</summary>
     public static byte[] Data(
-        int every, int count, double roll, double pitch, double heading, double flyA, double flyB, double drive, double pwmA, double pwmB, double pwmC)
+        int every, int count, double roll, double pitch, double heading, double flyA, double flyB, double drive, double pwmA, double pwmB, double pwmC, bool wide = false)
     {
         var part = (long)Math.Round(heading * 100) % 16384;
+        var lean = wide ? 50 : 100;
         return Pack((byte)(0x80 | (every == 4 ? 0 : 0x20) | (count & 31)), DataFields,
         [
-            Round(roll * 100), Round(pitch * 100), part < 0 ? part + 16384 : part, Round(flyA * 4), Round(flyB * 4), Round(drive * 4),
+            Round(roll * lean), Round(pitch * lean), part < 0 ? part + 16384 : part, Round(flyA * 4), Round(flyB * 4), Round(drive * 4),
             Round(pwmA / 56), Round(pwmB / 56), Round(pwmC / 96),
         ]);
     }

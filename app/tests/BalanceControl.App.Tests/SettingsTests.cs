@@ -113,6 +113,9 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(new StartupOptions(true, "out"), StartupOptions.Parse(["--screenshots", "out"]));
         Assert.Equal(new StartupOptions(true, null), StartupOptions.Parse(["--DEMO"]));
         Assert.Equal(new StartupOptions(false, null), StartupOptions.Parse([]));
+        Assert.False(StartupOptions.Parse([]).Camera); // the camera tool is heard only when asked for
+        Assert.Equal(new StartupOptions(false, null, Camera: true), StartupOptions.Parse(["--camera"]));
+        Assert.False(StartupOptions.Parse(["--camera", "--screenshots", "out"]).Camera);
         Assert.Equal(new StartupOptions(false, null), StartupOptions.Parse(["--screenshots"]));
     }
 }

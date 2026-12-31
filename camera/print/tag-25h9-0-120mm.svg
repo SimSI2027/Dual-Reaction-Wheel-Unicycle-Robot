@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210.0mm" height="297.0mm" viewBox="0 0 210.0 297.0">
+<rect width="210.0" height="297.0" fill="#fff"/>
+<rect x="27.857" y="52.857" width="154.286" height="154.286" fill="#fff" stroke="#bbb" stroke-width="0.2" stroke-dasharray="2 2"/>
+<rect x="45.000" y="70.000" width="17.163" height="17.163" fill="#000"/>
+<rect x="62.143" y="70.000" width="17.163" height="17.163" fill="#000"/>
+<rect x="79.286" y="70.000" width="17.163" height="17.163" fill="#000"/>
+<rect x="96.429" y="70.000" width="17.163" height="17.163" fill="#000"/>
+<rect x="113.571" y="70.000" width="17.163" height="17.163" fill="#000"/>
+<rect x="130.714" y="70.000" width="17.163" height="17.163" fill="#000"/>
+<rect x="147.857" y="70.000" width="17.163" height="17.163" fill="#000"/>
+<rect x="45.000" y="87.143" width="17.163" height="17.163" fill="#000"/>
+<rect x="79.286" y="87.143" width="17.163" height="17.163" fill="#000"/>
+<rect x="96.429" y="87.143" width="17.163" height="17.163" fill="#000"/>
+<rect x="113.571" y="87.143" width="17.163" height="17.163" fill="#000"/>
+<rect x="147.857" y="87.143" width="17.163" height="17.163" fill="#000"/>
+<rect x="45.000" y="104.286" width="17.163" height="17.163" fill="#000"/>
+<rect x="147.857" y="104.286" width="17.163" height="17.163" fill="#000"/>
+<rect x="45.000" y="121.429" width="17.163" height="17.163" fill="#000"/>
+<rect x="62.143" y="121.429" width="17.163" height="17.163" fill="#000"/>
+<rect x="96.429" y="121.429" width="17.163" height="17.163" fill="#000"/>
+<rect x="113.571" y="121.429" width="17.163" height="17.163" fill="#000"/>
+<rect x="147.857" y="121.429" width="17.163" height="17.163" fill="#000"/>
+<rect x="45.000" y="138.571" width="17.163" height="17.163" fill="#000"/>
+<rect x="96.429" y="138.571" width="17.163" height="17.163" fill="#000"/>
+<rect x="130.714" y="138.571" width="17.163" height="17.163" fill="#000"/>
+<rect x="147.857" y="138.571" width="17.163" height="17.163" fill="#000"/>
+<rect x="45.000" y="155.714" width="17.163" height="17.163" fill="#000"/>
+<rect x="79.286" y="155.714" width="17.163" height="17.163" fill="#000"/>
+<rect x="113.571" y="155.714" width="17.163" height="17.163" fill="#000"/>
+<rect x="147.857" y="155.714" width="17.163" height="17.163" fill="#000"/>
+<rect x="45.000" y="172.857" width="17.163" height="17.163" fill="#000"/>
+<rect x="62.143" y="172.857" width="17.163" height="17.163" fill="#000"/>
+<rect x="79.286" y="172.857" width="17.163" height="17.163" fill="#000"/>
+<rect x="96.429" y="172.857" width="17.163" height="17.163" fill="#000"/>
+<rect x="113.571" y="172.857" width="17.163" height="17.163" fill="#000"/>
+<rect x="130.714" y="172.857" width="17.163" height="17.163" fill="#000"/>
+<rect x="147.857" y="172.857" width="17.163" height="17.163" fill="#000"/>
+<path d="M 105.0 26.85714285714286 l -9 14 h 6 v 8 h 6 v -8 h 6 z" fill="#000"/>
+<text x="105.0" y="22.85714285714286" font-family="Arial, sans-serif" font-size="7" text-anchor="middle">THE ROBOT'S FRONT</text>
+<rect x="55.0" y="229.14285714285714" width="100" height="3" fill="#000"/>
+<text x="105.0" y="239.14285714285714" font-family="Arial, sans-serif" font-size="4.5" text-anchor="middle">Print at 100 %: this bar is 100 mm, the black square 120 mm. Cut along the dashed line; keep the white margin.</text>
+<text x="105.0" y="246.14285714285714" font-family="Arial, sans-serif" font-size="3.5" text-anchor="middle" fill="#555">AprilTag 25h9, number 0 (AprilTag: BSD-2-Clause). Dual-Reaction-Wheel Unicycle Robot, camera tool.</text>
+</svg>

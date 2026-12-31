@@ -15,6 +15,32 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.7.0: lean as the way to move (F28)
+
+3.6.0 with fewer sets and one new one, **8, the set after switch-on** ([CT-57 to CT-62](../firmware-spec/03-control.md), [PR-33 to PR-36](../firmware-spec/02-protocol.md), [SF-1](../firmware-spec/04-safety.md)): set 7 with a plan
+that leans. **Sets 5 and 7 are 3.6.0's tick for tick** (`python algorithm/live/same.py`: 24 runs, every value of every tick), so `67 01 07` is flight 11's robot again without a write and `67 01 05` flight 10's. Sets 2, 3, 4 and 6,
+the lab's pairs and its tuning and command `68` are gone; sets 0 and 1, the old law, stay, because the guard hands the robot to it. Not flown.
+
+**Lean as the way to move.** A lean held still is an acceleration, 0.113 m/s² a degree, and there is no other way to speed up. Set 7 planned a speed and seldom leant more than a degree on flight 11; set 8 plans the lean. Every start,
+stop and reversal leans to 10.5° (the owner's bound is 12), a reversal is one lean through zero and not a stop and a start. Simulated, 48 robots, flight 10's and flight 11's drive: the hard stop from 0.5 m/s stands in 0.73 and
+0.69 s leaning 9.9 and 9.8° (set 7: 0.77 and 0.74 s at 8°); from 0.6 m/s backward to 0.45 forward takes 1.26 and 1.21 s in one lean (set 7: 1.85 and 1.79 in two).
+
+**The guard judges the body against the plan.** On flight 11 the old law took the robot back in every fast leg: a planned lean coming on looks like a swing to a guard that counts about zero. Set 8's guard counts half swings of the
+body's rate beside the plan's that do not die away. Simulated, 192 runs a set: taken back 10 times for 51, fell once for 4 times.
+
+**Arcs lean into their circle.** The lean that costs the reaction wheels nothing in a circle is the one its speed gives, `tan φ = v²/(gR)`. An arc may lean 12° and speeds up while it turns, by what A − B is paying, up to 0.61 m/s.
+Simulated: the eight leans 11.6° in the middle of its curves (set 7: 7.3), circles 10 to 10.6° (6.7). With flight 10's numbers set 8 falls more often in arcs than set 7 (12 of 384 runs for 4; with flight 11's 5 and 5).
+**What a cut arc leaves shortens the next arc the other way round**, so that a slalom ends where its orders add up to.
+
+**The limit run** (`69`; the owner's approval). Only while it is told: the robot's lean stop is at 30° front to back and 25° sideways, the plan leans by the degrees the frame gives (to 26° front to back, 22° into an arc) and may count on
+7,000 of the command, and on the spot the robot tips itself sideways by a told angle and catches itself. Its plan is over at `69 00 00`, at "come home", in the link's hold, on a direction, at the end of the run and at any stop, and its wide stops within 3 s of that. Simulated, what ends a hard stop there is the wheel-speed stop:
+leaning q degrees first runs the wheel 2.5 counts a tick the other way for each degree.
+
+**The truth, blended in** (`6A`): a place and a heading from outside (a camera) move home by a hundredth of the difference in every tick, at most 20 cm and 15° a fix and 40 cm and 45° a run. **The drive at 20 kHz** (`6B` switches to 10 and back), above
+what people hear. **The driver takes 7,000**: 3.6.0's cut every command at 6,000, so flight 11 never had the 7,000 approved for the catch. **The fast data carry leans to 40.9°.**
+
+**The build.** 110,676 bytes of 112,128; the longest tick 2.70 ms of 2.75 (the limit was 2.6 until 3.6.0): [BUDGET.md](BUDGET.md). The numbers, what was tried and left out, and what is not done: [F28's log](F28-LOG.md).
+
 ## 3.6.0: room to catch itself (F27)
 
 3.5.0 and one more set of the hold, **7, the set after switch-on** ([CT-53, CT-54 and CT-55](../firmware-spec/03-control.md), [PR-32](../firmware-spec/02-protocol.md)): set 6 with three differences. Sets 0 to 6 are 3.5.0's tick for tick

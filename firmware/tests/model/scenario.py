@@ -428,6 +428,26 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                         pattern["begun"] = True
                         sent(f"radius_{step['radius']}")
                     over = waited >= 0.4
+                elif "limit" in step:                                     # 3.7.0 (F28): the limit run (command 69 KK VV): (what, value); (0, 0) ends it
+                    if not pattern["begun"]:
+                        pending += command(0x69, (step["limit"][0] << 8) | step["limit"][1])
+                        pattern["begun"] = True
+                        sent(f"limit_{step['limit'][0]}_{step['limit'][1]}")
+                    over = waited >= step.get("then", 0.4)
+                elif "pwm" in step:                                       # 3.7.0 (F28): the drive's PWM at 10 or 20 kHz (command 6B)
+                    if not pattern["begun"]:
+                        pending += command(0x6B, step["pwm"])
+                        pattern["begun"] = True
+                        sent(f"pwm_{step['pwm']}")
+                    over = waited >= 0.4
+                elif "truth" in step:                                     # 3.7.0 (F28): the true place and heading (command 6A, three frames): (cm ahead, cm left, deg)
+                    if not pattern["begun"]:
+                        ahead, left, heading = step["truth"]
+                        for which, value in ((0, round(ahead)), (1, round(left)), (2, round(heading * 10))):
+                            pending += command(0x6A, (which << 14) | (value & 0x3FFF))
+                        pattern["begun"] = True
+                        sent("truth", step["truth"])
+                    over = waited >= step.get("then", 0.4)
                 elif "lab" in step:                                       # 3.1.0 (F20): the lab (command 67 00 PP); flag 16384 is up while it lasts
                     homing = bool(rec.flags[-1] & 16384)
                     if not pattern["begun"]:

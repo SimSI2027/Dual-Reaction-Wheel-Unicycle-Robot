@@ -136,7 +136,7 @@ def without_cable(tool: list[str], fw, r8, tmp: Path) -> None:
     import fast_frames
     ask = [{"at": at, "do": "command", "code": 0x60, "arg": 0} for at in (3.0, 3.2, 3.4)]   # twice within a second: on, at 25 a second; once more: 50 (2.2.0)
     rec = r8.run_of(fw, 9.0, 1, *ask)
-    frames, _, bad = fast_frames.split(bytes(rec.fast))
+    frames, _, bad = fast_frames.split(bytes(rec.fast), wide=True)  # 3.7.0: the leans in steps of 0.02 deg
     ok(bad == 0 and sum(f["kind"] == "data" for f in frames) > 50 * 14, f"fast data: {len(frames)} frames, {bad} damaged")
     data = [n for n, f in enumerate(frames) if f["kind"] == "data"]
     states = [f for f in frames if f["kind"] == "state"]

@@ -685,6 +685,12 @@ public sealed partial class SafetyController
             return lab;
         }
 
+        // Open firmware 3.7.0: the true place and heading from the camera tool, in the slots of a released stick, while the robot stands.
+        if (EvaluateTruthLocked(link, now, snapshot, desired) is { } truth)
+        {
+            return truth;
+        }
+
         // In place of a "released", as a turn's page 5 is; never while a direction is asked for. While a turn is under way only to step down:
         // a full turn takes a minute, and a link that is too full must not wait for its end.
         if (desired.IsNeutral && (_turn is null || (_fastSteppingDown && _turn is { Stage: TurnStage.Turning })) && EvaluateFastDataLocked(link, now, snapshot, idle: false) is { } fast)

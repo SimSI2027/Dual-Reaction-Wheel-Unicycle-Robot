@@ -38,14 +38,17 @@
 #define BOARD_FLY_A_DIR_POSITIVE    0           /* level of the direction pin for a positive command (measured 2026-12-16) */
 #define BOARD_FLY_B_DIR_POSITIVE    0           /* measured 2026-12-16 */
 
-/* ---- Drive motor (HW-5): TIM8, 10 kHz, two half-bridge inputs ---- */
+/* ---- Drive motor (HW-5): TIM8, 20 kHz (10 kHz until 3.6.0, and by command 6B), two half-bridge inputs ---- */
 #define BOARD_DRIVE_PWM_FWD_PIN     BOARD_PIN(PORT_C, 6)   /* TIM8 channel 1 */
 #define BOARD_DRIVE_PWM_REV_PIN     BOARD_PIN(PORT_C, 7)   /* TIM8 channel 2 */
 #define BOARD_DRIVE_PWM_PERIOD      7200
 #define BOARD_DRIVE_ENABLE_PIN      BOARD_PIN(PORT_B, 15)
 #define BOARD_DRIVE_ENABLE_ACTIVE   1           /* high = enabled (schematic); the board pulls it low. Confirmed by B3 */
 #define BOARD_DRIVE_FWD_IS_CH1      1           /* 1: a duty on channel 1 makes the encoder count up, with the sign below (measured 2026-12-16; provisional like that sign) */
-#define BOARD_DRIVE_CMD_MAX         6000        /* O11: kept until the motor's rated voltage is known */
+/* O11 (the motor's rated voltage is not known): the law keeps 6,000 of 7,200 (fw_defs.h, DRIVE_CMD_MAX). The owner's approvals go beyond it: up to 7,000 only to
+   catch a fall (F27, 3.6.0) and for what a limit run plans (F28, 3.7.0); the core bounds every command at DRIVE_CMD_CATCH. Until 3.6.0 this limit was 6,000: the driver
+   cut every command there, so on the chip 3.6.0's catch never had its 7,000 (found in F28 on the emulated chip; the simulations, which have no driver, had it). */
+#define BOARD_DRIVE_CMD_MAX         7000
 
 /* ---- Encoders (HW-7): 16-bit counters, read once per tick ---- */
 #define BOARD_ENC_TIM4_PINS         BOARD_PIN(PORT_B, 6)   /* and PB7 */

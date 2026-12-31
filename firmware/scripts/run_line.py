@@ -215,7 +215,7 @@ def self_test() -> int:
     ask = [{"at": 3.0, "do": "command", "code": 0x60, "arg": 0}, {"at": 3.2, "do": "command", "code": 0x60, "arg": 0}]
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": "x", "duration_s": end, "robot": {}, "actions": [*ask, {"at": go, "do": "start"}, {"at": go, "do": "hold", "value": False}, *actions]},
                         params=p, roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1], seed=delay_proof.FIRST)
-    frames, _, bad = fast_frames.split(bytes(rec.fast))
+    frames, _, bad = fast_frames.split(bytes(rec.fast), wide=True)  # 3.7.0: the leans in steps of 0.02 deg
     lines = [{"k": "recording", "t": 0, "format": 1, "source": "app"}, {"k": "state", "t": go, "running": True}, {"k": "state", "t": end - 0.01, "running": False},
              {"k": "tx", "t": end - 0.02, "name": "stop", "why": "test pattern done"}]
     lines += [{"k": "fd", "t": r["t"], "tick": r["tick"], "every": r["every"], "roll": r["roll"], "pitch": r["pitch"], "yaw": r["heading"], "fly_a": r["fly_a"], "fly_b": r["fly_b"],

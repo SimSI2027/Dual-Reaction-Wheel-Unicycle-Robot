@@ -210,6 +210,11 @@ void attitude_scale_set(int8_t left, int8_t right)
 }
 
 bool attitude_scale_known(void) { return scale.known; }
+void attitude_zero_told(int16_t *rate, int16_t *warmth)
+{
+    *rate = (int16_t)fw_round(clampf(a.bias[2] * (1000.0f / GYRO_COUNTS_PER_DEG_S), 32000.0f));
+    *warmth = (int16_t)fw_round(clampf(100.0f * (a.temp / TEMP_RAW_PER_DEGREE + 36.53f), 32000.0f));
+}
 int8_t attitude_scale(int right) { return scale.told[right != 0]; }
 
 void attitude_heading_held(bool held) { a.held = held; }

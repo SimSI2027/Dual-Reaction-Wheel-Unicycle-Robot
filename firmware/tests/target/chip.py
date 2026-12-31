@@ -348,7 +348,10 @@ class Chip:
             self.broken.append("both inputs of the drive bridge on (HW-5)")
         if measured:
             a = -a
-        return on, a if self.driven("BOARD_FLY_A_DIR_PIN") else -a, -b if self.driven("BOARD_FLY_B_DIR_PIN") else b, backward - forward
+        # 3.7.0: the drive's PWM runs at 20 kHz (a period of 3600 counts) or at 10 (7200, command 6B); what the motor sees is the share of the period,
+        # given here as it always was, in counts of 7200.
+        period = self.reg.get(TIM8 + 0x2C, 7199) + 1
+        return on, a if self.driven("BOARD_FLY_A_DIR_PIN") else -a, -b if self.driven("BOARD_FLY_B_DIR_PIN") else b, (backward - forward) * 7200 // period
 
     def encoders(self, a: int, b: int, drive: int) -> None:
         for timer, change in ((TIM4, a), (TIM5, b), (TIM2, drive)):

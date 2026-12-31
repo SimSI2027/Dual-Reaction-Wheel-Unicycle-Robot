@@ -77,8 +77,9 @@ def crc8(data: bytes) -> int:
     return crc
 
 
-def decode(frame: bytes) -> dict | None:
-    """One frame as a dict, or None if it is none (length, start byte, kind or CRC)."""
+def decode(frame: bytes, wide: bool = False) -> dict | None:
+    """One frame as a dict, or None if it is none (length, start byte, kind or CRC). `wide`: the frame is from a firmware 3.7.0 or later,
+    whose data frames have roll and pitch in steps of 0.02 deg (to +-40.94; 0.01 deg and +-20.47 before)."""
     if len(frame) != SIZE or not frame[0] & 0x80 or crc8(frame[:-1]) != frame[-1]:
         return None
     kind = frame[0] >> 5 & 3
@@ -106,10 +107,12 @@ def decode(frame: bytes) -> dict | None:
         out[name] = x if scale == 1 else round(x * scale, 4 if kind == 3 else 2)
     if kind == 3:
         out["strength"] = round(out["strength"] + 0.5, 2)
+    if wide and kind < 2:
+        out["roll"], out["pitch"] = round(out["roll"] * 2, 2), round(out["pitch"] * 2, 2)
     return out
 
 
-def split(stream: bytes) -> tuple[list[dict], bytes, int]:
+def split(stream: bytes, wide: bool = False) -> tuple[list[dict], bytes, int]:
     """(the frames in order, the bytes that belong to no frame, how many start bytes began no whole frame). A frame cut off at the end is left out."""
     frames, text, bad, at = [], bytearray(), 0, 0
     while at < len(stream):
@@ -117,7 +120,7 @@ def split(stream: bytes) -> tuple[list[dict], bytes, int]:
             text.append(stream[at])
             at += 1
             continue
-        frame = decode(stream[at:at + SIZE])
+        frame = decode(stream[at:at + SIZE], wide)
         if frame is None:
             bad += at + SIZE <= len(stream)
             at += 1

@@ -40,7 +40,10 @@ bool control_go(int16_t quarter_turns) { (void)quarter_turns; return false; }
 bool control_arcs(void) { return false; }
 bool control_lab(uint8_t program) { (void)program; return false; }
 bool control_arc_radius(uint8_t cm) { (void)cm; return false; }
-bool control_tune(uint8_t which, uint8_t per_cent) { (void)which; (void)per_cent; return false; }
+bool control_limit_run(uint8_t what, uint8_t value) { (void)what; (void)value; return false; }
+bool control_limit_on(void) { return false; }
+bool control_truth(uint8_t which, int16_t value) { (void)which; (void)value; return false; }
+void control_pwm_told(uint8_t khz, bool changed) { (void)khz; (void)changed; }
 bool control_lab_on(void) { return false; }
 bool control_answers(void) { return false; }
 bool control_hold_choose(uint8_t set) { return set == 0u; }

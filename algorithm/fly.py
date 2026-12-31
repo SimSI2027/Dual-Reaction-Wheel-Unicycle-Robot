@@ -98,14 +98,16 @@ def arc_ends(sent: list, flags: list, yaw_deg: np.ndarray) -> list[dict]:
     """3.4.0 (F25): how each arc ended, as the score looks at it: 0.1 s after the robot said that it no longer turns, how far the body has turned since the order beyond
     what was asked (deg, + is too far), how late it began (s until 3 deg), and how fast it still turned as it said so. An arc that the next order cut off is not in it."""
     orders = [(round(t / DT), n, v) for t, n, v in sent if n in ("turn_by", "forward_by", "back_by", "home")]
-    end, out, drive = len(flags), [], None
+    end, out, drive, base, asked = len(flags), [], None, None, 0.0
     for k, (i, name, value) in enumerate(orders):
         if name != "turn_by":
             drive = next((j for j in range(i + 10, end) if flags[j] & 16384), None) if name != "home" else None
             drive = next((j for j in range(drive, end) if not flags[j] & 16384), end) if drive is not None else None
+            base, asked = None, 0.0
             continue
         if drive is None or i >= drive:
             continue
+        base, asked = (i if base is None else base), asked + value      # 3.7.0: ... and against the sum of the drive's orders so far ("sum": deg, + is to the left of it)
         nxt = orders[k + 1][0] if k + 1 < len(orders) else end
         on = next((j for j in range(i + 10, min(nxt, end)) if flags[j] & 32), None)
         off = next((j for j in range(on, min(nxt, end)) if not flags[j] & 32), None) if on is not None else None
@@ -113,16 +115,17 @@ def arc_ends(sent: list, flags: list, yaw_deg: np.ndarray) -> list[dict]:
             continue
         way, j = (1 if value > 0 else -1), min(end - 1, off + 20)
         moves = way * (yaw_deg[i:off] - yaw_deg[i]) >= 3.0
-        out.append({"deg": value, "miss": float(way * (yaw_deg[j] - yaw_deg[i] - value)), "late": float(np.argmax(moves)) * DT if moves.any() else None,
+        out.append({"deg": value, "sum": float(yaw_deg[j] - yaw_deg[base] - asked), "last": k + 1 >= len(orders) or orders[k + 1][1] != "turn_by",
+                    "miss": float(way * (yaw_deg[j] - yaw_deg[i] - value)), "late": float(np.argmax(moves)) * DT if moves.any() else None,
                     "rate": float(way * (yaw_deg[off] - yaw_deg[off - 10]) * 20.0), "later": float(way * (yaw_deg[min(end - 1, off + 200)] - yaw_deg[i] - value))})
     return out
 
 
 def one(task: tuple) -> dict:
     name, steps, number, late, kind, off, told = task
-    if kind in ("new", "quick", "play", "play9", "play10"):      # play: the new model with play between motor and wheel (model.with_play); quick: with the drive at 15 ms throughout (model.quick); play9: play, flight 9's numbers; play10: play, the numbers of flights 9 and 10 (the drive at 146 ms)
+    if kind in ("new", "quick", "play", "play9", "play10", "play11"):      # play: the new model with play between motor and wheel (model.with_play); quick: with the drive at 15 ms throughout (model.quick); play9: play, flight 9's numbers; play10: play, the numbers of flights 9 and 10 (the drive at 146 ms)
         m = new_world.model
-        p = new_world.robot(number, off, m.with_play() if kind == "play" else m.with_play(m.load("params-flight9.json")) if kind == "play9" else m.with_play(m.load("params-flight10.json")) if kind == "play10" else m.quick() if kind == "quick" else None)
+        p = new_world.robot(number, off, m.with_play() if kind == "play" else m.with_play(m.load("params-flight9.json")) if kind == "play9" else m.with_play(m.load("params-flight10.json")) if kind == "play10" else m.with_play(m.load("params-flight11.json")) if kind == "play11" else m.quick() if kind == "quick" else None)
         start = p["start"]
         world = new_world.World
     else:
@@ -144,7 +147,7 @@ def one(task: tuple) -> dict:
     out = {"pattern": name, "robot": number, "how": how, "step": step, "seconds": at - GO, "reason": runs[0][2] if runs and runs[0][1] is not None else 0,
            "fell": bool(np.abs(truth[:round(at / DT), :2] - bal).max() > 30.0) or bool(how == "stopped" and runs and runs[0][2] == 1),
            "wheels": float(np.abs(counts[i0:i1, :2]).max() / 20) if i1 > i0 else 0.0, "lean": float(np.abs(lean[i0:i1]).max()) if i1 > i0 else 0.0, "tips": float(np.abs(truth[i0:i1, 1] - bal[1]).max()) if i1 > i0 else 0.0,
-           "told": [(round(t - GO, 2), n, a, b) for t, n, a, b in rec.told if n >= 15 or n == 8]}
+           "told": [(round(t - GO, 2), n, a, b) for t, n, a, b in rec.told if n >= 15 or n in (2, 8)]}
     if i1 > i0 + 400:      # what the guard looks at sideways: the roll rate's size smoothed as the firmware does (a share of 0.02 a tick), and how far apart the two wheels run
         rate, level, most = np.abs(np.diff(truth[i0:i1, 0])) / DT, 0.0, 0.0
         for r in rate:
@@ -249,7 +252,7 @@ def jagged(kind: str, runs: int, say=print) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("what", choices=("jagged", "day", "sets", "lab"))
-    ap.add_argument("--world", choices=("new", "play", "play9", "play10", "quick", "old"), default="new", help="new: the fitted model; play: the same with play between motor and wheel; play9: play with the numbers fitted again with flight 9; quick: the same with the drive at 15 ms; old: the model before F23")
+    ap.add_argument("--world", choices=("new", "play", "play9", "play10", "play11", "quick", "old"), default="new", help="new: the fitted model; play: the same with play between motor and wheel; play9: play with the numbers fitted again with flight 9; quick: the same with the drive at 15 ms; old: the model before F23")
     ap.add_argument("--runs", type=int, default=16)
     ap.add_argument("--first", type=int, default=7000)
     ap.add_argument("--off", type=float, default=0.2, help="how far each robot's numbers are from the fitted ones (the new world)")

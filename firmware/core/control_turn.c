@@ -271,6 +271,7 @@ static const float ARC_PER_COUNT[TURN_VARIANTS] = {0.0f, 0.00635f, 0.0127f, 0.02
 #define ARC_RATE_MOST   230.0f  /* deg/s */
 #endif
 #define ARC_MOST        3700.0f /* deg that may be owed: ten full turns and a quarter */
+#define ARC_CARRY_MOST  120.0f  /* deg of a cut arc that the next arc takes with it (3.7.0, set 8) */
 #ifndef ARC_WHEEL
 #ifndef ARC_WHEEL
 #define ARC_WHEEL       96.0f   /* units: so far an arc may wind a wheel (a sweep on the spot: SW_ROOM, the same) ... */
@@ -709,6 +710,7 @@ static struct {
     bool arc_cut;               /* this arc was ended early: its wheels were spent */
     float arc_asked;            /* deg this arc was asked for, all in all */
     float owed;                 /* 3.3.0: deg an arc could not make because its wheels were spent: made on the spot once the drive is over */
+    float carried;              /* 3.7.0, set 8: ... or, when the next arc is ordered first, taken into that one (CT-62) */
     bool  owes;                 /* ... that turn is under way */
 } t;
 
@@ -745,7 +747,7 @@ bool control_arc_radius(uint8_t cm)
 {
     if (cm != 0u && (cm < ARC_CM_LEAST || cm > ARC_CM_MOST)) { return false; }
     /* 3.4.0 (F25), the set that rides: the asked radius at once. (Flight 9: 20 and 15 cm were asked for, 30 was kept and 44 to 64 driven; the owner: "that rule may go".) */
-    const bool taken = cm == 0u || cm >= ARC_CM_FIRST || cm >= arc_cm_now() || t.arc_whole || control_rides();
+    const bool taken = cm == 0u || cm >= ARC_CM_FIRST || cm >= arc_cm_now() || t.arc_whole || set_rides();
     if (taken) { if (cm != t.arc_cm) { t.arc_whole = false; } t.arc_cm = cm; }
     t.note = NOTE_ARC;
     t.note_a = 10.0f * (float)arc_cm_now() + (taken ? 1.0f : 0.0f);
@@ -888,12 +890,17 @@ void turn_told(control_told_t *out)
 #ifndef ANS_ARC_FROM
 #define ANS_ARC_FROM 16.0f
 #endif
+#ifndef LEAN_ARC_STANDS
+#define LEAN_ARC_STANDS 11.0f  /* 3.7.0, set 8: units of A - B an arc leaves free for each degree it leans (ANS_ARC_STANDS: 15). The curve holds the lean and stands the body up at its end;
+                                 with 15 a circle that leant 11 deg was ended after 230 deg of 360; with 8 nine of 96 eights and circles fell, with 11 four, as without the lean
+                                 (simulated, flight 10's numbers, 48 robots) */
+#endif
 /* deg the body still turns after a turn is dropped at this rate: the wheels brake it, and the tyre does */
 #ifndef DROP_COASTS
 #define DROP_COASTS 0.12f
 #endif
 /* His stick, a wall, the end of a run: what an arc still owed is not made any more. */
-void turn_owes_none(void) { t.owed = 0.0f; t.owes = false; }
+void turn_owes_none(void) { t.owed = 0.0f; t.owes = false; t.carried = 0.0f; }
 
 void turn_drop(void)
 {
@@ -906,10 +913,19 @@ void turn_drop(void)
 
 bool control_turn_by(int16_t tenths)
 {
-    if (control_answers()) { /* 3.3.0: the newest order wins */
+    if (set_rides()) { /* 3.3.0: the newest order wins */
         control_turn_takes(0.1f * (float)tenths);
         if (t.by_angle && !t.own) { t.drops = true; }
+#ifndef ARC_TAKES_OWED
+#define ARC_TAKES_OWED 1
+#endif
+        /* 3.7.0, set 8 (CT-62; the owner, F28: "a cut arc is carried into the next one, or the figure ends"): what the arc before could not make is not dropped
+           by the next order. If that order becomes an arc the other way round, it is that much shorter, so that the course ends where the orders add up to. (An arc
+           the same way round is not made longer by it: simulated, that cost falls. 192 slaloms: the heading beyond 20 deg of the orders' sum after 10 of 553 drives
+           without the carry and 3 with it; falls 5 and 8, which is no proof either way.) */
+        const float carried = ARC_TAKES_OWED && set_eight() && !t.owes ? t.owed + t.carried : 0.0f;
         turn_owes_none();
+        t.carried = carried;
         t.ask = true;
         t.ask_deg = 0.1f * (float)tenths;
         return true;
@@ -1078,16 +1094,21 @@ static void requests(const view_t *v)
 #define ARC_MADE_UP 1
 #endif
         /* 3.6.0 (CT-55), set 7: ... but what the arc under way had left is made up: the new one is that much shorter or longer, and the course ends where the orders add up to */
-        if (control_answers() && t.arc * t.ask_deg < 0.0f && !(ARC_MADE_UP && control_seven())) { t.net -= t.arc; t.arc = 0.0f; } /* 3.3.0: the other way round than the arc under way: the newest order wins, from where the body is */
+        if (set_rides() && t.arc * t.ask_deg < 0.0f && !(ARC_MADE_UP && set_seven())) { t.net -= t.arc; t.arc = 0.0f; } /* 3.3.0: the other way round than the arc under way: the newest order wins, from where the body is */
         if (t.arc == 0.0f) { t.arc_cut = false; t.arc_asked = 0.0f; }
+        if (t.carried != 0.0f) { /* 3.7.0, set 8: with what the arc before was cut by, where that makes this one shorter */
+            if (t.carried * t.ask_deg < 0.0f) { const float with = t.ask_deg + clampf(t.carried, ARC_CARRY_MOST); t.ask_deg = with * t.ask_deg > 0.0f ? with : 0.0f; }
+            t.carried = 0.0f;
+        }
         t.arc_asked += t.ask_deg;
         if (t.arc == 0.0f) { t.moment = BB_KIND_TURN; control_event(EVENT_TURN_BEGUN, 10.0f * (t.course + t.ask_deg), 10.0f * v->att->heading_deg, 0.5f * v->common); }
         t.arc = clampf(t.arc + t.ask_deg, ARC_MOST);
         t.net += t.ask_deg;
     }
-    if (t.arc != 0.0f && (!v->arcs_may || (t.by_angle && !t.own) || t.by_key)) { if (control_answers()) { t.net -= t.arc; t.owed += t.arc; } t.arc = 0.0f; t.arc_goes = false; } /* the drive is over (a wall, a stop, his stick): so is its arc */
+    if (t.arc != 0.0f && (!v->arcs_may || (t.by_angle && !t.own) || t.by_key)) { if (set_rides()) { t.net -= t.arc; t.owed += t.arc; } t.arc = 0.0f; t.arc_goes = false; } /* the drive is over (a wall, a stop, his stick): so is its arc */
     if (t.ask) {
         t.ask = false;
+        t.carried = 0.0f; /* (3.7.0: a turn on the spot is made from where the body is) */
         /* A turn goes the way round it was asked; a half turn of the laws 1 to 3 may go the other way round, from 2.9.2 on, where that adds nothing up
            (OTHER_WAY). (F11 tried "the way its wheels can pay for" without that count and took it out: laps of out, round, back, round then turned the
            same way round every time, and a gyro whose scale is 1.5 per cent off put the direction 21 deg off after six laps in 1 simulated run in 10.
@@ -1100,7 +1121,7 @@ static void requests(const view_t *v)
         t.half_turn = OTHER_WAY && fabsf(fabsf(t.ask_deg) - 180.0f) < 0.5f;
         t.piece = false;
         t.pieces = 0;
-        if (t.half_turn && !control_answers()) { /* 2.9.2: the other way round: back, from half a turn or more; else the way the wheels can pay for */
+        if (t.half_turn && !set_rides()) { /* 2.9.2: the other way round: back, from half a turn or more; else the way the wheels can pay for */
             const float way = t.ask_deg > 0.0f ? 1.0f : -1.0f;
             /* 2.9.3 (CT-34): ... the latter only with a gyro whose scale was calibrated (CT-33). Flight 5: after a drive forward the wheels pay for the way
                round to the left, every time; every lap then went left at the far end and right at the near one, and with a scale 1.5 per cent off each leg
@@ -1366,13 +1387,13 @@ static void plan_wind(const view_t *v, float left)
                 const float before = fminf((t.half_turn ? PRE_BACK_HALF : PRE_BACK) / fmaxf(0.02f, t.crept), PRE_SHARE * (sheds - (t.half_turn ? LET_BEYOND_HALF : LET_BEYOND) / fmaxf(0.02f, t.crept)));
                 if (before > PRE_FROM) { need = fmaxf(need, has + before); }
             }
-            if (control_answers()) {
+            if (set_rides()) {
                 /* 3.3.0: what the wheels can pay for is turned now, and the rest when they can pay again: they are wound up first only for ANS_SWEEP deg of it */
                 need = angle > ANS_WHOLE && t.bursts >= ANS_FIRST ? need : WIND_SURE * sweep_cost(fminf(angle, ANS_SWEEP), rate_least()) - most(v);
             }
             /* No wind-up while the drive wheel still rolls (a turn asked for a second after a dash finds it at 0.15 m/s): a rolling tyre holds nothing,
                and the wind-up would turn the body the wrong way and little else (simulated: 10 to 37 deg). It waits until the wheel stands, 1.5 s at most. */
-            if (need > has + AT_ONCE && fabsf(v->drive_calm) > WIND_ROLLS && t.ticks < WIND_WAITS && !control_answers()) { t.tries = SW_ROUNDS - 1; return; }
+            if (need > has + AT_ONCE && fabsf(v->drive_calm) > WIND_ROLLS && t.ticks < WIND_WAITS && !set_rides()) { t.tries = SW_ROUNDS - 1; return; }
         }
         /* ... and towards what suits the drive that comes next, by SW_SUITS at most: up, or down. Not for a sweep of the law's own: it puts the heading
            right from where the wheels are, when they can pay for it. Winding up first drags the body further off on a floor that holds little (model
@@ -1546,7 +1567,7 @@ static float sweep_turn(const view_t *v)
            pay apart: a turn at 230 deg/s at 0.38 m/s took them to their stop, and the robot fell. So no faster than ANS_ROUND / v; and a tyre that rolls holds less,
            so that less is pushed against it. */
         float holds = 1.0f;
-        if (control_answers() && !t.own) {
+        if (set_rides() && !t.own) {
             const float rolls = fabsf(v->drive_calm), most_now = ANS_ROUND / fmaxf(1.0f, rolls);
             if (want > most_now) { want = most_now; change = 0.0f; }
             holds = 1.0f / (1.0f + ANS_SLIDES * rolls);
@@ -1688,7 +1709,7 @@ static float sweep_turn(const view_t *v)
    It lets them down first, standing, and control.c waits with the wheel (turn_readies). The body creeps back meanwhile; steering puts that right once it rolls. */
 static bool readies(const view_t *v)
 {
-    if (control_answers() || variant_drive() == 0u || v->joy.drive_target == 0 || t.by_angle || t.by_key || !(v->features & 2u) || v->goes) { t.readying = false; }
+    if (set_rides() || variant_drive() == 0u || v->joy.drive_target == 0 || t.by_angle || t.by_key || !(v->features & 2u) || v->goes) { t.readying = false; }
     else if (!t.readying && !t.steering && fabsf(v->drive_calm) < READY_CALM) {
         /* 2.6.0: by what the dash will do to them, while the tyre stands and holds (2.6.1: at READY_PACE). Rolling winds A + B one way, by 30 to 50 units in a dash of
            4 s, and getting up to speed takes the two wheels 40 to 55 apart. Wheels that begin more than READY_OVER on the side rolling winds them to
@@ -1798,6 +1819,10 @@ static struct {
     float rate, rate1, rate2;   /* ahead: the plan's rate and its first two derivatives */
 } plan;
 
+/* F28, tried and left out: the share of the computed price that a degree of an arc costs, learnt from every whole arc, each way round by itself. Flight 11's arcs
+   cost 0.34 to 0.52 units a degree to the left and 0.43 to 0.83 to the right where the computed price says 0.50 to 1.32 (PLAN_DEARER: 1.3 times that, what circles
+   cost on the simulated robots). Simulated, 192 slaloms: no arc nearer its order, 8 falls for 5. The pull's side is in the plan (alg_pull). docs/firmware/F28-LOG.md. */
+
 /* deg/s: the rate of the asked circle at the speed the wheel has, no faster than the lean allows */
 static float plan_round(float rolls)
 {
@@ -1864,16 +1889,16 @@ static bool plan_step(const view_t *v, float heading)
 {
     const float rolls = v->drive_calm;
     plan.ticked = true;
-    if (!control_laws() || t.arc == 0.0f) { plan.on = plan.gave = false; plan.waited = 0u; return false; }
+    if (!set_seven() || t.arc == 0.0f) { plan.on = plan.gave = false; plan.waited = 0u; return false; }
     if (plan.gave && plan.asked != t.arc_asked) { plan.gave = false; }
     /* 3.6.0 (CT-55), set 7: a circle is still the rules': the law pays a degree with A + B (flown: 0.55 units at 0.3 m/s, 0.38 at 0.45), a whole circle costs more than the
        wheels have from rest (simulated with flight 10's numbers: 147 deg of 360 under set 6, 343 by the rules, which let the lean steer), and winding them to the far side
        first is not built. */
-    if (control_seven() && !plan.on && fabsf(t.arc_asked) >= PLAN_MOST) { return false; }
+    if (set_seven() && !plan.on && fabsf(t.arc_asked) >= PLAN_MOST) { return false; }
     if (!plan.on) {
         /* 3.6.0 (CT-55), set 7: an arc asked while the drive is still slower than the law's hand-over waits for its speed, up to PLAN_WAITS, so that the law steers it from
            its first degree (flight 10: the slalom's arcs were asked below 0.2 m/s, the rules began them, and the law had what was left) */
-        if (control_seven() && !plan.gave && !t.arc_goes && !v->arc_late && rolls < ALG_HAND_OVER && rolls > 0.0f && v->joy.drive_target > 0 && plan.waited < PLAN_WAITS) { plan.waited++; return true; }
+        if (set_seven() && !plan.gave && !t.arc_goes && !v->arc_late && rolls < ALG_HAND_OVER && rolls > 0.0f && v->joy.drive_target > 0 && plan.waited < PLAN_WAITS) { plan.waited++; return true; }
         if (plan.gave || rolls < ALG_HAND_OVER) { return false; }
         const float from = t.curve_rate;
         if (!plan_make(v, t.arc, from)) {
@@ -1974,7 +1999,7 @@ float turn_step(const view_t *v)
                 /* It has waited for its speed all the drive's way: it goes round at the speed it has, and the reaction wheels pay what the tyre does
                    not give; a wheel that hardly rolls makes no arc, and the drive ends as it was ordered. */
                 if (rolls > ARC_FROM) { t.arc_goes = true; }
-                else { if (control_answers()) { t.owed += t.arc; } t.net -= t.arc; t.arc = 0.0f; t.arc_rate = 0.0f; t.arc_cut = true; control_event(EVENT_TURN_ENDED, 10.0f * (heading - t.course), (float)CANCELLED, 0.0f); }
+                else { if (set_rides()) { t.owed += t.arc; } t.net -= t.arc; t.arc = 0.0f; t.arc_rate = 0.0f; t.arc_cut = true; control_event(EVENT_TURN_ENDED, 10.0f * (heading - t.course), (float)CANCELLED, 0.0f); }
             }
             if (plan_step(v, heading)) { /* 3.5.0, set 6: planned, and steered by the law */
             } else if (t.arc != 0.0f) {
@@ -1988,7 +2013,7 @@ float turn_step(const view_t *v)
                 const float room = fminf(1.0f, fmaxf(0.0f, (ARC_WHEEL - fastest) / ARC_EASES));
                 /* It goes round once it rolls fast: a slow wheel that leans rolls round too little by itself, the reaction wheels turn the rest against the
                    rubber, as on the spot, and an arc begun as the drive began had cost them 80 before the wheel was at its speed (simulated). */
-                const float from = control_answers() ? ANS_ARC_FROM : ARC_WAITS * v->top; /* 3.3.0: it goes round as soon as the lean can steer */
+                const float from = set_rides() ? ANS_ARC_FROM : ARC_WAITS * v->top; /* 3.3.0: it goes round as soon as the lean can steer */
                 if (rolls > from + ARC_WHOLE * v->top) { if (!t.arc_goes) { t.moment = BB_KIND_ARC; } t.arc_goes = true; } /* ... and once it goes round it does, though the wheel slows as it leans in */
                 const float fast = t.arc_goes ? 1.0f : fminf(1.0f, fmaxf(0.0f, (rolls - from) / (ARC_WHOLE * v->top)));
                 const float per_count = t.arc_cm != 0u ? ARC_CM_PER_COUNT / (float)t.arc_cm : ARC_PER_COUNT[variant_turn()];
@@ -2000,9 +2025,9 @@ float turn_step(const view_t *v)
                    of them as its wheels pay for.) */
                 /* 3.3.0: ... and what is left of A - B must still stand it up from the lean it has: ANS_ARC_STANDS units for each degree (algorithm/live/edge.py: the
                    recoverable lean shrinks with the wheels' room). 6 of 160 simulated eights and circles fell without it, as one that ended at 7.6 deg of lean with 85 units of A - B left; none with 15 (one eight in 80 with 18). */
-                const bool leans_on = control_answers() && 2.0f * ANS_ARC_FULL - fabsf(v->common) < ANS_ARC_STANDS * fabsf(v->lean);
+                const bool leans_on = set_rides() && 2.0f * ANS_ARC_FULL - fabsf(v->common) < (set_eight() ? LEAN_ARC_STANDS : ANS_ARC_STANDS) * fabsf(v->lean);
                 if ((fastest > ARC_WHEEL - ARC_SPENT || leans_on) && v->common * way < 0.0f && left > fabsf(t.arc_rate) * ARC_OUT + 1.0f) {
-                    if (control_answers()) { t.owed += t.arc - way * (fabsf(t.arc_rate) * ARC_OUT + 1.0f); }
+                    if (set_rides()) { t.owed += t.arc - way * (fabsf(t.arc_rate) * ARC_OUT + 1.0f); }
                     t.net -= t.arc - way * (fabsf(t.arc_rate) * ARC_OUT + 1.0f);
                     t.arc = way * (fabsf(t.arc_rate) * ARC_OUT + 1.0f);
                     t.note = NOTE_SPENT;
@@ -2021,7 +2046,7 @@ float turn_step(const view_t *v)
                 /* 3.4.0 (F25), the set that rides: an arc ends by where the heading will be, not where it is. The body still turns as its course ends (simulated: at
                    30 deg/s, and 0.1 s later it was 4 to 8 deg too far in every arc of the slalom; flight 9: 8 to 15): the course goes to its end ARC_CARRIES s of
                    that rate early, and the rate that is left carries the body there. */
-                const float carries = control_rides() ? fminf(fabsf(t.curve_rate) * ARC_CARRIES, ARC_CARRIES_MOST) : 0.0f;
+                const float carries = set_rides() ? fminf(fabsf(t.curve_rate) * ARC_CARRIES, ARC_CARRIES_MOST) : 0.0f;
                 if (step * way >= left - carries) { /* 3.1.2: the course ends here (flight 8: arcs of 90 went round by 97 to 120: the rate that was left took it on) */
                     step = t.arc; t.arc = 0.0f; t.arc_ends = true; t.arc_rate = 0.0f; t.arc_goes = false; t.arc_whole = !t.arc_cut && fabsf(t.arc_asked) >= 180.0f; control_event(EVENT_TURN_ENDED, 10.0f * (heading - t.course - step), (float)REACHED, 0.0f); }
                 else { t.arc -= step; if (fabsf(t.arc) > ARC_MOST) { t.arc = way * ARC_MOST; } }
@@ -2072,7 +2097,7 @@ float turn_step(const view_t *v)
            heading still asks more of, for 0.1 s, is spent as well */
         t.asks_more = fastest > STEER_WHEEL - SPENT_ROOM && up * want > 0.0f ? (uint8_t)fminf(250.0f, (float)t.asks_more + 1.0f) : 0u;
         if (dv != 0u && !arcs && t.asks_more > SPENT_ASKS) { t.spent = true; }
-        if (control_answers()) {
+        if (set_rides()) {
             /* 3.3.0: the drive goes before the heading. Rolling straight winds A + B up by turn_pull() a second, and no wheel takes that for ever; rolling
                round the circle the tyre rolls by itself takes none. So near the wheels' limit the heading gives way and the course goes with the body: the
                drive curves on instead of stopping. */
@@ -2144,14 +2169,14 @@ float turn_step(const view_t *v)
         /* (2.6.0 tried a trim that begins a degree off the course, because the flights stood within 0.8 to 1.0 deg: the heading then stayed off for
            longer, the law's own sweeps came two to four times as often, and one of them moved the wheel in model acceptance M6. Not taken.) */
         float trim = (v->features & 2u) && fabsf(left) < KEEP_GIVES ? clampf(-left / creeps() * 2.0f * DT, SW_TRIM * DT) : 0.0f; /* CT-17: bit 1 off, the heading is not held */
-        const float most = lets_to > 0.0f ? lets_to + CALM_OVER : control_answers() ? ANS_CALM : CALM_MOST; /* 2.7.0: a drive by distance that waits to set out wants them lower */
+        const float most = lets_to > 0.0f ? lets_to + CALM_OVER : set_rides() ? ANS_CALM : CALM_MOST; /* 2.7.0: a drive by distance that waits to set out wants them lower */
         const bool out = fast > most;
         t.kept = true;
         if (out && v->joy.released) { t.calming = true; }
         if (fast <= most - CALM_OVER || !v->joy.released) { t.calming = false; }
         /* 2.9.3 (CT-35): for a drive by distance that waits to set out, as fast as a turn lets its wheels down, while the drive wheel stands (2.9.2: at
            CALM_LETS, 16 units a second; flight 4's turns let theirs down at 40 to 59 with the body within a degree) */
-        if (t.calming) { trim = -up * (lets_to > 0.0f ? CALM_GO * fminf(1.0f, fmaxf(STILL_LEAST, 1.0f - (fabsf(v->drive_calm) - STILL_FROM) / CALM_GO_SPAN)) : control_answers() ? ANS_LETS * fminf(1.0f, fmaxf(STILL_LEAST, 1.0f - (fabsf(v->drive_calm) - STILL_FROM) / CALM_GO_SPAN)) : CALM_LETS) * DT; }
+        if (t.calming) { trim = -up * (lets_to > 0.0f ? CALM_GO * fminf(1.0f, fmaxf(STILL_LEAST, 1.0f - (fabsf(v->drive_calm) - STILL_FROM) / CALM_GO_SPAN)) : set_rides() ? ANS_LETS * fminf(1.0f, fmaxf(STILL_LEAST, 1.0f - (fabsf(v->drive_calm) - STILL_FROM) / CALM_GO_SPAN)) : CALM_LETS) * DT; }
         /* ... and a trim takes them no further than TRIM_MOST, either way: 2.5.0's bound on the side the next drive winds them to, now on both.
            (2.5.0's trim took them on to where the let-down begins, the let-down took them back by CALM_OVER, and so on for as long as the body
            stood 3 deg off: the sweep of the law's own never got its 0.4 s.) */

@@ -105,8 +105,8 @@ static void data_frame(const fast_in_t *in, uint8_t ticks)
 {
     packer_t p;
     begin(&p, (uint8_t)(fd.level - 1u), (uint8_t)(in->tick / ticks));
-    put_signed(&p, in->att->roll_cd, 12);                               /* 0.01 deg, as it is in this tick; +-20.47 */
-    put_signed(&p, in->att->pitch_cd, 12);
+    put_signed(&p, divided(in->att->roll_cd, 2), 12);                   /* 0.02 deg, as it is in this tick; +-40.94 (until 3.6.0: 0.01 deg, +-20.47; a limit run leans further) */
+    put_signed(&p, divided(in->att->pitch_cd, 2), 12);
     put(&p, (uint32_t)in->att->heading_cd, 14);                         /* 0.01 deg modulo 163.84: the state frame has the rest */
     put_signed(&p, carried(&fd.fly_a, FLY_PER_CODE * ticks), 10);       /* quarter units, the mean since the last frame */
     put_signed(&p, carried(&fd.fly_b, FLY_PER_CODE * ticks), 10);

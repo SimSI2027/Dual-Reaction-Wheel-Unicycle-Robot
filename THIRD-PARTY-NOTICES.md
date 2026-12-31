@@ -109,3 +109,14 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source
    distribution.
 ```
+
+## Camera tool
+
+`camera/` bundles nothing either; `pip` installs for it (`camera/requirements.txt`):
+
+| Package | Version | Licence | For |
+|---|---|---|---|
+| opencv-python-headless (OpenCV) | 5.1.0.95 | Apache-2.0 | the webcam, finding the tag, its place from four corners |
+| numpy | 2.5.5 | BSD-3-Clause | |
+
+The printed tag is number 0 of the family 25h9 of the AprilTag project (University of Michigan, BSD-2-Clause), drawn from OpenCV's table of that family.

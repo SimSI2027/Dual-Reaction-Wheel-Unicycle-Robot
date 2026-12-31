@@ -419,6 +419,21 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
             case 0x68:
                 NumberLocked(argument);
                 break;
+            case 0x69:
+                LimitLocked(argument);
+                break;
+            case 0x6A:
+                _refused = _version < UnicycleFirmware.FirstWithLean; // the true place and heading: taken; nothing moves for it here
+                break;
+            case 0x6B:
+                _refused = _version < UnicycleFirmware.FirstWithLean || argument is not (10 or 20);
+                if (!_refused)
+                {
+                    TellLocked(FastNoteFrame.PwmChosen, argument, Pwm == argument ? 0 : 1);
+                }
+
+                Pwm = _refused ? Pwm : argument;
+                break;
             default:
                 _refused = true;
                 break;
@@ -829,7 +844,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
 
             var driveCommand = _started ? -Math.Clamp((96 * _drive) + (60 * gainDrive), -6000, 6000) : 0;
             frames.AddRange(UnicycleFastData.Data(every, _tick / every, _roll + _settle, _pitch - _settle, _heading, a, b, _drive,
-                Flywheel(a, gainA, 1), Flywheel(b, gainB, -1), driveCommand));
+                Flywheel(a, gainA, 1), Flywheel(b, gainB, -1), driveCommand, wide: _version >= Core.Devices.Unicycle.UnicycleFirmware.FirstWithLean));
         }
 
         return [.. frames];

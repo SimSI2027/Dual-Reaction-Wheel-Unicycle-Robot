@@ -75,7 +75,8 @@ static void test_data_frame(void)
     tick_at(1008, FAST_50);
     CHECK_EQ(take(), 1);
     CHECK_EQ(got[0], 0x80 | ((1008 / 4) & 31));                 /* data at 50 a second, count 252 mod 32 = 28 */
-    CHECK_EQ(sbits(got, 8, 12), 312); CHECK_EQ(sbits(got, 20, 12), -95); CHECK_EQ(bits(got, 32, 14), 4321);
+    CHECK_EQ(sbits(got, 8, 12), 156); CHECK_EQ(sbits(got, 20, 12), -48); /* 3.7.0: steps of 0.02 deg, half away from 0 */
+    CHECK_EQ(bits(got, 32, 14), 4321);
     CHECK_EQ(sbits(got, 46, 10), 48); CHECK_EQ(sbits(got, 56, 10), -52); /* 240 counts a tick are 12 units: 48 quarters */
     CHECK_EQ(sbits(got, 66, 9), 12);                           /* 3 counts a tick */
     CHECK_EQ(sbits(got, 75, 7), 18); CHECK_EQ(sbits(got, 82, 7), -21); CHECK_EQ(sbits(got, 89, 7), 4); /* 1000 / 56, -1200 / 56, 400 / 96, rounded */
@@ -86,7 +87,7 @@ static void test_data_frame(void)
     set(-7, 9, -1, 0, -20, 0, 0, -112, 96 * 4); tick_at(1012, FAST_50);
     CHECK_EQ(take(), 1);
     CHECK_EQ(got[0], 0x80 | 29);
-    CHECK_EQ(sbits(got, 8, 12), -7); CHECK_EQ(sbits(got, 20, 12), 9); CHECK_EQ(bits(got, 32, 14), 16383); /* -0.01 deg modulo 163.84 */
+    CHECK_EQ(sbits(got, 8, 12), -4); CHECK_EQ(sbits(got, 20, 12), 5); CHECK_EQ(bits(got, 32, 14), 16383); /* -0.01 deg modulo 163.84 */
     CHECK_EQ(sbits(got, 46, 10), 5); CHECK_EQ(sbits(got, 56, 10), -1); CHECK_EQ(sbits(got, 66, 9), 1);
     CHECK_EQ(sbits(got, 75, 7), 0); CHECK_EQ(sbits(got, 82, 7), -1); CHECK_EQ(sbits(got, 89, 7), 1);     /* 14 / 56 rounds to 0, -28 / 56 away from 0 */
 

@@ -71,6 +71,16 @@ public enum PatternAction
 
     /// <summary>Open firmware 3.3.0: one small push of the lab's own while a drive by distance rolls; the step's time after it the next step is taken. Nothing without a drive.</summary>
     Push,
+
+    /// <summary>
+    /// Open firmware 3.7.0 (the owner's approval F28, 2026-12-30: "LIMIT RUNS only, told by one new frame, RAM only, over at the end of the run"): the frame
+    /// <c>69 KK VV</c>. <see cref="PatternStep.Amount"/> is KK * 256 + VV: 0 ends the limit run, 1 the planned lean front to back in degrees, 2 the lean into
+    /// an arc in degrees, 3 a tip sideways on the spot in tenths of a degree.
+    /// </summary>
+    Limit,
+
+    /// <summary>Open firmware 3.7.0 (the owner's approval F28): the drive's PWM at 10 or 20 kHz (<c>6B 00 0A</c> or <c>6B 00 14</c>), "for a comparison by ear".</summary>
+    Pwm,
 }
 
 /// <summary>One step of a test pattern.</summary>
@@ -95,6 +105,24 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
     /// </summary>
     public string? Block { get; init; }
 
+    /// <summary>
+    /// Flight 12 (the owner's order F28, 2026-12-30: "a ladder for each ...: harder step by step until it fails twice, then the next"): this block is a rung of the
+    /// ladder of this name. Once two of a ladder's rungs broke off, the rest of the ladder is left out of the run.
+    /// </summary>
+    public string? Ladder { get; init; }
+
+    /// <summary>... and what this rung tries, in degrees: the highest one that was flown whole is what its ladder held.</summary>
+    public int Rung { get; init; }
+
+    /// <summary>
+    /// A limit (command 69) whose value is <see cref="TestPattern.ShareOfHeld"/> per cent of what the ladder of this name held (the owner: "Run C: free ride, leaning at
+    /// 80 % of what B held"). Not told at all if that ladder held nothing, or less than the frame can say.
+    /// </summary>
+    public string? OfLadder { get; init; }
+
+    /// <summary>... and of this one as well: the lower of the two counts (run C's lean front to back: the hard stop and the long lean).</summary>
+    public string? AlsoLadder { get; init; }
+
     public string Text => LinkAway > TimeSpan.Zero
         ? string.Create(CultureInfo.CurrentCulture, $"{Moves} (the app drops its link for {LinkAway.TotalSeconds:0} s)")
         : Block is null ? Moves : $"block \"{Block}\": {Moves}";
@@ -114,6 +142,15 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
         PatternAction.Rolled => "until it stands",
         PatternAction.Hold => $"the hold's set {Amount}",
         PatternAction.Push => "a small push as it rolls",
+        PatternAction.Limit when OfLadder is not null => string.Create(CultureInfo.CurrentCulture, $"limit run: {TestPattern.ShareOfHeld} % of what {OfLadder} held"),
+        PatternAction.Limit => (Amount >> 8) switch
+        {
+            1 => string.Create(CultureInfo.CurrentCulture, $"limit run: lean {Amount & 0xFF}° front to back"),
+            2 => string.Create(CultureInfo.CurrentCulture, $"limit run: lean {Amount & 0xFF}° into the arc"),
+            3 => string.Create(CultureInfo.CurrentCulture, $"limit run: a tip of {(Amount & 0xFF) / 10.0:0.0}° sideways"),
+            _ => "the limit run ends",
+        },
+        PatternAction.Pwm => string.Create(CultureInfo.CurrentCulture, $"the drive's PWM at {Amount} kHz"),
         PatternAction.Align => string.Create(CultureInfo.CurrentCulture, $"left and right arrow until it faces as at the start, then up ({For.TotalSeconds:0} s)"),
         PatternAction.Distance => string.Create(CultureInfo.CurrentCulture, $"{(Amount > 0 ? "forward" : "back")} {Math.Abs(Amount) * Devices.Unicycle.UnicycleFrameCodec.MetresPerQuarter * 100:0} cm"),
         _ => string.Create(CultureInfo.CurrentCulture, $"{Math.Abs(Amount) / 10}° {(Amount > 0 ? "left" : "right")}"),
@@ -177,12 +214,40 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>The name of the block this step belongs to; null before the first block, and in a pattern without blocks.</summary>
     public string? BlockAt(int step) => Steps.Take(step + 1).LastOrDefault(s => s.Block is not null)?.Block;
 
+    /// <summary>What a break in this step is counted under: its block's ladder, or else its block's name.</summary>
+    public string? BrokeAt(int step) => Steps.Take(step + 1).LastOrDefault(s => s.Block is not null) is { } first ? first.Ladder ?? first.Block : null;
+
+    /// <summary>Flight 12 (the owner: "at most 12 falls"): after so many blocks that broke off this run is over; 0: as many as it has.</summary>
+    public int FallsMost { get; init; }
+
+    /// <summary>Per cent of what a ladder held that a later run leans by (<see cref="PatternStep.OfLadder"/>).</summary>
+    public const int ShareOfHeld = 80;
+
+    /// <summary>
+    /// The most a later run leans front to back by what a ladder held, in degrees (the gate after part 4, F28: simulated, a free ride that plans 14° ends at the
+    /// wheel-speed stop in half the runs, one that plans 12° in 1 of 16).
+    /// </summary>
+    public const int RideLeanMost = 12;
+
     /// <summary>It has a step that only the open firmware 3.1.0 has: the lab, the hold's set, an arc or its radius (the owner's approval F20).</summary>
     public bool HasLab => Steps.Any(s => s.Action is PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled
-        or PatternAction.Hold or PatternAction.Push);
+        or PatternAction.Hold or PatternAction.Push or PatternAction.Limit or PatternAction.Pwm);
+
+    /// <summary>
+    /// A limit run (the owner's approval F28, 2026-12-30): "the robot's lean stop at 30 degrees front to back and 25 sideways, the app's stop behind it ...
+    /// Falls are the purpose there." Only with open firmware 3.7.0 or later.
+    /// </summary>
+    public bool LimitRun => Steps.Any(s => s is { Action: PatternAction.Limit, Amount: not 0 } or { Action: PatternAction.Limit, OfLadder: not null });
+
+    /// <summary>The limits at the beginning and again after every "come home" but the last: the way home ends a limit run (3.7.0).</summary>
+    private static PatternStep[] Told(PatternStep[] limits, PatternStep[] steps)
+    {
+        var last = Array.FindLastIndex(steps, s => s.Action == PatternAction.Home);
+        return [.. limits, .. steps.SelectMany((s, k) => s.Action == PatternAction.Home && k != last ? (PatternStep[])[s, .. limits] : [s])];
+    }
 
     /// <summary>A curve, a circle or a lab run: it may lean up to 12°, and the app's stop for the lean is at 14° while it plays (the owner's approval F20). The robot's own stop at 15° stays.</summary>
-    public bool Leans => Steps.Any(s => s.Action is PatternAction.Lab or PatternAction.Arc);
+    public bool Leans => Steps.Any(s => s.Action is PatternAction.Lab or PatternAction.Arc or PatternAction.Limit);
 
     /// <summary>It drives by distance, or makes half and full turns: only open firmware 2.7.0 (the owner's order F11). Every pattern of flight 4 is flown with nothing older.</summary>
     public bool NeedsDistance => OfFlight4s || Steps.Any(s => s.Action is PatternAction.Distance or PatternAction.Align || (s.Action is PatternAction.Turn && Math.Abs(s.Amount) > 900));
@@ -952,6 +1017,133 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after them until the battery no longer arms: the free ride, again and again.</summary>
     public static IReadOnlyList<TestPattern> Flight11DayAgain { get; } = [.. Enumerable.Repeat(Flight11FreeRide, 8)];
 
+    // ---- flight 12, the breaking point: open firmware 3.7.0 (the owner's order F28, 2026-12-30; docs/firmware/FLIGHT-12.md; the same steps as algorithm/live/day.py, flight12 and LADDERS).
+    // Every run begins at the rear centre. Run A: the best of set 8 at speed, begun with the drive's sound at 20 and at 10 kHz. Run B, the limit run: five ladders, each rung a block that
+    // tells its limit (command 69), does its trick, ends the limit and comes home. Run C: the free ride, leaning at 80 % of what B held. ----
+
+    /// <summary>The hold's set that leans (3.7.0).</summary>
+    private const int Lean = 8;
+
+    private static TestPattern OfFlight12(string name, IReadOnlyList<PatternStep> steps, int fallsMost = 0) =>
+        new($"Flight 12: {name}", LongRunLimit, 3, steps)
+        {
+            Approval = FlightApproval, OfFlight4s = true, FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstWithLean, Place = MiddleBack, FallsMost = fallsMost,
+        };
+
+    private static PatternStep Limit(int what, int value) => new(PatternAction.Limit, Amount: (what << 8) | value);
+
+    private static readonly PatternStep NoLimit = Limit(0, 0);
+
+    private static PatternStep LimitOf(int what, string ladder, string? also = null) => new(PatternAction.Limit, Amount: what << 8) { OfLadder = ladder, AlsoLadder = also };
+
+    private static PatternStep Pwm(int kHz) => new(PatternAction.Pwm, Amount: kHz);
+
+    private static string Words(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The ladders of run B, by the names the app says and counts them under (the hard stop has two: from full speed and from a slow roll).</summary>
+    public const string LadderStop = "the hard stop", LadderSlow = "the slow stop", LadderLong = "the long lean", LadderSpeed = "the circle at speed", LadderTight = "the tightest circle", LadderCatch = "the catch";
+
+    /// <summary>A rung: its name is said, it stands 2 s, tells its laws and set 8, then its limit and its trick; the limit ends before it comes home.</summary>
+    private static PatternStep[] Rung12(string ladder, string name, int rung, int drives, params PatternStep[] moves) =>
+    [
+        new(PatternAction.Stand, TimeSpan.FromSeconds(2)) { Block = $"{ladder}, {name}", Ladder = ladder, Rung = rung }, Laws(1, drives), new(PatternAction.Hold, Amount: Lean), Radius(0),
+        .. moves, Rolled, NoLimit, ComeHome,
+    ];
+
+    /// <summary>Full speed, then the order to go back.</summary>
+    private static readonly PatternStep[] Stop12 = [Roll(32, 1.6), Roll(-10, 1.0)];
+
+    /// <summary>Out, back at full speed, and in the middle of that the order forward: one long lean.</summary>
+    private static readonly PatternStep[] Long12 = [Roll(32, 2.4), Rolled, Roll(-28, 1.5), Roll(14, 1.6)];
+
+    /// <summary>31 cm ahead first: a circle that is cut rolls out backwards too, and the wall behind is 50 cm away.</summary>
+    private static readonly PatternStep Ahead12 = Way(6);
+
+    private static readonly PatternStep[] Circle12 = [Roll(6), Arc(360)];
+
+    /// <summary>
+    /// The gate after part 4: a stop that fails ends at the wheel-speed stop rolling backwards at 0.7 to 0.86 m/s, 60 to 84 cm behind where it began (simulated), and
+    /// the wall behind the start is 50 cm away. So every rung of a stop begins 62 cm ahead, and its limit is told there, standing.
+    /// </summary>
+    private static readonly PatternStep Back12 = Way(12);
+
+    /// <summary>
+    /// What breaks a hard stop from full speed is the wheel's own speed (SF-5 stays as it is): to lean back the wheel first runs ahead, by about 2.5 counts a tick for
+    /// each degree (simulated). So the stop is also flown from a slow roll (driving law 2, 0.33 m/s), where the wheel has room for more lean.
+    /// </summary>
+    private static readonly PatternStep[] Ladders12 =
+    [
+        .. new[] { 12, 14, 16, 18 }.SelectMany(v => Rung12(LadderStop, Words($"{v} degrees"), v, 3, [Back12, Limit(1, v), .. Stop12])),
+        .. new[] { 14, 17, 20, 23, 26 }.SelectMany(v => Rung12(LadderSlow, Words($"{v} degrees"), v, 2, [Back12, Limit(1, v), .. Stop12])),
+        .. new[] { 12, 14, 16, 18, 20 }.SelectMany(v => Rung12(LadderLong, Words($"{v} degrees"), v, 3, [Limit(1, v), .. Long12])),
+        .. new[] { 8, 10, 11 }.SelectMany(v => Rung12(LadderSpeed, Words($"{v} degrees"), v, 3, [Ahead12, Radius(20), Limit(2, v), .. Circle12])),
+        .. new[] { (Cm: 15, Lean: 14), (Cm: 12, Lean: 18) }.SelectMany(x =>
+            Rung12(LadderTight, Words($"{x.Cm} centimetres"), x.Lean, 3, Mirror([Ahead12, Radius(x.Cm), Limit(2, x.Lean), .. Circle12]))), // (to the right: the ladder before it turns left)
+        .. new[] { 30, 40, 50, 60, 70, 80, 100 }.SelectMany(v => Rung12(LadderCatch, Words($"{v / 10} degrees"), v / 10, 1, [Limit(3, v), Stand(3), Limit(3, v), Stand(3)])),
+    ];
+
+    private static readonly PatternStep[] Sound12 = [Roll(16, 1.4), Rolled, Roll(-16, 1.4), Rolled];
+
+    /// <summary>A curve of 90° at 0.5 m/s rolls out 60 to 70 cm to its side (simulated), and the landing has 65: a step of 21 cm to the other side first.</summary>
+    private static readonly PatternStep[] Curves12 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Turn(-90), Way(4), Turn(90), Radius(cm), Roll(6, 0.5), Arc(90) }.Concat(Home10))];
+
+    private static readonly PatternStep[] Circles12 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Ahead12, Radius(cm), Roll(6), Arc(360) }.Concat(Home10))];
+
+    /// <summary>To the right a circle rolls out further than to the left (simulated: 63 cm for nine robots in ten, and the landing has 65): a step of 10 cm to the left first.</summary>
+    private static readonly PatternStep[] Circles12Right = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Turn(90), Way(2), Turn(-90), Ahead12, Radius(cm), Roll(6), Arc(-360) }.Concat(Home10))];
+
+    /// <summary>Two circles as one arc: it gets faster round them, and leans more.</summary>
+    private static readonly PatternStep[] Spiral12 = [Way(8), Radius(20), Roll(8), Arc(360, more: true), Arc(360), .. Home10];
+
+    /// <summary>The ride (the gate): its circle begins 16 cm to the other side (mirrored with the ride: simulated, the second ride left the landing to the right in 9 of 32), its stop 62 cm ahead.</summary>
+    private static readonly PatternStep[] Ride12 =
+    [
+        Roll(28, 1.6), Rolled, Roll(-28, 1.6), .. Home10, .. Slalom11, Turn(360), Turn(-90), Way(3), Turn(90), Ahead12, Radius(20), .. Circle12, .. Home10,
+        Back12, .. Stop12, .. Home10, .. Long12, .. Home10,
+    ];
+
+    /// <summary>What a ride leans by: front to back by the lower of the hard stop's and the long lean's ladders, into an arc by the circle at speed's.</summary>
+    private static readonly PatternStep[] RideLimits12 = [LimitOf(1, LadderStop, LadderLong), LimitOf(2, LadderSpeed)];
+
+    /// <summary>
+    /// Run A, the best of set 8 at speed: the drive's sound at 20 and at 10 kHz (the owner: "a frame that switches 10 and 20 for a comparison by ear"), hard stops, the long
+    /// lean, the slalom, tight curves, turns on the spot, circles each way, the spiral. About 8 minutes.
+    /// </summary>
+    public static TestPattern Flight12Best { get; } = OfFlight12("run A, the best of set 8",
+    [
+        Stand(2), .. Block10("the sound at 20 kilohertz", 1, 3, Lean, [Pwm(20), .. Sound12]), .. Block10("the sound at 10 kilohertz", 1, 3, Lean, [Pwm(10), .. Sound12]),
+        .. Block10("hard stops", 1, 3, Lean, [Pwm(20), .. Stop12, .. Home10, .. Stop12, .. Home10, .. Stop12, .. Home10]), .. Block10("the long lean", 1, 3, Lean, [.. Long12, .. Home10, .. Long12]),
+        .. Block10("the slalom", 2, 3, Lean, [.. Slalom11, .. Slalom11]), .. Block10("tight curves", 2, 3, Lean, [.. Curves12, .. Mirror(Curves12)]), .. Block10("turns on the spot", 3, 1, Lean, Spot10),
+        .. Block10("circles to the left", 1, 3, Lean, Circles12), .. Block10("circles to the right", 1, 3, Lean, Circles12Right),
+        .. Block10("the spiral", 1, 3, Lean, [.. Spiral12, Turn(90), Way(4), Turn(-90), .. Mirror(Spiral12)]), Stand(1), // (to the right it rolls out 70 to 80 cm: a step to the left first)
+    ]);
+
+    /// <summary>
+    /// Run B, the limit run (the owner's approval F28: "LIMIT RUNS only ...: the robot's lean stop at 30 degrees front to back and 25 sideways ... Falls are the purpose
+    /// there"; "a ladder for each of hard stop, long lean, circle at growing speed, tightest circle, sideways catch on the spot: harder step by step until it fails twice,
+    /// then the next; at most 12 falls"). 26 rungs in six ladders, the first of each where set 8 leans by itself; 10 minutes if none fails, which the simulation expects of no
+    /// ladder front to back.
+    /// </summary>
+    public static TestPattern Flight12Limits { get; } = OfFlight12("run B, the limit run", [Stand(2), .. Ladders12, Stand(1)], fallsMost: 12);
+
+    /// <summary>
+    /// Run C, the free ride, "leaning at 80 % of what B held": each ride tells the lean front to back by the hard stop's and the long lean's ladders (the lower one, and
+    /// <see cref="RideLeanMost"/> degrees at most) and the lean into an arc by the circle at speed's, at its beginning and again after every "come home", which ends a limit
+    /// run. What a ladder held counts here only below its first rung that broke. About 5 minutes; flown again until the battery is low.
+    /// </summary>
+    public static TestPattern Flight12FreeRide { get; } = OfFlight12("run C, the free ride",
+    [
+        Stand(2),
+        .. Block10("the ride", 2, 3, Lean, Told(RideLimits12, Ride12)), .. Block10("turns on the spot", 3, 1, Lean, Spot10),
+        .. Block10("the ride", 2, 3, Lean, Told(RideLimits12, Mirror(Ride12))), Stand(1),
+    ]);
+
+    /// <summary>What flight 12 flies (the owner's order F28): the best of set 8, the limit run, the free ride.</summary>
+    public static IReadOnlyList<TestPattern> Flight12Day { get; } = [Flight12Best, Flight12Limits, Flight12FreeRide];
+
+    /// <summary>Flown after them until the battery no longer arms: the free ride, again and again.</summary>
+    public static IReadOnlyList<TestPattern> Flight12DayAgain { get; } = [.. Enumerable.Repeat(Flight12FreeRide, 12)];
+
     /// <summary>The shows, one click each: chosen, "Fly the day" flies that one alone.</summary>
     public static IReadOnlyList<TestPattern> Shows { get; } = [ShowPirouette, ShowEight, ShowDance];
 
@@ -961,11 +1153,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after flight 7's until the battery no longer arms (the owner's order for flight 7, 2026-12-28): the shows, round after round; more rounds than one battery has.</summary>
     public static IReadOnlyList<TestPattern> Flight7DayAgain { get; } = [.. Enumerable.Repeat(Shows, 15).SelectMany(shows => shows)];
 
-    /// <summary>What a flight that runs itself flies: flight 11's three long runs.</summary>
-    public static IReadOnlyList<TestPattern> FlightDay => Flight11Day;
+    /// <summary>What a flight that runs itself flies: flight 12's three runs.</summary>
+    public static IReadOnlyList<TestPattern> FlightDay => Flight12Day;
 
     /// <summary>Flown after them while the battery is good.</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight11DayAgain;
+    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight12DayAgain;
 
     /// <summary>
     /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 5's, flight 4's, or flight 3's
@@ -1030,6 +1222,12 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
             return (ten, Flight10DayAgain);
         }
 
+        var eleven = Flight11Day.SkipWhile(p => p.Name != chosen).ToList();
+        if (eleven.Count > 0)
+        {
+            return (eleven, Flight11DayAgain);
+        }
+
         var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
@@ -1042,11 +1240,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>The volts at rest a run after the list needs, apart from those it takes to arm.</summary>
     public static double AgainAbove(TestPattern pattern) =>
-        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) || pattern == Flight10FreeRide || pattern == Flight11FreeRide ? 0 : AgainFrom;
+        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) || pattern == Flight10FreeRide || pattern == Flight11FreeRide || pattern == Flight12FreeRide ? 0 : AgainFrom;
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, .. Flight10Day, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, .. Flight11Day, .. Flight10Day, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

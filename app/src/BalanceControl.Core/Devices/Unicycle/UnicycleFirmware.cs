@@ -209,6 +209,21 @@ public static class UnicycleFirmware
     /// </summary>
     public const int FirstWithRoom = 360;
 
+    /// <summary>
+    /// Open firmware 3.7.0 (the owner's order F28, 2026-12-30: "lean, lean, and more leaning"): the hold's set 8, on after switch-on, which plans by its lean (10.5°
+    /// front to back, 12° into an arc) and whose guard judges the body against the plan. Sets 2, 3, 4 and 6, the lab's programs 1, 3 and 4 and command 68 are gone
+    /// for room; sets 1, 5 and 7 are 3.6.0's. Three frames are new (firmware-spec PR-33 to PR-35): <c>69</c> the limit run, <c>6A</c> the true place and heading,
+    /// <c>6B</c> the drive's PWM at 10 or 20 kHz. The fast data has its leans in steps of 0.02°, to ±40.94°. Flight 12 is flown with nothing older.
+    /// </summary>
+    public const int FirstWithLean = 370;
+
+    /// <summary>The sets of the hold a firmware from <see cref="FirstWithLean"/> on has: the old law without and with the hum, the one that rides, the one that keeps room, the lean.</summary>
+    public static IReadOnlyList<int> SetsOfLean { get; } = [0, 1, 5, 7, 8];
+
+    /// <summary>The set to ask a firmware of this version for in place of <paramref name="set"/>: from 3.7.0 on a set that is gone is its nearest that stays (6: 7; 4: 5; 2 and 3: 1).</summary>
+    public static int SetFor(int version, int set) =>
+        version < FirstWithLean || SetsOfLean.Contains(set) ? set : set switch { 6 => 7, 4 => 5, _ => 1 };
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>

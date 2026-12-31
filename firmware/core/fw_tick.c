@@ -165,6 +165,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     sin.s.cmd_b = last_motors.fly_b;
     sin.s.cmd_drive = last_motors.drive;
     sin.s.cmd_drive_max = (int16_t)control_drive_limit();
+    sin.s.limit_run = control_limit_on();
     memcpy(sin.s.gyro_raw, in->gyro, sizeof sin.s.gyro_raw);
     sin.s.driving = sup.dir_active && joy_map(sup.dir_angle).drive_target != 0;
     sin.s.swept = last_swept;
@@ -189,6 +190,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
 
     /* 5. Outputs, through the supervisor's gate (SF-11). */
     sup_gate_outputs(&sup, cout.fly_a, cout.fly_b, cout.drive, &out->motors);
+    out->motors.drive_fast = commands_pwm_fast(); /* 3.7.0, command 6B: the drive's PWM at 20 kHz, or at 10 */
     last_motors = out->motors;
     sup_flow_mark(&sup, SUP_FLOW_OUTPUT);
 

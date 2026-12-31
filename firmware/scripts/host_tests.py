@@ -283,9 +283,9 @@ def check_fast_frames(output: str) -> int:
     fast = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fast)
     made = [bytes.fromhex(ln[5:]) for ln in output.split("\n") if ln.startswith("FAST ")]
-    frames, text, bad = fast.split(b"A:1.0B:2.0;\r\n".join(made))
+    frames, text, bad = fast.split(b"A:1.0B:2.0;\r\n".join(made), wide=True)  # 3.7.0: roll and pitch in steps of 0.02 deg
     first = next((f for f in frames if f["kind"] == "data"), {})
-    want = dict(every=4, count=28, roll=3.12, pitch=-0.95, heading_part=43.21, fly_a=12.0, fly_b=-13.0, drive=3.0, pwm_a=1008, pwm_b=-1176, pwm_c=384)
+    want = dict(every=4, count=28, roll=3.12, pitch=-0.96, heading_part=43.21, fly_a=12.0, fly_b=-13.0, drive=3.0, pwm_a=1008, pwm_b=-1176, pwm_c=384)
     ok = len(made) > 500 and len(frames) == len(made) and not bad and text == b"A:1.0B:2.0;\r\n" * (len(made) - 1) and all(first.get(k) == v for k, v in want.items())
     series = fast.rows(frames[:2])
     ok = ok and len(series) == 1 and series[0]["tick"] == 1008 and series[0]["heading"] == 43.21
@@ -293,7 +293,7 @@ def check_fast_frames(output: str) -> int:
     shared = json.loads((FW.parent / "protocol" / "test-vectors.json").read_text(encoding="utf-8"))["unicycle"]["fast_data"]
     for vector in shared["frames"]:
         frame = bytes.fromhex(vector["hex"])
-        ok = ok and frame in made and fast.decode(frame) == {k: v for k, v in vector.items() if k != "hex"}
+        ok = ok and frame in made and fast.decode(frame, shared["wide"]) == {k: v for k, v in vector.items() if k != "hex"}
     ok = ok and len(shared["frames"]) >= 8 and all(fast.decode(bytes.fromhex(x)) is None for x in shared["damaged"])
     told = fast.notes([fast.decode(bytes.fromhex(ln[5:])) for ln in output.split("\n") if ln.startswith("NOTE ")])  # 2.3.0: what the law tells the app
     ok = ok and told == [{"tick": 0x123456, "t": round(0x123456 * 0.005, 3), "what": "wall felt", "turn_law": 1, "drive_law": 2, "a": -123, "b": 4567}]

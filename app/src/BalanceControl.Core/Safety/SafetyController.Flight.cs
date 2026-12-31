@@ -197,11 +197,24 @@ public sealed partial class SafetyController
             reason = "start refused"; // the app ended it while the robot still waited for its moment (a lean, say): no run was flown
         }
 
+        var (falls, news) = (string.Empty, _ladderNews); // flight 12: what the run's last ladder held is said with its end
+        _ladderNews = null;
         if (_resume is { } left && ReferenceEquals(left.Pattern, list[_flightAt]) && !neverRan && reason is not ("test pattern done" or "start refused" or "link lost")
-            && left.Pattern.BlockAt(left.Step - 1) is { } fell)
+            && left.Pattern.BrokeAt(left.Step - 1) is { } fell)
         {
-            _blockBroke[fell] = _blockBroke.GetValueOrDefault(fell) + 1;
+            _blockBroke[fell] = _blockBroke.GetValueOrDefault(fell) + 1; // (flight 12: a rung counts for its ladder)
+            if (_rung is { } broke && broke.Ladder == fell)
+            {
+                RungBrokeLocked(broke); // what the ladder held for sure ends below it
+            }
+
             _resume = NotLeftOutLocked(left.Pattern, left.Step) is { } further ? (left.Pattern, further) : null;
+            if (left.Pattern.FallsMost > 0 && ++_runBroke >= left.Pattern.FallsMost && _resume is not null)
+            {
+                _resume = null; // the owner's order F28: "at most 12 falls"
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight: the run is over", string.Create(CultureInfo.InvariantCulture, $"{_runBroke} of its blocks broke off"));
+                falls = string.Create(CultureInfo.InvariantCulture, $"{_runBroke} falls: this run is over. ");
+            }
         }
 
         string? goesOn = null;
@@ -276,7 +289,7 @@ public sealed partial class SafetyController
         if (_flightAt >= list.Count)
         {
             EndFlightLocked("its list is flown");
-            SayLocked("The flight is flown.");
+            SayLocked($"{news}{falls}The flight is flown.");
             return;
         }
 
@@ -294,13 +307,14 @@ public sealed partial class SafetyController
         next = _scoreText is null ? next : $"{_scoreText}. {next}"; // the owner's order F24: orders done right
         SayLocked(reason switch
         {
-            "test pattern done" => $"Whole. {next}",
+            "test pattern done" => $"{news}Whole. {next}",
             "start refused" => "Not started. Again.",
             "link lost" when _link is not null => $"The link is back, but the robot no longer runs. {next}",
             "link lost" when _gapWhy is not null => "Its motors are off now. Reconnecting.",
             "link lost" => "The link dropped. Reconnecting.",
             _ when goesOn is not null && _hit => $"It hit something, so the figure is off. Stand it up at the start: it goes on with {goesOn}.",
             _ when goesOn is not null => $"That block broke off. Stand it up again: it goes on with {goesOn}.",
+            _ when falls.Length > 0 => $"{falls}{next}",
             _ when _hit => $"It hit something, so the run is off. {next}",
             _ => $"That run broke off. {next}",
         });

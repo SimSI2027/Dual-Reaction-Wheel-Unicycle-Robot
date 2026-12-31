@@ -15,6 +15,7 @@ enum {
     CC_TURN = 0x10, CC_TURN_END = 0x11, CC_CALIBRATE = 0x20, CC_ROLL_ZERO = 0x22, CC_PITCH_ZERO = 0x23, CC_ADOPT = 0x24,
     CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60, CC_PAGE_6 = 0x61, CC_SCALE = 0x66,
     CC_BLACKBOX = 0x62, CC_VARIANT = 0x63, CC_HOME = 0x64, CC_GO = 0x65, CC_LAB = 0x67, CC_TUNE = 0x68,
+    CC_LIMIT = 0x69, CC_TRUTH = 0x6A, CC_PWM = 0x6B, /* 3.7.0 (F28) */
     VV_CALIBRATE = 0xC1, VV_FACTORY_ZERO = 0xC2
 };
 
@@ -32,6 +33,9 @@ static commands_state_t st;
 /* 3.3.0, the set that always answers: an order that comes while the start still holds the robot for hands' sake (it may take the robot some seconds to be sure that it
    was let go) is not refused but kept, the newest one, and given in the tick the robot is free. Any stop, a new run and a direction forget it. */
 static struct { uint8_t cc; int16_t arg; } early;
+/* 3.7.0 (F28, command 6B): the drive's PWM at 10 kHz, as until 3.6.0, in place of the 20 kHz it has after switch-on. RAM only. */
+static bool pwm_slow;
+bool commands_pwm_fast(void) { return !pwm_slow; }
 
 void commands_init(void)
 {
@@ -152,19 +156,33 @@ static bool run_command(uint8_t cc, int16_t arg, sup_t *sup)
         return arg == 0 && running_released(sup) && !control_calibrating() && control_home();
     case CC_GO:       /* PR-25 (2.7.0): drive by distance, so many quarter turns of the drive wheel; standing, the stick released, as "come home" */
         return arg != 0 && arg >= -GO_LIMIT && arg <= GO_LIMIT && running_released(sup) && !control_calibrating() && control_go(arg);
-    case CC_LAB: {    /* PR-27 (3.1.0): the lab. 00 PP: its program (0 ends it; 1 to 4 begin as "come home" does); 01 SS: the hold's set, standing between two
+    case CC_LAB: {    /* PR-27 (3.1.0): the lab. 00 PP: its program (0 ends it; 2, the pushes, begins as "come home" does; 3.7.0: 1, 3 and 4 are gone); 01 SS: the hold's set (0, 1, 5, 7, 8), standing between two
                          moves or with the motors off; 02 RR: the radius of the arcs to come, standing between two moves. RAM only; nothing else is taken */
         const uint8_t what = (uint8_t)((uint16_t)arg >> 8), which = (uint8_t)((uint16_t)arg & 0xFFu);
-        if (what == 0u) { return which == LAB_END ? control_lab(LAB_END) : which <= LAB_ORDERS && running_released(sup) && !control_calibrating() && control_lab(which); }
+        if (what == 0u) { return which == LAB_END ? control_lab(LAB_END) : which == LAB_PUSHES && running_released(sup) && !control_calibrating() && control_lab(which); }
         if (what == 1u) { return which < HOLD_SETS && (motors_off(sup) || (running_released(sup) && !control_turning() && !control_arcs())) && control_hold_choose(which); }
         if (what == 2u) { return running_released(sup) && !control_turning() && !control_arcs() && control_arc_radius(which); } /* 02 RR: the radius of the arcs to come, cm */
         return false;
     }
-    case CC_TUNE: {   /* PR-28 (3.2.0, the owner's approval F23): one of the algorithm's numbers, NN VV: which (0 to 3) and its per cent of the computed value
-                         (70 to 130: within 30 %). RAM only, gone at power-off; with the motors off, or standing between two moves. Nothing else is taken */
-        const uint8_t which = (uint8_t)((uint16_t)arg >> 8), per_cent = (uint8_t)((uint16_t)arg & 0xFFu);
-        return (motors_off(sup) || (running_released(sup) && !control_turning() && !control_arcs())) && !control_lab_on() && control_tune(which, per_cent);
+    /* (CC_TUNE, PR-28, 3.2.0 to 3.6.0: one of the algorithm's numbers at 70 to 130 per cent. Gone with 3.7.0, with the lab's tuning that used it: refused.) */
+    case CC_LIMIT: {  /* PR-33 (3.7.0, the owner's approval F28): the limit run, KK VV. 00 00 ends it (at any time); 01 VV the planned lean front to back and 02 VV into an
+                         arc, in deg, standing between two moves; 03 VV a tip sideways on the spot, in 0.1 deg, standing. not in a drive by distance or on the way home. RAM only; over with "come home", the link's hold, a direction, another set and the run; nothing else is taken */
+        const uint8_t what = (uint8_t)((uint16_t)arg >> 8), value = (uint8_t)((uint16_t)arg & 0xFFu);
+        if (what == 0u) { return control_limit_run(0u, value); }
+        return running_released(sup) && !control_turning() && !control_arcs() && !control_calibrating() && !control_lab_on() && control_limit_run(what, value);
     }
+    case CC_TRUTH: {  /* PR-34 (3.7.0, the owner's approval F28): the true place and heading, in three frames: the top two bits say which part (0: cm ahead of home, 1: cm to
+                         its left, 2: 0.1 deg from home's direction), the other fourteen are its value, signed. While it runs; RAM only */
+        const uint8_t which = (uint8_t)((uint16_t)arg >> 14);
+        const int16_t value = (int16_t)((int16_t)((uint16_t)arg << 2) >> 2);
+        return sup->mode == MODE_RUNNING && control_truth(which, value);
+    }
+    case CC_PWM:      /* PR-35 (3.7.0, the owner's approval F28): the drive's PWM at 10 or at 20 kHz, for a comparison by ear. With the motors off, or standing between two
+                         moves. RAM only: after switch-on it is 20 */
+        if ((arg != 10 && arg != 20) || !(motors_off(sup) || (running_released(sup) && !control_turning() && !control_arcs()))) { return false; }
+        control_pwm_told((uint8_t)arg, pwm_slow != (arg == 10));
+        pwm_slow = arg == 10;
+        return true;
     case CC_SCALE: {  /* PR-26 (2.9.3): the gyro's scale as calibrated, two signed bytes, to the left and to the right; RAM only; with the motors off */
         const int8_t left = (int8_t)(uint8_t)((uint16_t)arg >> 8), right = (int8_t)(uint8_t)((uint16_t)arg & 0xFFu);
         if (left == -128 || right == -128 || !motors_off(sup)) { return false; }

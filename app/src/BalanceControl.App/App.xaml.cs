@@ -150,6 +150,12 @@ public partial class App
             services.AddSingleton<IStopMarker>(sp => new StopMarkerFile(sp.GetRequiredService<ILogger<StopMarkerFile>>()));
         }
 
+        if (options.Camera)
+        {
+            // Only when the owner starts the app with --camera: otherwise no port is open and no program on this PC can tell the robot a place (the gate, F28).
+            services.AddSingleton(sp => new CameraTruth(sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<CameraTruth>>()));
+        }
+
         services.AddSingleton<TextSize>();
         services.AddSingleton<IKeepAwake>(_ => new WindowsKeepAwake(Current.Dispatcher));
         services.AddSingleton(sp => new BalancePointCheck(sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<EventJournal>()));
@@ -162,6 +168,7 @@ public partial class App
                 sp.GetRequiredService<ConnectionManager>(), sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<EventJournal>(),
                 sp.GetRequiredService<IKeepAwake>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SafetyController>>(),
                 sp.GetRequiredService<BalancePointCheck>(), sp.GetService<IStopMarker>(), sp.GetRequiredService<IGyroScaleStore>());
+            safety.UseTruth(sp.GetService<CameraTruth>()); // the camera tool's readings, only when the app was started with --camera (F28)
 
             // The guide is told about a start and its end; it has no way to ask for one.
             var coach = sp.GetRequiredService<StartupCoach>();

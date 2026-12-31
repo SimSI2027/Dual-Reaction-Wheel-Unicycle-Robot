@@ -35,6 +35,9 @@ C = {name: i for i, name in enumerate(COLUMNS)}
 DT, M = 0.005, 6.652e-5
 UP_S = 5.4                 # s in the hand after power-on, before the start is asked for
 LATE_TICKS = 4.30 / 5      # delay_budget.py's expected delay
+GYRO = (8.0, 3.0, 5.0)     # the gyro's noise a reading, in its counts: roll, pitch, round (the bench as it was)
+FLOWN_GYRO = (15.0, 27.0, 12.0)   # ... as rough as flight 11's black boxes show it from tick to tick (F28)
+ROUGH: tuple | None = None   # set to FLOWN_GYRO to fly with it
 
 
 def crc8(data: bytes) -> int:
@@ -95,6 +98,7 @@ def load(library: str) -> ctypes.CDLL:
         lib.live_push.argtypes = [d, d, d, ctypes.c_int32]
         lib.live_put.argtypes = [d] * 7
         lib.live_sticks.argtypes = [d] * 3
+        lib.live_gyro.argtypes = [d] * 3
         lib.live_strength.argtypes = [d] * 2
         lib.live_run.argtypes = [ctypes.c_int32, p]
         lib.live_world_step.argtypes = [ctypes.c_int32] * 4 + [p]
@@ -115,7 +119,8 @@ def robot(kind: str, number: int, off: float = 0.2) -> tuple[dict, tuple[float, 
         import motion
         p, extra = motion.flight_robot(number)
         return p, extra["start"]
-    P = {"new": None, "play": model.with_play, "quick": model.quick, "play9": lambda: model.with_play(model.load("params-flight9.json"))}[kind]
+    P = {"new": None, "play": model.with_play, "quick": model.quick, "play9": lambda: model.with_play(model.load("params-flight9.json")),
+         "play10": lambda: model.with_play(model.load("params-flight10.json")), "play11": lambda: model.with_play(model.load("params-flight11.json"))}[kind]
     p = robot_world.robot(number, off, P() if P else None)
     return p, p["start"]
 
@@ -139,6 +144,7 @@ class Flight:
             world = np.array([*bal, *p["sense"]["tilt"], *p["sense"]["cross"], axle], float)
         self.p, self.balance = p, bal
         self.lib.plant_tyre_cone(23.0)
+        self.lib.live_gyro(*(ROUGH or GYRO))
         self.lib.live_reset(int(kind == "old"), flat.ctypes.data, world.ctypes.data, bal[0] + start[0], bal[1] + start[1], LATE_TICKS, number if seed is None else seed, int(quiet), None)
         if kind == "old":
             if p["pitch"].get("sticks"):
@@ -148,6 +154,7 @@ class Flight:
         self.lib.sim_sensor_known(*(float(x) for x in p["sense"].get("known", (0.0, 0.0))))
         self.lib.live_power_on()
         self.over = False
+        self.took_back = 0
 
     def send(self, frame: bytes) -> None:
         assert self.lib.live_send(frame, len(frame))
@@ -170,6 +177,7 @@ class Flight:
         made = self.lib.live_run(ticks, log.ctypes.data)
         if made < ticks:
             self.over = True
+        self.took_back += int((log[:made, C["note"]] == 25).sum())      # (note 25: the guard gave the robot to the old law)
         return log[:made]
 
     def up(self, seconds: float = 3.0, hold: int | None = None, turn: int = 1, drive: int = 1) -> np.ndarray:

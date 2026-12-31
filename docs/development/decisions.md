@@ -1123,3 +1123,32 @@ The owner's words are in [the log](../firmware/history/FLIGHT-11-LOG.md#the-owne
 - **More lean** is the first goal of the next firmware, within the stops there are (15° sideways, 20° front to back while it brakes). What holds it back is the guard, not a stop.
 - **The sound**: the drive motor's switching goes above hearing if the driver stays cool.
 - **Where it started**: [what was found and what is proposed](../research/RETURN-TO-START.md). Nothing is bought or built before the owner decides; a camera would need a new word on "no video".
+
+## 80. Set 8, the limit run and flight 12 (2026-12-31, F28)
+
+The owner's order and approvals are in [F28's log](../firmware/F28-LOG.md), word for word. Decided in the session, the owner asleep ("Don't ask: decide and write it down"):
+
+- **The limit run's frame is `79 78 69 KK VV`** (PR-33): 01 the lean front to back (8 to 26°), 02 the lean into an arc (8 to 22°), 03 a tip on the spot in tenths of a degree (5 to 100), `00 00` its end. The planned
+  leans stay 4° and 3° below the robot's lean stop of a limit run (30° and 25°), so that the stop is what ends a rung, not the plan itself. **The app's stop** is at 27° sideways and 34° front to back while a rung of a
+  limit run is flown: behind the robot's own, as approved. Outside a limit run every stop of the app and the robot is as on flight 11.
+- **A rung that breaks off counts for its ladder, two end the ladder, twelve end the run** (the owner: "harder step by step until it fails twice, then the next; at most 12 falls"). A stop of the robot counts as a fall
+  does: its motors go off and it lies. What a ladder held is its highest rung flown whole; the app says it and keeps it until it is closed.
+- **Run C leans by 80 % of what run B held**, front to back by the hard stop's ladder, into an arc by the circle at speed's. Below the frame's least (8°) nothing is told and the plan is the firmware's own.
+  *(After the gate, below: what a ladder held for sure, the lower of two ladders front to back, 12° at most.)*
+- **The hard stop is flown as two ladders**, from full speed and from 0.33 m/s: simulated, from full speed the wheel-speed stop ends it at 16 to 18°, so the lean's own limit shows only from the slower roll.
+  **No stop was moved for it**: the wheel-speed stops are among the sacred ones, and the number goes to the owner.
+- **The true place moves home, not the order under way** (`6A`, PR-34): a number that arrives late over a radio must never steer the body. **The drive's PWM is 20 kHz after switch-on**, and `6B` goes to 10 and back
+  (PR-35); run A flies the same two legs at each so that he can say which sounds better.
+- **Sets 2, 3, 4 and 6, the lab's pairs and tuning and command 68 are gone** (PR-36); the app keeps their frames for older firmware and does not send them to 3.7.0.
+- **The eight is not in run A**: at 0.5 m/s it does not fit the landing's width from the rear centre for nine robots in ten.
+- **3.6.0's driver cut the command at 6,000**, so flight 11 flew without the 7,000 approved for a catch. 3.7.0's driver takes them; said in the plan and the log, since it changes what the robot does on the day.
+- **After the gate (two adversarial agents, one attack each, [F28's log](../firmware/F28-LOG.md), section 11)**, each decided the narrower way:
+  **a limit run's plan ends** with `69 00 00`, "come home", the link's hold, a direction and the run, and its wide lean stop goes within 3 s of that, once the body is back within 10° (ended in mid-lean it would
+  otherwise stop the motors in that tick); another set ends it at once; a limit is refused in a drive by distance and on the way home. The owner's words were "over at the end of the run": this ends it sooner, never later.
+  **The app's 27° and 34°** hold only while a limit is told, and 3 s longer. **Every rung of a stop begins 62 cm ahead**: a stop that fails rolls back 60 to 84 cm, and the wall behind is at 50.
+  **Run C leans by what a ladder held for sure**: its highest rung flown whole below the first that broke; front to back the lower of the hard stop's and the long lean's, and **12° at most** (a ride that plans 14°
+  ends at the wheel-speed stop in half the simulated runs). **A limit and a PWM rate are confirmed by the robot's note** and asked again if lost; a rung whose limit was never confirmed does not count.
+  **A true place moves home by at most 20 cm and 15° a fix and 40 cm and 45° a run**, and **the app hears the camera tool only when started with `--camera`**: off by default, as every experimental path.
+- **The tick's limit is 2.75 ms from 3.7.0 on** (2.6 before): set 8's longest tick is 2.70 ms, set 7's 2.63. The owner asked for 0.2 ms to be freed first; that was not reached, and
+  [BUDGET.md](../firmware/BUDGET.md) says what was tried. Half the tick is no longer free; SF-9 (4.0 ms three times in a row) is 1.3 ms away and unchanged. His to take back: `67 01 07` and `67 01 05` are shorter.
+- **A note at every start and every 30 s tells the gyro's zero about the vertical and the sensor's temperature** (note 33, set 8): flight 12's recording will say whether forward drifts with the warming.

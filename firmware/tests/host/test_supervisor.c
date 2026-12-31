@@ -110,7 +110,7 @@ static void running(void)
 
 static void test_power_on(void)
 {
-    sup_motor_out_t m = {1, 1, 1, true};
+    sup_motor_out_t m = {1, 1, 1, true, false};
     sup_init(&sup, &BOOT_OK);
     CHECK_EQ(sup.mode, MODE_OFF);
     CHECK(!sup_motors_on(&sup));

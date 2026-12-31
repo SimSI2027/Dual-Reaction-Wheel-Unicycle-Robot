@@ -23,6 +23,7 @@ void attitude_curves(bool on) { (void)on; }
 void attitude_forward(bool on) { (void)on; }
 static bool scale_known; /* CT-33: the gyro's scale was calibrated and told */
 bool attitude_scale_known(void) { return scale_known; }
+void attitude_zero_told(int16_t *rate, int16_t *warmth) { *rate = 12; *warmth = 3050; }
 int8_t attitude_scale(int right) { return (int8_t)(scale_known ? (right ? -8 : 12) : 0); }
 
 static void upright(void)
@@ -787,102 +788,95 @@ static void roll_tick(void)
 }
 static void rolls(int n) { for (int k = 0; k < n; k++) { roll_tick(); } }
 
+/* 3.7.0, the gate after part 4: a limit run ended only with 69 00 00 and with the run. Now "come home", another set, the stick and the link's hold end it too; its
+   wide stops go half a second after the body is back within 10 deg of its zeros, so that an end in the middle of a lean does not switch the motors off. */
+static void f28_limit_run_ends(void)
+{
+    upright(); settings_init(); control_init();
+    fresh();
+    CHECK(control_hold_choose(8));
+    motors(MODE_RUNNING);
+    rolls(400);
+    CHECK(!control_limit_on());
+    CHECK(control_limit_run(1, 20)); CHECK(control_limit_on());
+    rolls(300); CHECK(control_limit_on());                           /* it holds while nothing ends it */
+    CHECK(control_limit_run(0, 0)); CHECK(control_limit_on());        /* 69 00 00: the stops stay ... */
+    rolls(99); CHECK(control_limit_on());
+    rolls(2); CHECK(!control_limit_on());                            /* ... for half a second upright */
+    CHECK(control_limit_run(2, 12)); CHECK(control_limit_on());
+    CHECK(control_limit_run(0, 0)); rolls(50);
+    CHECK(control_limit_run(1, 14)); rolls(200); CHECK(control_limit_on()); /* a new limit ends the fading */
+    CHECK(control_hold_choose(7)); CHECK(!control_limit_on());       /* another set: at once (a set is chosen standing) */
+    CHECK(control_hold_choose(8));
+    CHECK(control_limit_run(1, 14));
+    sup.direction_active = true; sup.direction_angle = 0;            /* the stick */
+    rolls(1); CHECK(control_limit_on());
+    sup.direction_active = false;
+    rolls(700); CHECK(!control_limit_on());                          /* after 3 s at the latest */
+    rolls(400);
+    CHECK(control_limit_run(1, 14));
+    sup.link_held = true;                                            /* the link's hold: the power switch is the only stop then */
+    rolls(1); CHECK(control_limit_on());
+    rolls(700); CHECK(!control_limit_on());
+    sup.link_held = false;
+    rolls(400);
+    CHECK(control_limit_run(1, 14));
+    CHECK(control_home()); CHECK(control_limit_on());                /* "come home" */
+    CHECK(!control_limit_run(1, 14));                                /* and no limit is taken on the way home ... */
+    rolls(700); CHECK(!control_limit_on());
+    rolls(2000);
+    CHECK(control_go(8)); rolls(20);
+    CHECK(!control_limit_run(1, 14)); CHECK(!control_limit_on());     /* ... nor in a drive by distance */
+    sup.link_held = false; sup.direction_active = false;
+}
+
 static void f20_sets_lab_arc_sprint(void)
 {
     upright(); settings_init(); control_init();
-    CHECK_EQ(control_hold(), 7);                 /* 3.6.0: set 7 (it beats set 5 by the numbers). After switch-on, 3.4.0: the algorithm that always answers and brakes as hard as it speeds up (until 3.3.0: set 1); 3.5.0: still 5, set 6 is a choice */
+    CHECK_EQ(control_hold(), 8);                 /* 3.7.0: set 8, the lean (3.6.0: set 7; 3.4.0 and 3.5.0: set 5; until 3.3.0: set 1) */
     CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());
     fresh();
     CHECK_EQ(control_hold(), 1);
-    CHECK(!control_hold_choose(HOLD_SETS));      /* 3.2.0: the old law without and with the hum, the algorithm without and with it; 3.3.0: and the one that always answers; 3.4.0: and rides */
-    CHECK_EQ(HOLD_SETS, 8);                      /* 3.5.0: and the one whose arcs are under the law; 3.6.0: and the one that keeps room to catch itself and its direction */
+    CHECK(!control_hold_choose(HOLD_SETS));
+    CHECK_EQ(HOLD_SETS, 9);                      /* 3.7.0: the old law without and with the hum (0, 1), the set that rides (5), the one that keeps room (7), the lean (8) */
+    CHECK(!control_hold_choose(2)); CHECK(!control_hold_choose(3)); CHECK(!control_hold_choose(4)); CHECK(!control_hold_choose(6)); /* 3.7.0: gone, for room */
+    CHECK_EQ(control_hold(), 1);
+    CHECK(control_hold_choose(8)); CHECK_EQ(control_hold(), 8); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());
     CHECK(control_hold_choose(7)); CHECK_EQ(control_hold(), 7); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());
-    CHECK(control_hold_choose(6)); CHECK_EQ(control_hold(), 6); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(!control_seven());
     CHECK(control_hold_choose(5)); CHECK_EQ(control_hold(), 5); CHECK(control_answers()); CHECK(control_rides()); CHECK(!control_laws());
-    CHECK(control_hold_choose(4)); CHECK_EQ(control_hold(), 4); CHECK(control_answers()); CHECK(!control_rides());
-    CHECK(control_hold_choose(3)); CHECK_EQ(control_hold(), 3); CHECK(!control_answers());
+    CHECK(control_hold_choose(0)); CHECK_EQ(control_hold(), 0); CHECK(!control_answers());
     CHECK(control_hold_choose(1));
-    /* PR-28: each of the algorithm's numbers stays within 30 % of the computed one, whoever asks */
-    CHECK(!control_tune(0, 69)); CHECK(!control_tune(0, 131)); CHECK(!control_tune(ALG_TUNES, 100));
-    CHECK(control_tune(2, 130)); CHECK_EQ(alg_tuned(2), 130);
-    CHECK(control_tune(2, 100)); CHECK_EQ(alg_tuned(2), 100);
-    CHECK(!control_lab(LAB_ALL));                /* no lab with the motors off: nobody has let go */
+    /* PR-29 (3.7.0): the limit run is set 8's, within its bounds, and over when it is told so */
+    CHECK(!control_limit_on());
+    CHECK(control_hold_choose(7)); CHECK(!control_limit_run(1, 12)); CHECK(!control_limit_on());   /* not under another set */
+    CHECK(control_hold_choose(8));
+    CHECK(!control_limit_run(1, 7)); CHECK(!control_limit_run(1, 27)); CHECK(!control_limit_run(2, 23)); CHECK(!control_limit_run(3, 4)); CHECK(!control_limit_run(3, 101));
+    CHECK(!control_limit_run(4, 10)); CHECK(!control_limit_run(0, 1)); CHECK(!control_limit_on());
+    CHECK(control_limit_run(1, 26)); CHECK(control_limit_on());
+    CHECK(control_limit_run(2, 22)); CHECK(control_limit_run(3, 100)); CHECK(!control_limit_run(3, 50)); /* one tip at a time */
+    CHECK(control_limit_run(0, 0)); CHECK(control_limit_on()); /* (the gate: its plan is over; the wide stops go when the body is back, or with the motors off) */
+    tick(); CHECK(!control_limit_on());
+    CHECK(!control_truth(0, 10));                /* PR-30: no true place before anyone has let go: there is no home yet */
+    CHECK(control_hold_choose(1));
+    CHECK(!control_lab(LAB_PUSHES));             /* no lab with the motors off: nobody has let go */
     CHECK(!control_lab(LAB_END));                /* and none to end */
     motors(MODE_RUNNING);
     rolls(400);
     CHECK(!control_lab(5));                      /* no such program */
-    CHECK(control_lab(LAB_SETS));                /* CT-42 (3.2.0): the duel in pairs */
-    CHECK(!control_lab(LAB_SETS));               /* one at a time */
-    int notes = 0, n_turns = 0, goes = 0, best = -2, slots = 0, begun = 0, tried[HOLD_SETS] = {0}, was_turning = 0, was_going = 0, pairs = 0, sure = 0, first_new = 0;
-    for (int k = 0; k < 80000 && sure == 0; k++) {
-        roll_tick();
-        if (k == 10) { CHECK(out.flags & FLAG_HOMING); CHECK_EQ(control_hold(), 2); } /* the app waits for this flag, as for "come home"; the first slot is the algorithm's */
-        const int turns_now = (out.flags & FLAG_TURNING) != 0, goes_now = out.box.plan_speed_q != 0;
-        n_turns += turns_now && !was_turning; goes += goes_now && !was_going;
-        was_turning = turns_now; was_going = goes_now;
-        if (out.box.note == NOTE_HOLD) { /* each set is told as it begins */
-            begun++; CHECK_EQ(out.box.note_b, begun); CHECK_EQ(control_hold(), out.box.note_a); tried[out.box.note_a]++;
-            if ((begun & 1) != 0) { first_new += out.box.note_a >= 2; }
-        }
-        if (out.box.note == NOTE_LAB) { slots++; CHECK_EQ(out.box.note_a / 100, slots - 1); }
-        if (out.box.note >= NOTE_LAB && out.box.note <= NOTE_LAB_MOVES) { notes++; }
-        if (out.box.note == NOTE_LAB_PAIR) { pairs++; CHECK_EQ(out.box.note_a / 100, pairs); CHECK(out.box.note_a % 100 == 2 || out.box.note_a % 100 == 4); } /* (3.3.0: set 4 in place of 3) */
-        if (out.box.note == NOTE_LAB_BEST) { best = out.box.note_a; }
-        if (out.box.note == NOTE_LAB_SURE) { sure++; }
-    }
-    CHECK(pairs >= 2 && pairs <= 8);             /* eight pairs, or fewer if both new sets were dropped early ... */
-    CHECK_EQ(slots, 2 * pairs); CHECK_EQ(begun, 2 * pairs);
-    CHECK_EQ(tried[0], 0); CHECK_EQ(tried[1], pairs); CHECK_EQ(tried[2] + tried[4], pairs); CHECK_EQ(tried[3], 0);   /* ... each the old law's set 1 against one of the algorithm's ... */
-    if (pairs == 8) { CHECK_EQ(first_new, 4); }  /* ... which has the first slot in half of them ... */
-    CHECK_EQ(notes, 4 * slots);                  /* ... four notes a slot ... */
-    CHECK(n_turns >= slots && goes >= slots);    /* ... a quarter turn and a short drive in each ... */
-    CHECK(best >= 1 && best < HOLD_SETS);        /* ... and it keeps one and says how sure it is */
-    CHECK_EQ(sure, 1);
-    CHECK_EQ(control_hold(), best);
-    (void)control_turn_end();                    /* (this test's body does not turn: the lab's last quarter turn is still asked for) */
-    rolls(400);
-    CHECK(!(out.flags & FLAG_HOMING));           /* over: no pushes in this program */
-    /* the tuning (67 00 01): nothing to tune under the old law; under the algorithm each number is tried larger and, if that is no better, smaller, and stays within 30 % */
-    CHECK(control_hold_choose(1));
-    CHECK(control_lab(LAB_ALL)); rolls(3);
+    CHECK(!control_lab(LAB_ALL)); CHECK(!control_lab(LAB_SETS)); CHECK(!control_lab(LAB_ORDERS)); /* 3.7.0: the tuning, the duel in pairs and the random orders are gone */
     CHECK(!control_lab_on());
-    CHECK(control_hold_choose(2));
-    CHECK(control_tune(0, 125));                 /* (from here a step of 15 % up would leave the bound: only down is tried) */
-    CHECK(control_lab(LAB_ALL));
-    CHECK(control_lab_on());
-    int trials = 0, kept = 0, done = 0;
-    for (int k = 0; k < 80000 && !done; k++) {
-        roll_tick();
-        if (out.box.note == NOTE_LAB_PAIR) { trials++; CHECK(out.box.note_a % 100 >= 10 && out.box.note_a % 100 <= 12); }   /* numbers 0 to 2: no hum in set 2 */
-        if (out.box.note == NOTE_TUNE) { kept++; CHECK(out.box.note_b >= 70 && out.box.note_b <= 130); }
-        if (out.box.note == NOTE_LAB_BEST) { done = 1; CHECK_EQ(out.box.note_a, 2); }
-        for (uint8_t n = 0; n < ALG_TUNES; n++) { CHECK(alg_tuned(n) >= 70 && alg_tuned(n) <= 130); }
-    }
-    CHECK(done);
-    CHECK(trials >= 3 && trials <= 3 * 2 * 2);   /* three numbers, each one or two ways, a pair or two each */
-    CHECK(kept <= 3);
-    CHECK(!control_lab_on());
-    CHECK_EQ(control_hold(), 2);
-    (void)control_turn_end();
-    for (uint8_t n = 0; n < ALG_TUNES; n++) { CHECK(control_tune(n, 100)); }
-    CHECK(control_hold_choose((uint8_t)best));
-    rolls(400);
+    const int best = 1;
     /* the pushes alone: twelve, each told; and "come home" ends a lab */
     CHECK(control_lab(LAB_PUSHES));
-    int pushes = 0, orders = 0, ends = 0, scored = 0;
-    for (int k = 0; k < 18000; k++) {            /* twelve pushes, each told, and then the random orders: six rounds of 5 s of orders and 5 s of calm */
+    CHECK(!control_lab(LAB_PUSHES));             /* one at a time */
+    int pushes = 0;
+    for (int k = 0; k < 18000; k++) {            /* twelve pushes, each told */
         roll_tick();
         if (k == 10) { CHECK(out.flags & FLAG_HOMING); }
-        if (out.box.note == NOTE_PUSH) { pushes++; CHECK(out.box.note_a >= 1 && out.box.note_a <= 3); CHECK_EQ(orders, 0); }
-        if (out.box.note == NOTE_ORDER) { if (out.box.note_a == 0) { ends++; } else { orders++; CHECK(out.box.note_a >= 1 && out.box.note_a <= 3); } }
-        if (out.box.note == NOTE_ORDER && out.box.note_a == 1) { CHECK(out.box.note_b >= -50 && out.box.note_b <= 50); }    /* half a degree of lean at most */
-        if (out.box.note == NOTE_ORDER && out.box.note_a == 2) { CHECK(out.box.note_b >= -50 && out.box.note_b <= 50); }    /* 5 counts a tick */
-        if (out.box.note == NOTE_ORDER && out.box.note_a == 3) { CHECK(out.box.note_b >= -250 && out.box.note_b <= 250); }  /* 25 deg/s */
-        if (out.box.note == NOTE_LAB && out.box.note_a >= 2000) { scored++; }
+        if (out.box.note == NOTE_PUSH) { pushes++; CHECK(out.box.note_a >= 1 && out.box.note_a <= 3); }
+        CHECK(out.box.note != NOTE_ORDER);
     }
     CHECK_EQ(pushes, 12);
-    CHECK_EQ(ends, 6); CHECK_EQ(scored, 6);
-    CHECK(orders >= 6 * 3 && orders <= 6 * 3 * 25);
     CHECK(!(out.flags & FLAG_HOMING));
     /* the radius of the arcs to come: 12 to 60 cm, a tighter one only after the one before went round whole */
     CHECK(!control_arc_radius(11)); CHECK(!control_arc_radius(61));
@@ -894,12 +888,12 @@ static void f20_sets_lab_arc_sprint(void)
     {   /* 3.4.0, the set that rides: the asked radius at once, with no arc before it; the sets before it keep their ladder */
         const uint8_t was = control_hold();
         CHECK(control_hold_choose(5)); rolls(2); CHECK(control_arc_radius(15)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 151);
-        CHECK(control_hold_choose(4)); rolls(2); CHECK(control_arc_radius(12)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 150);
+        CHECK(control_hold_choose(1)); rolls(2); CHECK(control_arc_radius(12)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 150);
         CHECK(control_arc_radius(0)); rolls(1); CHECK(control_hold_choose(was)); rolls(2);
     }
-    CHECK(control_lab(LAB_SETS));
+    CHECK(control_lab(LAB_PUSHES));
     rolls(300);
-    CHECK(control_lab(LAB_END));                 /* ended by hand: the set it had before is the set again */
+    CHECK(control_lab(LAB_END));                 /* ended by hand */
     (void)control_turn_end();
     CHECK_EQ(control_hold(), best);
 }
@@ -908,6 +902,7 @@ static void f20_sets_lab_arc_sprint(void)
 static void f21_hum_and_simple(void)
 {
     for (int set = 0; set < HOLD_SETS; set++) {
+        if (((HOLD_ARE >> set) & 1u) == 0u) { continue; }
         fresh();
         settings_t s = *settings_get();
         s.belt[BELT_SLACK] = 10;                 /* a taut belt */
@@ -925,7 +920,7 @@ static void f21_hum_and_simple(void)
         swaps = 0; was = out.drive;
         int sum = 0;
         for (int k = 0; k < 100; k++) { tick(); swaps += abs(out.drive - was) > 700; sum += out.drive; was = out.drive; }
-        if (set == 1 || set == 3) { CHECK(swaps >= 95); } else { CHECK(swaps <= 5); }   /* 400 one way and the other, tick by tick (set 3: the computed size) */
+        if (set == 1) { CHECK(swaps >= 95); } else { CHECK(swaps <= 5); }   /* 400 one way and the other, tick by tick */
         (void)sum;
         CHECK(control_go(20));
         rolls(300);
@@ -1001,7 +996,7 @@ static void lost_link_stops(void)
 static void f25_rides(void)
 {
     int brake[2] = {0, 0}, top[2] = {0, 0}, done[2] = {0, 0}, read[2] = {0, 0};
-    for (int set = 4; set <= 5; set++) {
+    for (int set = 5; set <= 5; set++) {     /* (3.7.0: set 4, 3.3.0's behaviour beside it, is gone) */
         fresh();
         settings_t s = *settings_get();
         s.belt[BELT_SLACK] = 10;                 /* a taut belt: only there it is bold */
@@ -1025,11 +1020,10 @@ static void f25_rides(void)
         CHECK(stood > 0);
         brake[set - 4] = stood - last_fast; done[set - 4] = way;
     }
-    if (!(brake[1] < 180 && brake[0] > 2 * brake[1])) { printf("  a leg of 28 quarter turns: set 4 brakes %d ticks from %d, set 5 %d ticks from %d (quarter counts a tick); they rolled %d and %d counts\n", brake[0], top[0], brake[1], top[1], done[0], done[1]); }
-    CHECK(read[0] == 0 && read[1] >= 1);         /* only set 5 reads its lean (note 29), and has by the end of its first speed-up */
-    CHECK(brake[1] < 180);                       /* 0.9 s from nine tenths of its speed to nothing ... */
-    CHECK(brake[0] > 2 * brake[1]);              /* ... where 3.3.0's takes more than twice that */
-    CHECK(top[1] >= top[0]);
+    if (!(brake[1] < 180)) { printf("  a leg of 28 quarter turns: set 5 brakes %d ticks from %d (quarter counts a tick); it rolled %d counts\n", brake[1], top[1], done[1]); }
+    CHECK(read[1] >= 1);                         /* set 5 reads its lean (note 29), and has by the end of its first speed-up */
+    CHECK(brake[1] < 180);                       /* 0.9 s from nine tenths of its speed to nothing */
+    CHECK(top[1] > 4 * 30);
     (void)done;                                  /* (the black box's plan speed ends at 31.75 counts a tick, so this wheel is slower than the plan and says nothing of the place: brake.py does) */
 }
 
@@ -1039,7 +1033,7 @@ static void f25_rides(void)
 static void f26_laws(void)
 {
     int ended[2] = {0, 0}, spent[2] = {0, 0};
-    for (int set = 5; set <= 6; set++) {
+    for (int set = 5; set <= 7; set += 2) {  /* (3.7.0: set 6 is gone; set 7 has its plan) */
         for (int full = 0; full < 2; full++) {
             fresh();
             settings_t s = *settings_get();
@@ -1062,12 +1056,12 @@ static void f26_laws(void)
                 if (out.box.note == NOTE_SPENT) { notes++; }
                 if (k > 2 && !control_arcs()) { break; }
             }
-            if (!full) { ended[set - 5] = k; } else { spent[set - 5] = notes; }
+            if (!full) { ended[(set - 5) / 2] = k; } else { spent[(set - 5) / 2] = notes; }
         }
     }
-    if (!(ended[1] > 100 && ended[1] < 300 && spent[1] >= 1)) { printf("  spent: %d and %d notes\n", spent[0], spent[1]); printf("  an arc of 90 deg with the heading standing still: set 5 ends after %d ticks, set 6 after %d\n", ended[0], ended[1]); }
+    if (!(ended[1] > 100 && ended[1] < 300)) { printf("  an arc of 90 deg with the heading standing still: set 5 ends after %d ticks, set 7 after %d\n", ended[0], ended[1]); }
     CHECK(ended[1] > 100 && ended[1] < 300);     /* 90 deg at about 100 deg/s, a quarter of a second to come on and one to go off, four ticks ahead */
-    CHECK(spent[1] >= 1);                        /* a full circle with 70 units in the wheels already: cut before it began */
+    (void)spent;                                 /* (set 6 cut a full circle with 70 units in the wheels before it began and said so; set 7 lets the arc wait instead: turns.py) */
     CHECK(alg_turn_price(20.0f) > alg_turn_price(36.0f) && alg_turn_price(36.0f) > 0.2f && alg_turn_price(20.0f) < 2.0f); /* units of A + B a degree: cheaper the faster it rolls */
 }
 
@@ -1090,6 +1084,7 @@ int main(void)
     fast_swing();
     lost_link_stops();
     f20_sets_lab_arc_sprint();
+    f28_limit_run_ends();
     f20_arc_and_sprint();
     f21_hum_and_simple();
     f25_rides();

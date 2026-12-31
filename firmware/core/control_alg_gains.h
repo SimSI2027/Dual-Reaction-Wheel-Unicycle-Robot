@@ -15,6 +15,11 @@
 #define ALG_TUNE_MOST 130
 #define ALG_RIDE_SNAP -0.022749f /* 3.4.0: -1 / w2 */
 #define ALG_RIDE_SLOW 2.3350f /* 3.4.0: the drive's time constant as fitted over the one the law is computed for */
+#define ALG_ACC_PER_LEAN 8.9578f /* 3.7.0: counts a tick per s for a degree of lean, w2 / -c */
+#define ALG_L_ACC_PER_LEAN 8.4656f
+#define ALG_L_PLACE_MOST 584.0f /* 3.7.0 (set 8): as ALG_PLACE_MOST */
+#define ALG_L_RIDE_SNAP -0.022120f
+#define ALG_L_RIDE_SLOW 1.4078f
 /* 3.5.0 (set 6), all from the model (algorithm/turn.py, constants()) */
 #define ALG_T_SPEEDS 4
 #define ALG_T_SPEED_FIRST 15.033f /* counts a tick: the first row of ALG_T_K */
@@ -158,5 +163,55 @@ static const int32_t ALG_T_B[2][5] = {
     {-1520, -887622, 327482, 124244145, 0},
     {6685, 2669114, 0, 0, 0},
 };
+
+/* 3.7.0 (set 8, algorithm/both.py): front to back for a drive of 15 to 148 ms: the observer's correction, as ALG_P_M */
+#define ALG_L_M_SH 29
+static const int32_t ALG_L_M[6][3] = {
+    {39959479, 2210419, 978314},
+    {457512930, 56622604, -24484478},
+    {-22384264, -4180807, 30170810},
+    {-32, -332, 372},
+    {525107001, 173886072, -319170912},
+    {821216, -452677, -1481960},
+};
+
+/* 3.7.0: one tick of that law's model, as ALG_P_A */
+#define ALG_L_A_SH 29
+static const int32_t ALG_L_A[6][6] = {
+    {537174332, 2684860, 335992, -1142, 35279, 0},
+    {121379351, 537174332, 133351453, -279894, 14001903, 0},
+    {0, 0, 511904780, 52391, -2621444, 0},
+    {0, 0, 0, 4197775, 0, 0},
+    {0, 0, 0, 0, 536870912, 0},
+    {0, 0, 0, 0, 0, 536870912},
+};
+
+/* 3.7.0: as ALG_P_B */
+#define ALG_L_B_SH 29
+static const int32_t ALG_L_B[6] = {-2355, -1108231, 207494, 532673137, 0, 0};
+
+/* 3.7.0: the feedback, as ALG_P_K */
+#define ALG_L_K_SH 20
+static const int32_t ALG_L_K[6] = {-1108229615, -152440202, -417334685, 21087, -1903151, 100019};
+
+/* 3.7.0: as ALG_LEAN_PER_ACC, from flight 11's model */
+#define ALG_L_LEAN_PER_ACC_SH 30
+#define ALG_L_LEAN_PER_ACC ((int32_t)126835390)
+
+/* 3.7.0: as ALG_PWM_PER_SPEED */
+#define ALG_L_PWM_PER_SPEED_SH 23
+#define ALG_L_PWM_PER_SPEED ((int32_t)805859471)
+
+/* 3.7.0: as ALG_PWM_PER_ACC, for the drive that law's observer is computed for (its own shift: a slower drive, a larger number) */
+#define ALG_L_PWM_PER_ACC_SH 26
+#define ALG_L_PWM_PER_ACC ((int32_t)676921956)
+
+/* 3.7.0: as ALG_FRICTION */
+#define ALG_L_FRICTION_SH 22
+#define ALG_L_FRICTION ((int32_t)193258517)
+
+/* 3.7.0: as ALG_SPEED_PER_RATE */
+#define ALG_L_SPEED_PER_RATE_SH 30
+#define ALG_L_SPEED_PER_RATE ((int32_t)-201064855)
 
 #endif

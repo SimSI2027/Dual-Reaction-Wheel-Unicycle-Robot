@@ -127,7 +127,10 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | `65` | quarter turns of the drive wheel, signed: 1 to 40 forward, −1 to −40 back (5.2 cm each; 16 = 83 cm) | **drive by distance** *(F11, 2.7.0; PR-25, [CT-25](03-control.md))*: drive so far along the course, stop there | running with the stick released, standing between two moves: no turn that was asked for, no calibration, not at a wall, not coming home, no such drive under way |
 | `66` | two signed bytes: the gyro's scale to the left (high byte) and to the right (low byte), in steps of 1/4000 (0.025 %): −127 to 127 each | **the gyro's scale as calibrated** *(F17, 2.9.3; PR-26, [CT-33](03-control.md))*: from now on the direction it faces turns by so much more, or less; RAM, gone at power-on | motors off |
 | `67` | two bytes: what, and its value. `00 PP`: the lab's program (0 ends it; 1 the sets and the pushes, 2 the pushes and the random orders, 3 the sets alone, 4 the random orders alone; **from 3.2.0: 1 the tuning of the algorithm's numbers, 3 the duel in pairs**, PR-28). `01 SS`: the set of the standing wheel's hold, 0 to 6 (3.1.0: 0 to 5; **3.2.0: 0 to 3; 3.3.0: 0 to 4; 3.4.0: 0 to 5**, PR-29, PR-30). `02 RR`: the radius of the arcs to come, 12 to 60 cm, or 0 for the turning law's own | **the lab** *(F20, 3.1.0; PR-27, [CT-40 to CT-42](03-control.md))*: RAM only, gone at power-on; every other value is refused | `00 PP`: running with the stick released, standing between two moves, as "come home"; `00 00` at any time. `01 SS`: motors off, or standing between two moves. `02 RR`: standing between two moves |
-| `68` | two bytes `NN VV`: which of the algorithm's numbers (0 the answer to lean and tipping front to back, 1 to the wheel's speed and place, 2 to lean and tipping sideways, 3 the hum's size) and its per cent of the computed value, 70 to 130 | **one of the algorithm's numbers** *(F23, 3.2.0; PR-28, [CT-47](03-control.md))*: RAM only, gone at power-on; told once by note 28; every other value is refused | motors off, or running with the stick released and standing between two moves; not while the lab is under way |
+| `68` | | *(3.2.0 to 3.6.0: one of the algorithm's numbers at 70 to 130 per cent, PR-28. **Gone with 3.7.0**, with the lab's tuning that used it: refused, flag 128)* | never |
+| `69` | two bytes `KK VV`. `00 00`: the limit run ends. `01 VV`: the lean a plan may ask for front to back, 8 to 26°. `02 VV`: the lean an arc may speed up to, 8 to 22°. `03 VV`: a tip sideways on the spot, 5 to 100 tenths of a degree, to the left and to the right in turn | **the limit run** *(F28, 3.7.0; PR-33, [CT-60](03-control.md), SF-1)*: RAM only; its plan ends with `00 00`, with "come home", when the link's hold begins (SF-6), with a direction of the stick, with another set of the hold and with the run; every other value is refused | `00 00` always; the others running under the hold's set 8 with the stick released, standing between two moves, no lab, no drive by distance, not on the way home |
+| `6A` | the top two bits say which part, the other fourteen are its value, signed: `0` cm ahead of home, `1` cm to home's left (each ±1000), `2` tenths of a degree from home's direction, left positive (±1800) | **the true place and heading** *(F28, 3.7.0; PR-34, [CT-61](03-control.md))*: three frames within a second, in this order; with the third the fix is whole. RAM only | running, after the hands let go, not on the way home |
+| `6B` | 10 or 20 | **the drive's PWM** in kHz *(F28, 3.7.0; PR-35, HW-5)*: 20 after switch-on, 10 as until 3.6.0. RAM only | motors off; or running with the stick released, standing between two moves |
 | other | | ignored, flag 128 | |
 
 - **PR-12** A command that is not taken changes nothing and sets flag 128 until the next command that is taken. Every command taken
@@ -271,8 +274,8 @@ older than 2.1.1 takes a law frame for damage (its kind is unknown to it) and lo
 
 | Bits | Value | Unit and range |
 |---|---|---|
-| 12 | roll, as it is in this tick | 0.01°, signed: ±20.47° |
-| 12 | pitch, as it is in this tick | 0.01°, signed |
+| 12 | roll, as it is in this tick | ***3.7.0: 0.02°, signed: ±40.94°*** (a limit run leans beyond 20.47°). Until 3.6.0: 0.01°, ±20.47°. A reader tells the two by the firmware's version (settings page 4) |
+| 12 | pitch, as it is in this tick | the same |
 | 14 | heading in this tick, modulo 163.84° | 0.01°; the state frame has the whole heading |
 | 10 | reaction wheel A, the mean since the frame before | 0.25 units, signed: ±127.75 |
 | 10 | reaction wheel B, the same | |
@@ -415,6 +418,10 @@ Until 3.2.0 byte 12 was the drive command (48 PWM), byte 13 the phase and its bi
 | 26 | *(3.2.0, CT-48)* a pair of the lab is over | 100 × the pair (1 to 8) + the new set of the pair, 2 or 3 (in the tuning: 10 + the number); 0.1 points by which the new one (the changed number) was better than the old; −990: the old law had to take the robot back |
 | 27 | *(3.2.0, CT-48)* how sure the duel's winner is; follows note 19 | 0.1 points of its mean lead over set 1 (if set 1 stays: how far the better new set was behind, negative); 0.1 of that lead divided by its own scatter (0 if set 1 stays) |
 | 28 | *(3.2.0, CT-47)* one of the algorithm's numbers was set, by the lab's tuning or by command `68` | which, 0 to 3; its per cent of the computed value, 70 to 130 |
+| 30 | *(3.7.0, PR-33)* a limit run was told (command `69`) | what: 0 it ends, 1 the lean front to back, 2 the lean into an arc, 3 a tip on the spot; its value in degrees (the tip: 0.1°, signed, positive = to the left) |
+| 31 | *(3.7.0, PR-34)* a true place and heading was taken (command `6A`) | mm it moves home by; 0.1° it turns home's direction by (both after their bounds) |
+| 32 | *(3.7.0, PR-35)* the drive's PWM rate was told (command `6B`), also where it was that rate already | kHz; 1 if it changed |
+| 33 | *(3.7.0, set 8)* the gyro's zero about the vertical in use, 2 s after a start and every 30 s (why forward drifts in motion is not known: F28-LOG) | 0.001 °/s; the sensor's temperature, 0.01 °C |
 | 14 | *(3.0.0)* what the law believes of its drive belt (CT-38): told in a run when the slack has moved by 1 count or the friction by 0.15 since it was last told | the slack, 0.1 counts; the drive's friction while it rolls slowly, 0.01 of the belt model's |
 
   A note that meets a full queue is offered again in the next tick. Nothing in the robot depends on whether anyone reads them.
@@ -431,6 +438,37 @@ Until 3.2.0 byte 12 was the drive command (48 PWM), byte 13 the phase and its bi
   driving law that is chosen, and stops by itself; flag 16384 is set from the command until it stands at its end (the same flag as on the way home: an
   app waits for it to go out). A direction or a turn of the joystick ends it at once, "come home" ends it, a wall ends it as it ends any drive, and
   every stop of 04-safety holds. It ends with note 9 when it went as ordered; after a wall there is note 2 or 10 and no note 9.
+- **PR-36** *(F28, from 3.7.0; the owner's approval of 2026-12-30: "New behaviour is a new set 8. Sets 5 and 7 stay tick for tick; every other set may go, but keep
+  the old law the guard needs. Free at least 4 kB and 0.2 ms first.")* **The sets that are left.** `67 01 SS` takes **0, 1, 5, 7 and 8**: 0 and 1 the old law (without and
+  with the hum: what the guard hands the robot to), 5 the set that rides (3.4.0), 7 room to catch itself (3.6.0), **8 the lean ([CT-57 to CT-59](03-control.md)), in force
+  after switch-on**. `67 01 07` and `67 01 05` go back to flight 11's and flight 10's behaviour without a write; under them the firmware behaves as 3.6.0 did, tick for
+  tick (`algorithm/live/same.py`). Sets 2, 3, 4 and 6 are gone: `67 01 02`, `03`, `04`, `06` and everything beyond 8 are refused. Of the lab (`67 00 PP`) only `00 00`
+  and `00 02` are left (the pushes and the random orders standing, one small push in a drive, PR-29); `00 01`, `00 03` and `00 04` are refused, and so is command `68`.
+  Notes 19 and 26 to 28 are no longer told. **In the fast data roll and pitch are in steps of 0.02°** (±40.94°; until 3.6.0 0.01°, ±20.47°): a limit run leans further
+  than the old frame could say.
+- **PR-35** *(F28, from 3.7.0; the owner's approval of 2026-12-30: "The drive's PWM at 20 kHz, and a frame that switches 10 and 20 for a comparison by ear.")* **The
+  drive's PWM.** After switch-on the drive's bridge is switched 20,000 times a second (10,000 until 3.6.0). Command `6B` with the argument 10 or 20 chooses the rate;
+  anything else is refused. It is taken with the motors off, or in a run with the stick released while the robot stands between two moves. The share of the voltage a
+  command stands for is the same at either rate, from the first period on (HW-5). What the law had learnt of its motor's strength counts a quarter after a change and is
+  learnt again. Note 32 tells the rate each time the command is taken, so that the app can ask again for a frame that was lost. RAM only: the next switch-on has 20.
+- **PR-34** *(F28, from 3.7.0; the owner's approval of 2026-12-30: "One new frame that tells the robot its true place and heading: RAM only, bounded, blended in
+  smoothly.")* **The true place and heading.** Command `6A` carries one of three parts in its top two bits and the part's value in the other fourteen, signed: 0 the
+  centimetres ahead of home, 1 the centimetres to home's left, 2 the tenths of a degree by which the robot faces away from home's direction (left positive), as something
+  that sees the floor has them (`camera/`: a webcam above it and a tag on the robot's top). The three come in this order within a second (200 ticks); with the third the fix is whole. A part out
+  of order, late, or beyond ±1000 cm or ±180.0° ends the fix and is refused. It is taken only in a run, after the hands let go, and not on the way home. What the fix
+  differs by from what the robot counted goes in over half a second, bounded at 20 cm and 15° a fix and at 40 cm and 45° for all fixes of a run ([CT-61](03-control.md)); note 31 says by how much. Nothing is
+  written; a robot that is never told flies as before.
+- **PR-33** *(F28, from 3.7.0; the owner's approval of 2026-12-30: "LIMIT RUNS only, told by one new frame, RAM only, over at the end of the run: the robot's lean stop
+  at 30 degrees front to back and 25 sideways, the app's stop behind it, planned drive command up to 7,000. Falls are the purpose there.")* **The limit run.** Command
+  `69 KK VV`. `01 VV`: from now on a plan's start, stop or reversal may lean VV degrees front to back, 8 to 26. `02 VV`: an arc that goes round speeds up until its
+  circle leans VV degrees, 8 to 22. `03 VV`: on the spot the body is tipped sideways by VV tenths of a degree, 5 to 100, for a quarter of a second, to the left and to
+  the right in turn, and is to stand again; refused while the tip before it is still asked for. `00 00` ends the limit run and is taken at any time. The others are taken
+  only under the hold's set 8, in a run with the stick released, while the robot stands between two moves, no lab plays, no drive by distance rolls and it is not on its way home. While a limit run lasts, **SF-1 is at 30°
+  front to back and 25° sideways** (04-safety) and a plan counts on a drive command of 7,000 ([CT-60](03-control.md)). *(The gate after part 4, F28.)* **Its plan ends** with `00 00`, with "come home" (`64`), when the link's hold begins (SF-6: no limit run without a link), with a direction
+  of the stick and with the run: from that tick the plan leans and commands as in any run. **Its wide SF-1 goes** once the body has been within 10° of both zeros for
+  half a second (100 ticks), 3 s (600 ticks) after the plan's end at the latest: ended in the middle of a lean of 20° it would otherwise stop the motors in that tick.
+  Another set of the hold ends both at once (a set is chosen standing). A new `01` or `02` begins it again. Note 30 tells each frame that was taken, so that the app
+  can ask again for one that was lost. Every other stop is as in any run.
 - **PR-32** *(F27, from 3.6.0; the owner's order of 2026-12-30: "New behaviour is a new set 7; sets 1, 4, 5 and 6 stay tick for tick. Sets 0, 2 and 3 may go for
   room.")* **Room to catch itself.** `67 01 07` chooses the hold's set 7 ([CT-53, CT-54, CT-55](03-control.md)), which is **in force after switch-on**; `67 01 08` and
   beyond are refused. `67 01 00` to `67 01 06` choose the sets of 3.5.0, which behave as in 3.5.0 tick for tick from the moment they are told

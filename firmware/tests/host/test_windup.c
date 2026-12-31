@@ -21,6 +21,7 @@ void attitude_heading_held(bool held) { (void)held; }
 void attitude_curves(bool on) { (void)on; }
 void attitude_forward(bool on) { (void)on; }
 bool attitude_scale_known(void) { return false; }
+void attitude_zero_told(int16_t *rate, int16_t *warmth) { *rate = 0; *warmth = 0; }
 int8_t attitude_scale(int right) { (void)right; return 0; }
 
 /* Balanced, running, and with this share of the full command allowed. */

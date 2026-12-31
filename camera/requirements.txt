@@ -1,0 +1,5 @@
+# The camera tool (camera/README.md): a webcam and an AprilTag, on the PC only. Not needed by anything else.
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+pytest==9.2.0
+matplotlib==3.11.2

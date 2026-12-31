@@ -2,7 +2,7 @@
 // The live bench in the browser (web/sim/algorithm.c): today's firmware round the robot fitted to the flown recordings, 200 steps a second, and what its observer believes.
 
 export const STEP = 0.005;
-export const SETS = { old: 1, algorithm: 2, answers: 4 };     // the hold's sets of firmware 3.3.0 (docs/ALGORITHM.md, chapter 9)
+export const SETS = { leans: 8, old: 1 };     // the hold's sets of firmware 3.7.0 that differ on a robot that stands and is pushed (docs/ALGORITHM.md, chapter 9): 5, 7 and 8 answer a push alike
 const FACTORY = [3, 1];                                       // deg: the zeros stored in the robot; the firmware counts its angles from there
 const START = [0x79, 0x62, 1, 0x0A, 0x0D];
 

@@ -1,8 +1,8 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""3.5.0 (F26): turning under the law (set 6) beside the rules of 3.4.0 (set 5), on the two judges. SIMULATED; nothing here talks to a robot.
+"""Turning, one set of the hold beside another, on the two judges (3.5.0, F26: set 6 beside set 5; 3.7.0 has the sets 5, 7 and 8). SIMULATED; nothing here talks to a robot.
 
-    python algorithm/live/turns.py [robots] [--world play,play9] [--sets 5,6] [--only slalom]
+    python algorithm/live/turns.py [robots] [--world play10,play11] [--sets 7,8] [--only slalom]
 
 The firmware's own C code on simulated robots up to 20 % off (fly.py). For each figure: the arcs that end within 4 deg of what was asked (fly.arc_ends: 0.1 s after the
 robot says that it no longer turns), the owner's score (orders done right of 100), how many robots fell, and the fastest reaction wheel.
@@ -62,6 +62,8 @@ def measure(worlds: list[str], sets: list[int], robots: int, only: list[str] | N
                        "miss9": float(np.percentile([abs(a["miss"]) for a in ends], 90)) if ends else float("nan"), "wheels": float(np.median([x["wheels"] for x in r])),
                        "radius": float(np.median([100 * a["radius"] for a in made])) if made else float("nan"), "turned": float(np.median([abs(a["all"]) for a in made])) if made else float("nan"),
                        "lean": float(np.median([x["lean"] for x in r]))}
+                sums = [abs(a["sum"]) for a in ends if a["last"]]       # 3.7.0: where a drive's last arc leaves the heading, against the sum of its orders
+                one["sum"] = (float(np.median(sums)), float(np.percentile(sums, 90)), float(100 * np.mean(np.array(sums) <= 4)), len(sums)) if sums else None
                 out[(world, hold, name)] = one
                 if "cut" in name:   # the four orders add up to nothing: how far off the heading is when the last has ended
                     alls = [abs(a["all"] - a["deg"]) for a in made]
@@ -69,7 +71,8 @@ def measure(worlds: list[str], sets: list[int], robots: int, only: list[str] | N
                     say(f"{world:6s} set {hold} {name:24s} the four arcs' sum is off by {np.median(alls):.1f} deg in the middle, 9 in 10 within {np.percentile(alls, 90):.1f}, within 4 deg {100 * np.mean(np.array(alls) <= 4):.0f} in 100 ({len(alls)} legs); fell {one['fell']} of {one['runs']}, whole {one['whole']}", flush=True)
                     continue
                 say(f"{world:6s} set {hold} {name:24s} arcs within 4 deg {one['arcs']:3.0f} in 100 ({within} of {asked}; off {one['miss']:.1f}, 9 in 10 within {one['miss9']:.1f} deg); score {one['score']:3.0f}; "
-                    f"fell {one['fell']} of {one['runs']}, whole {one['whole']}; radius {one['radius']:.0f} cm, turned {one['turned']:.0f} deg, leans {one['lean']:.1f} deg, wheels {one['wheels']:.0f}", flush=True)
+                    f"fell {one['fell']} of {one['runs']}, whole {one['whole']}; radius {one['radius']:.0f} cm, turned {one['turned']:.0f} deg, leans {one['lean']:.1f} deg, wheels {one['wheels']:.0f}"
+                    + (f"; against the sum of the orders: off {one['sum'][0]:.1f}, 9 in 10 within {one['sum'][1]:.1f}, within 4 deg {one['sum'][2]:.0f} in 100 ({one['sum'][3]} drives)" if one["sum"] else ""), flush=True)
             say(f"   {world}, set {hold}: {time.time() - began:.0f} s", flush=True)
     return out
 
@@ -77,8 +80,8 @@ def measure(worlds: list[str], sets: list[int], robots: int, only: list[str] | N
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("robots", type=int, nargs="?", default=32)
-    ap.add_argument("--world", default="play,play9")
-    ap.add_argument("--sets", default="5,6")
+    ap.add_argument("--world", default="play10,play11")
+    ap.add_argument("--sets", default="7,8")
     ap.add_argument("--only", action="append")
     ap.add_argument("--first", type=int, default=7000)
     args = ap.parse_args()

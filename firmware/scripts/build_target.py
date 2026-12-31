@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import subprocess
@@ -52,7 +53,10 @@ PLACES = {"firmware_a": (0x08009000 + HEADER, SLOT_SIZE - HEADER), "firmware_b":
 # longer with everything built small. The bootloader and the bench programs are built as they were: their sums stay.
 SMALL = ["-fno-inline-functions"]
 # 3.6.0 (F27): attitude.c is built small too: with set 7 the firmware was 92 bytes larger than its slot, and built small this file is 232 bytes shorter (budget.py has the tick).
-QUICK = ("core/control.c", "core/control_alg.c", "hal/stm32f1/soft_float.c")
+# 3.7.0 (F28): two switches for trials only (what BUDGET.md says was tried): FW_BUILD_QUICK names the files built for speed, FW_BUILD_TRY gives one of them flags of its own.
+# Unset, as in every build that is flown or summed, nothing changes.
+QUICK = tuple(os.environ["FW_BUILD_QUICK"].split(",")) if os.environ.get("FW_BUILD_QUICK") else ("core/control.c", "core/control_alg.c", "hal/stm32f1/soft_float.c")
+FASTER: dict = json.loads(os.environ.get("FW_BUILD_TRY", "{}")) or {}
 FLAGS = ["-target", "thumb-freestanding-eabi", "-mcpu=cortex_m3", "-std=c11", "-Os", "-g", "-ffreestanding", "-fno-builtin-printf",
          "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-fno-stack-protector", "-fno-sanitize=all", "-fno-unwind-tables",
          "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Wno-unused-command-line-argument"]
@@ -79,7 +83,10 @@ def link(name: str, robot: bool = False, defines: tuple[str, ...] = (), out: Pat
         with ThreadPoolExecutor(os.cpu_count()) as pool:
             for done in pool.map(lambda pair: subprocess.run([*common, *SMALL, "-c", pair[0], "-o", pair[1]], cwd=FW), zip(small, made)):
                 done.check_returncode()
-        sources = [*[n for n in sources if n in QUICK], *made]
+        quick = [os.path.relpath(out / "small" / name / ("quick_" + n.replace("/", "_")[:-2] + ".o"), FW) for n in sources if n in QUICK]
+        for n, o in zip([n for n in sources if n in QUICK], quick):   # each by itself too, so that one of them can be given flags of its own (FASTER)
+            subprocess.run([*common, *FASTER.get(n, []), "-c", n, "-o", o], cwd=FW, check=True)
+        sources = [*quick, *made]
     cmd = [*common, *sources, "-static", "-nostartfiles", "-Wl,-e,start_up", "-Wl,--gc-sections", "-T", os.path.relpath(script, FW), "-o", os.path.relpath(elf, FW)]
     subprocess.run(cmd, cwd=FW, check=True)
     return elf

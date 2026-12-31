@@ -61,6 +61,7 @@ void attitude_init(void);
 #define GYRO_SCALE_STEPS 4000.0f                      /* CT-33: command 66's two bytes are in steps of 1/4000, 0.025 per cent: up to 3.2 per cent either way */
 void attitude_scale_set(int8_t left, int8_t right);  /* CT-33 (2.9.3): the gyro's scale as calibrated, turning to the left and to the right; RAM */
 bool attitude_scale_known(void);
+void attitude_zero_told(int16_t *rate, int16_t *warmth); /* 3.7.0, note 33: the zero about the vertical in use (0.001 deg/s) and the sensor's temperature (0.01 deg C) */
 int8_t attitude_scale(int right);
 void attitude_curves(bool on);                         /* 3.1.0, from the control law: it steers a curve or an arc (the roll then counts with the push towards the middle) */
 void attitude_forward(bool on);                        /* 3.6.0 (CT-53), from the control law: the hold's set keeps the direction by the line against the temperature, and through the hands */
@@ -109,7 +110,9 @@ bool control_calibrate(void);                     /* C1, command 20 */
 int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the body balanced last sideways, within BALANCE_REACH_CD of the stored zero; that zero until a run has shown it */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
-#define HOLD_SETS 8 /* 3.6.0: 7 the one that keeps room to catch itself, keeps its direction and turns every arc under the law; 3.5.0: 6 the one that turns under the law; before: 3.2.0: 0 and 1 the old law without and with the hum, 2 and 3 the algorithm without and with it; 3.3.0: 4 the algorithm that always answers; 3.4.0: 5 the one that brakes by leaning (after switch-on) */
+#define HOLD_SETS 9 /* 3.7.0: 8 the one that leans (after switch-on); 7 (3.6.0) the one that keeps room to catch itself, keeps its direction and turns every arc under the law; 5 (3.4.0) the one that
+                       brakes by leaning; 0 and 1 the old law without and with the hum. 2, 3 (3.2.0), 4 (3.3.0) and 6 (3.5.0) are gone with 3.7.0 and are refused */
+#define HOLD_ARE  0x1A3u /* bit SS: 67 01 SS is taken */
 bool control_seven(void);
 int32_t control_drive_limit(void); /* 3.6.0 (CT-54): the drive command's limit of the last tick: DRIVE_CMD_MAX, and under set 7 up to DRIVE_CMD_CATCH while it catches a fall */                          /* 3.6.0: the hold's set is one that keeps room to catch itself and keeps its direction (7) */
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
@@ -118,7 +121,12 @@ bool control_laws(void);        /* 3.5.0: ... and whose arcs are planned and ste
 bool control_rides(void);       /* 3.4.0: ... and brakes by leaning back, and turns under the algorithm (set 5) */
 uint8_t control_hold(void);
 bool control_alg_failed(void);                     /* 3.2.0: once after the old law had to take the robot back from the algorithm */
-bool control_tune(uint8_t which, uint8_t per_cent); /* 3.2.0, command 68 NN VV: number NN (0 firm, 1 hold, 2 side, 3 hum) of the algorithm at VV per cent of the computed value, 70 to 130; RAM */
+bool control_limit_run(uint8_t what, uint8_t value); /* 3.7.0, command 69 KK VV: the limit run. 00 00 ends it; 01 VV the planned lean front to back, 8 to 26 deg; 02 VV into an arc, 8 to 22 deg;
+                                                        03 VV a tip sideways on the spot, 0.5 to 10.0 deg in tenths. RAM, over with the run; only under set 8 */
+bool control_limit_on(void);                         /* ... one is under way: SF-1 is at 30 deg front to back and 25 sideways, and a plan may count on DRIVE_CMD_CATCH */
+bool control_truth(uint8_t which, int16_t value);    /* 3.7.0, command 6A: the true place and heading in three parts (0: cm ahead of home, 1: cm to the left, 2: 0.1 deg from home's direction);
+                                                        with the third the fix is taken and blended in. RAM */
+void control_pwm_told(uint8_t khz, bool changed);    /* 3.7.0, command 6B: the drive's PWM rate was told (note 32); changed: its strength is learnt again */
 bool control_lab_on(void);
 bool control_alg_locked(void);                     /* ... and it did so often in this run that the old law keeps the robot until the run ends */
 enum { LAB_END = 0, LAB_ALL = 1, LAB_PUSHES = 2, LAB_SETS = 3, LAB_ORDERS = 4 };
@@ -175,6 +183,7 @@ void commands_give_early(sup_t *sup); /* 3.3.0: every tick, after the frames */
 void commands_settings_refused(void);                      /* a damaged settings frame was dropped (PR-11) */
 void commands_clear_events(void);                          /* telemetry has taken them */
 void commands_link_lost(void);                             /* PR-19: no valid frame for 3 s (FAST_LINK_TICKS); the fast data ends */
+bool commands_pwm_fast(void);                     /* 3.7.0, command 6B: the drive's PWM is at 20 kHz (after switch-on), not at 10 */
 bool commands_take_save_request(void);                     /* main loop */
 uint16_t commands_take_reset_request(void);                /* main loop */
 const commands_state_t *commands_state(void);
@@ -265,6 +274,10 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_LAB_SURE = 27,  /* 3.2.0: the lab is over: a = 0.1 of the winner's mean lead over the other in a pair, b = 0.1 of that lead in units of its own scatter (2.0: 20, about 19 in 20 sure) */
        NOTE_TUNE = 28,      /* 3.2.0: one of the algorithm's numbers was changed: a = which (0 firm, 1 hold, 2 side, 3 hum), b = per cent of the computed value (70 to 130) */
        NOTE_PULL = 24,      /* 3.1.2 (F22): a drive is over: a = 0.1 units/s2 of A + B by which rolling pulled the body in it (left positive), b = the same as the law now has it */
+       NOTE_LIMIT = 30,     /* 3.7.0 (F28): a limit run was told (command 69): a = what (0 it ends, 1 the lean front to back, 2 the lean into an arc, 3 a tip on the spot), b = its value (deg; the tip: 0.1 deg, signed) */
+       NOTE_TRUTH = 31,     /* 3.7.0: a true place and heading was taken (command 6A): a = mm it moves home by, b = 0.1 deg it turns home's direction (after the bounds) */
+       NOTE_PWM = 32,       /* 3.7.0: the drive's PWM rate was chosen (command 6B): a = kHz, b = 1 if it changed */
+       NOTE_ZERO = 33,      /* 3.7.0 (set 8): the gyro's zero about the vertical in use, 2 s after the start and every 30 s: a = 0.001 deg/s, b = the sensor's temperature, 0.01 deg C */
        NOTE_LEANS = 29,     /* 3.4.0 (F25, set 5): it has read its own lean for an acceleration in a change of speed: a = per cent of the computed lean it plans with now,
                                b = per cent this reading said */
        NOTE_SCALE = 13 }; /* 2.9.3 (CT-33): a run begins with the gyro's scale told: a, b = to the left and to the right, in steps of 1/4000 */ /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by

@@ -78,6 +78,7 @@ protocol/              transmit whitelists, and test vectors shared by both lang
 docs/                  guides, one folder per robot, development notes, research (with the Ghidra scripts)
 model/                 the robot built in Blender from one file of sizes: script, renders, exports for the app
 firmware/              the open firmware for the unicycle, with its tests and tools
+camera/                the camera tool: a webcam and a printed tag give the robot's true place; no picture is saved
 web/                   the demo page
 scripts/               build.ps1, push.ps1 (with the privacy scan), Check-Microphone.ps1
 Start-BalanceControl.ps1         starts the app, and builds it first when needed

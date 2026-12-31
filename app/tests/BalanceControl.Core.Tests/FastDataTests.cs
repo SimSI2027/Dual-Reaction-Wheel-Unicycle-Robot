@@ -55,10 +55,12 @@ public sealed class FastDataTests
             }
             else
             {
-                var data = Assert.IsType<FastDataFrame>(UnicycleFastData.Decode(bytes));
+                var wide = Vectors.GetProperty("wide").GetBoolean(); // 3.7.0: the leans in steps of 0.02°
+                var data = Assert.IsType<FastDataFrame>(UnicycleFastData.Decode(bytes, wide));
                 Assert.Equal((N("every"), N("count"), N("roll"), N("pitch"), N("heading_part"), N("fly_a"), N("fly_b"), N("drive"), N("pwm_a"), N("pwm_b"), N("pwm_c")),
                     (data.Every, data.Count, data.Roll, data.Pitch, data.HeadingPart, data.FlyA, data.FlyB, data.Drive, data.PwmA, data.PwmB, data.PwmC));
-                Assert.Equal(bytes, UnicycleFastData.Data(data.Every, data.Count, data.Roll, data.Pitch, data.HeadingPart, data.FlyA, data.FlyB, data.Drive, data.PwmA, data.PwmB, data.PwmC));
+                Assert.Equal(bytes, UnicycleFastData.Data(data.Every, data.Count, data.Roll, data.Pitch, data.HeadingPart, data.FlyA, data.FlyB, data.Drive, data.PwmA, data.PwmB, data.PwmC, wide));
+                Assert.Equal(data.Roll / 2, Assert.IsType<FastDataFrame>(UnicycleFastData.Decode(bytes)).Roll, 6); // read as an older firmware's: half
                 Assert.Equal(200 / data.Every, data.PerSecond);
             }
         }
@@ -69,12 +71,29 @@ public sealed class FastDataTests
         Assert.All(Vectors.GetProperty("damaged").EnumerateArray(), bad => Assert.Null(UnicycleFastData.Decode(Convert.FromHexString(bad.GetString()!))));
     }
 
+    /// <summary>3.7.0: the decoder takes the leans in steps of 0.02° once a status line showed that version on the fourth page, and in 0.01° again after an older one.</summary>
+    [Fact]
+    public void The_leans_are_read_by_the_firmware_s_version()
+    {
+        var decoder = new UnicycleStatusDecoder();
+        var frame = UnicycleFastData.Data(4, 250, 24.0, -18.5, 0, 0, 0, 0, 0, 0, 0, wide: true);
+        static byte[] Page(int version) => Encoding.ASCII.GetBytes(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"  A:3.1B:1.0C:24.60VD:0E:0F:0G310H100I{version}J0K2; "));
+        var old = Assert.Single(Feed(decoder, [.. Page(360), .. frame]).OfType<FastDataFrame>());
+        Assert.Equal((12.0, -9.25), (old.Roll, old.Pitch));
+        var lean = Assert.Single(Feed(decoder, [.. Page(370), .. frame]).OfType<FastDataFrame>());
+        Assert.Equal((24.0, -18.5), (lean.Roll, lean.Pitch));
+        var gains = Assert.Single(Feed(decoder, [.. Encoding.ASCII.GetBytes("  A:3.1B:1.0C:24.60VD:0E:0F:0G40H390I64J25K30; "), .. frame]).OfType<FastDataFrame>());
+        Assert.Equal(24.0, gains.Roll); // another page says nothing of the version
+    }
+
     [Fact]
     public void What_does_not_fit_a_field_is_held_at_its_end_as_the_firmware_does()
     {
         var lying = Assert.IsType<FastDataFrame>(UnicycleFastData.Decode(UnicycleFastData.Data(4, 7, 1.7, -95.0, 400.0, 300, -300, 100, 9000, -9000, 9000)));
         Assert.Equal((1.7, -20.47, 127.75, -127.75, 63.75, 3528, -3528, 6048), (lying.Roll, lying.Pitch, lying.FlyA, lying.FlyB, lying.Drive, lying.PwmA, lying.PwmB, lying.PwmC));
         Assert.Equal(400.0 - (2 * UnicycleFastData.HeadingRound), lying.HeadingPart, 2);
+        var far = Assert.IsType<FastDataFrame>(UnicycleFastData.Decode(UnicycleFastData.Data(4, 7, 28.3, -95.0, 0, 0, 0, 0, 0, 0, 0, wide: true), wide: true));
+        Assert.Equal((28.3, -40.94), (far.Roll, far.Pitch)); // 3.7.0: a limit run's 30° fit
         var back = Assert.IsType<FastDataFrame>(UnicycleFastData.Decode(UnicycleFastData.Data(8, 33, 0, 0, -10.0, 0, 0, 0, 0, 0, 0)));
         Assert.Equal((8, 1, UnicycleFastData.HeadingRound - 10.0), (back.Every, back.Count, back.HeadingPart));
     }

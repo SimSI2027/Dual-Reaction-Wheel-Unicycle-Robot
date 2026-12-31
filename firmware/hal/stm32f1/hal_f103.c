@@ -18,10 +18,12 @@
 #include "wiring.h"
 
 #define FLY_PWM_HZ        20000u
-#define DRIVE_PWM_HZ      10000u
+#define DRIVE_PWM_HZ      20000u      /* 3.7.0 (the owner, F28): 20 kHz, above what can be heard; 10 kHz until 3.6.0, and still by command 6B */
+#define DRIVE_PWM_SLOW_HZ 10000u
 #define BUTTON_TICKS      4u     /* 20 ms the same: a press or a release */
 
-static uint32_t fly_period, drive_period; /* timer counts: 3600 and 7200 at 72 MHz */
+static uint32_t fly_period, drive_period; /* timer counts: 3600 each at 72 MHz (the drive: 7200 at 10 kHz) */
+static bool drive_fast = true;
 static uint16_t last_fly_a, last_fly_b, last_drive, last_edges;
 static uint8_t sensor_address;
 static bool sensor_ok;
@@ -53,6 +55,7 @@ static void pwm_run(uint32_t t)
 static void motors_start(void)
 {
     fly_period = chip_clock_hz() / FLY_PWM_HZ;
+    drive_fast = true;
     drive_period = chip_clock_hz() / DRIVE_PWM_HZ;
     set32(RCC_APB2ENR, APB2_TIM1 | APB2_TIM8);
     pwm_timer(TIM1_BASE, fly_period);
@@ -177,6 +180,13 @@ void hal_write_motors(const sup_motor_out_t *m)
         wr32(TIM_CCR(TIM8_BASE, 1), 0);
         wr32(TIM_CCR(TIM8_BASE, 2), 0);
         return;
+    }
+    /* 3.7.0 (command 6B): the drive's PWM rate. The timer's period is preloaded and both compare values are written below in the same call, so the share of the
+       voltage is the commanded one from the next period on. */
+    if (m->drive_fast != drive_fast) {
+        drive_fast = m->drive_fast;
+        drive_period = chip_clock_hz() / (drive_fast ? DRIVE_PWM_HZ : DRIVE_PWM_SLOW_HZ);
+        wr32(TIM_ARR(TIM8_BASE), drive_period - 1u);
     }
     /* The command's sign is the data pack's: positive = the encoder counts down; one input at a time (HW-5). */
     const uint32_t drive = duty(m->drive, BOARD_DRIVE_CMD_MAX, drive_period, BOARD_DRIVE_PWM_PERIOD);

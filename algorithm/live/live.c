@@ -61,7 +61,10 @@ static struct {
     int32_t rx_len, tick, joystick, fw[11], box[11];   /* joystick: the angle that is held (510: released), sent every 0.2 s as the app does */
 } w;
 
-static const double JOLT[3] = {6.0, 10.0, 10.0}, UNREST[3] = {8.0, 5.0, 2.5}, GYRO_NOISE[3] = {8.0, 3.0, 5.0}, BIAS[3] = {12, -8, 5};
+static const double JOLT[3] = {6.0, 10.0, 10.0}, UNREST[3] = {8.0, 5.0, 2.5}, BIAS[3] = {12, -8, 5};
+/* The gyro's noise a reading, in its counts (16.4 a deg/s). live_gyro(): as rough as flight 11's black boxes show it, about 15, 27 and 12 (F28). */
+static double GYRO_NOISE[3] = {8.0, 3.0, 5.0};
+void live_gyro(double roll, double pitch, double yaw) { GYRO_NOISE[0] = roll; GYRO_NOISE[1] = pitch; GYRO_NOISE[2] = yaw; }
 
 static double sgn(double x) { return x > 0 ? 1.0 : x < 0 ? -1.0 : 0.0; }
 static double least(double a, double b) { return a < b ? a : b; }

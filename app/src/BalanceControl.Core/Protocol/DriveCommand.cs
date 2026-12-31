@@ -163,6 +163,21 @@ public readonly record struct DriveCommand
     /// </summary>
     internal static DriveCommand Number(int which, int perCent) => new(0, 0, CommandKind.Lab, 0x10000 | ((which & 0xFF) << 8) | (perCent & 0xFF));
 
+    /// <summary>
+    /// Open firmware 3.7.0, command 69 KK VV (the owner's approval F28, 2026-12-30): the limit run. 00 00 ends it; 01 VV the planned lean front to back, 8 to 26°;
+    /// 02 VV the lean into an arc, 8 to 22°; 03 VV a tip sideways on the spot, 0.5 to 10.0° in tenths. RAM only, over with the run.
+    /// </summary>
+    internal static DriveCommand Limit(int what, int value) => new(0, 0, CommandKind.Lab, 0x20000 | ((what & 0xFF) << 8) | (value & 0xFF));
+
+    /// <summary>
+    /// Open firmware 3.7.0, command 6A (the owner's approval F28): one part of the true place and heading, as a camera has it. 0: cm ahead of home, 1: cm to its
+    /// left, 2: tenths of a degree from home's direction, left positive. RAM only.
+    /// </summary>
+    internal static DriveCommand Truth(int which, int value) => new(0, 0, CommandKind.Lab, 0x30000 | ((which & 3) << 14) | (value & 0x3FFF));
+
+    /// <summary>Open firmware 3.7.0, command 6B (the owner's approval F28): the drive's PWM at 10 or 20 kHz, for a comparison by ear. RAM only.</summary>
+    internal static DriveCommand Pwm(int kHz) => new(0, 0, CommandKind.Lab, 0x40000 | (kHz & 0xFF));
+
     /// <summary>Open firmware 2.9.3: the gyro's scale. The device's codec has a frame for -127 to 127 either way only.</summary>
     internal static DriveCommand Scale(Devices.Unicycle.GyroScale scale) => new(0, 0, CommandKind.GyroScale, (scale.Left << 8) | (scale.Right & 0xFF));
 

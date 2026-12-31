@@ -20,7 +20,14 @@ static inline bool fw_finite(float x)
 }
 
 /* Nearest whole number, halves away from zero. 0 for what no int32_t holds: infinite, no number at all, 2^30 or more. */
-static inline int32_t fw_round(float x)
+/* 3.7.0: on the chip the two larger helpers are in the program once (weak: the linker keeps one copy; until 3.6.0 every file that used them had its own, 800 bytes
+   in all). On the PC each file has its own, as before. The sums are the same either way. */
+#if defined(__arm__)
+#define FW_ONE_COPY __attribute__((weak, noinline))
+#else
+#define FW_ONE_COPY static inline
+#endif
+FW_ONE_COPY int32_t fw_round(float x) /* (tried in every file again at the gate: 0.012 ms a tick for 800 bytes; the bytes were worth more) */
 {
     return fabsf(x) < 1073741824.0f ? (int32_t)(x + (x < 0.0f ? -0.5f : 0.5f)) : 0;
 }
@@ -30,7 +37,7 @@ static inline int32_t fw_round(float x)
  * One octant by swapping, half of it by atan t = pi/4 + atan((t - 1) / (t + 1)),
  * the rest by a polynomial fitted to |t| <= tan(pi/8) for the smallest largest error.
  */
-static inline float fw_atan2(float y, float x)
+FW_ONE_COPY float fw_atan2(float y, float x)
 {
     const float ax = fabsf(x), ay = fabsf(y), big = ax >= ay ? ax : ay, small = ax >= ay ? ay : ax;
     float t, t2, a = 0.0f;

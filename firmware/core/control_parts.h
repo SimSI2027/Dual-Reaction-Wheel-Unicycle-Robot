@@ -111,7 +111,13 @@ typedef struct {
     bool  turning, going;        /* a turn that was asked for, a drive by distance: under way */
     bool  may;                   /* running, the stick released */
 } lab_in_t;
-void  hold_try(uint8_t set);            /* control.c: the set of the hold for the lab's next slot, without a word of its own */
+/* 3.7.0 (F28, for room in flash and in the tick): the hold's sets that are left are 0 and 1 (the old law, without and with the hum: what the guard hands the robot to, and what
+   the tests before 3.4.0 are of), 5 (3.4.0's ride), 7 (3.6.0's) and 8 (3.7.0's lean). 2, 3, 4 and 6 are gone (the owner, F28: "sets 5 and 7 stay tick for tick; every other set may
+   go, but keep the old law the guard needs"), and the table of flags with them: what a set has follows from its number. */
+extern uint8_t hold_now;               /* control.c: the set in use */
+static inline bool set_rides(void) { return hold_now >= 5u; }  /* the algorithm that always answers, brakes by leaning and ends an arc on its heading (3.2.0 to 3.4.0) */
+static inline bool set_seven(void) { return hold_now >= 7u; }  /* ... keeps room to catch itself, keeps its direction, every arc under the law (3.5.0, 3.6.0) */
+static inline bool set_eight(void) { return hold_now >= 8u; }  /* ... and leans (3.7.0) */
 void  lab_init(void);
 bool  lab_begin(uint8_t program);
 bool  lab_push_once(void);             /* 3.3.0: 67 00 02 in a drive by distance: one push */
@@ -119,7 +125,6 @@ void  lab_end(void);
 bool  lab_on(void);
 void  lab_step(const lab_in_t *in);
 void  lab_push(float *drive_pwm, float *opposed_acc, float *common_acc);
-float lab_order(uint8_t what); /* the random order in force: 1 the lean sideways (deg), 2 the speed (counts a tick), 3 the turn (deg/s); 0: none */
 bool  lab_note(uint8_t *what, int16_t *a, int16_t *b);
 
 /* control_zero.c */

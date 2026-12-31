@@ -56,7 +56,7 @@ typedef struct {
     sup_event_t events[SUP_MAX_EVENTS];
 } sup_out_t;
 
-typedef struct { int16_t fly_a, fly_b, drive; bool enable; } sup_motor_out_t;
+typedef struct { int16_t fly_a, fly_b, drive; bool enable; bool drive_fast; /* 3.7.0: the drive's PWM at 20 kHz, not 10 */ } sup_motor_out_t;
 
 /* Watchdog flow stages, in the order of a tick (SF-10). */
 enum { SUP_FLOW_INPUT = 1, SUP_FLOW_SAFETY = 2, SUP_FLOW_CONTROL = 4, SUP_FLOW_OUTPUT = 8, SUP_FLOW_ALL = 15 };

@@ -67,6 +67,12 @@ public sealed record RobotNotes(long Drives, FastNoteFrame? Drive, long Touches,
 
     /// <summary>3.2.0: how often one of the algorithm's numbers was changed, and the last such word.</summary>
     public (long Count, FastNoteFrame? Last) Tuned { get; init; }
+
+    /// <summary>3.7.0: how often the robot said that it took a limit run's frame (command 69), and the last such word.</summary>
+    public (long Count, FastNoteFrame? Last) Limit { get; init; }
+
+    /// <summary>3.7.0: how often it said at which rate its drive is driven (command 6B), and the last such word.</summary>
+    public (long Count, FastNoteFrame? Last) Pwm { get; init; }
 }
 
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
@@ -297,6 +303,7 @@ public sealed class TelemetryMonitor
             lock (_gate)
             {
                 _firmware = value;
+                _decoder.Knows(value); // (a decoder made after a link gap has seen no version yet)
             }
         }
     }
@@ -446,6 +453,14 @@ public sealed class TelemetryMonitor
                 if (note.What == FastNoteFrame.Tuned)
                 {
                     _told = _told with { Tuned = (_told.Tuned.Count + 1, note) }; // kept for the runs to come, and shown as every other word
+                }
+                else if (note.What == FastNoteFrame.LimitTold)
+                {
+                    _told = _told with { Limit = (_told.Limit.Count + 1, note) }; // the pattern waits for it, whatever is told after it
+                }
+                else if (note.What == FastNoteFrame.PwmChosen)
+                {
+                    _told = _told with { Pwm = (_told.Pwm.Count + 1, note) };
                 }
 
                 _note = note;

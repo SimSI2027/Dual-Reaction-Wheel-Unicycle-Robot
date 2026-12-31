@@ -234,6 +234,11 @@ public sealed record ApprovedGains(TuningSnapshot Factory, TuningSnapshot Good, 
 public interface ITelemetryDecoder
 {
     IReadOnlyList<TelemetryPacket> Decode(ReadOnlySpan<byte> data);
+
+    /// <summary>What the app has read of the firmware in this connection, or still holds of it after a gap in the link: for a decoder whose frames depend on the version.</summary>
+    void Knows(FirmwareInfo? firmware)
+    {
+    }
 }
 
 /// <summary>For devices that send one whole packet in each notification.</summary>

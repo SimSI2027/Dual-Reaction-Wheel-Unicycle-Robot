@@ -19,9 +19,8 @@ public sealed class Flight11RehearsalTests(ITestOutputHelper output)
     public void The_day_is_three_long_runs_under_set_7()
     {
         Assert.Equal(360, Version);
-        Assert.Same(TestPattern.Flight11Day, TestPattern.FlightDay);
-        Assert.Equal(["Flight 11: run A, arcs and room", "Flight 11: run B, set 7 and set 5", "Flight 11: run C, the free ride"], TestPattern.FlightDay.Select(p => p.Name));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { HasBlocks: true, FirstVersion: Version, CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval }
+        Assert.Equal(["Flight 11: run A, arcs and room", "Flight 11: run B, set 7 and set 5", "Flight 11: run C, the free ride"], TestPattern.Flight11Day.Select(p => p.Name));
+        Assert.All(TestPattern.Flight11Day, p => Assert.True(p is { HasBlocks: true, FirstVersion: Version, CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval }
             && p.RunLimit == TimeSpan.FromSeconds(720) && p.Place!.StartsWith("back, in the middle", StringComparison.Ordinal), p.Name));
         Assert.Equal(["turns on the spot", "the slalom", "tight curves", "to and fro", "hard stops", "the eight", "circles"], BlocksOf(TestPattern.Flight11ArcsAndRoom));
         Assert.Equal(["the slalom, set 7", "the slalom, set 5", "the slalom, set 5", "the slalom, set 7", "turns on the spot", "tight curves"], BlocksOf(TestPattern.Flight11SevenAndFive));
@@ -32,7 +31,7 @@ public sealed class Flight11RehearsalTests(ITestOutputHelper output)
         Assert.Equal([7, 5, 5, 7, 7, 7], Sets(TestPattern.Flight11SevenAndFive));
         Assert.All(Sets(TestPattern.Flight11ArcsAndRoom).Concat(Sets(TestPattern.Flight11FreeRide)), set => Assert.Equal(7, set));
 
-        foreach (var run in TestPattern.FlightDay)
+        foreach (var run in TestPattern.Flight11Day)
         {
             // "As many turns left as right": what a run turns to one side it turns to the other, on the spot and in its arcs.
             Assert.Equal(0, run.Steps.Where(s => s.Action is PatternAction.Turn or PatternAction.Arc).Sum(s => s.Amount));
@@ -50,7 +49,7 @@ public sealed class Flight11RehearsalTests(ITestOutputHelper output)
 
         // Nothing older than 3.6.0 flies them (3.5.0 has no set 7); flight 10's are still there to be chosen.
         using var older = Day(version: UnicycleFirmware.FirstWithArcLaw);
-        Assert.False(older.Safety.BeginFlight(TestPattern.FlightDay).Success);
+        Assert.False(older.Safety.BeginFlight(TestPattern.Flight11Day).Success);
         Assert.Equal(TestPattern.Flight10Day.Skip(1), TestPattern.FlightFrom("Flight 10: run B, old and new").List);
         Assert.Equal(TestPattern.Flight11Day.Skip(2), TestPattern.FlightFrom("Flight 11: run C, the free ride").List);
     }

@@ -678,7 +678,7 @@ def self_test() -> int:
     end = go + 72 + 75
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": "x", "duration_s": end, "robot": {}, "actions": sorted(actions, key=lambda a: a["at"])},
                         stop_after_run=None, params=p, roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1], seed=number)
-    frames, _, bad = fast_frames.split(bytes(rec.fast))
+    frames, _, bad = fast_frames.split(bytes(rec.fast), wide=True)  # 3.7.0: the leans in steps of 0.02 deg
     lines = [{"k": "recording", "t": 0, "format": 1, "source": "app"}, {"k": "state", "t": go, "running": True}, {"k": "state", "t": go + 70, "running": False},
              {"k": "tx", "t": go + 70, "name": "stop", "why": "test"}, {"k": "fs", "t": go + 70.2, "reason": 0}]
     lines += [{"k": "fd", "t": r["t"], "tick": r["tick"], "every": r["every"], "roll": r["roll"], "pitch": r["pitch"], "yaw": r["heading"], "fly_a": r["fly_a"], "fly_b": r["fly_b"],

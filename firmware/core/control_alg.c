@@ -27,20 +27,43 @@ _Static_assert(ALG_AHEAD == ALG_ROLL_DELAY, "the plan runs as far ahead as a com
 #define Q 16
 #define ONE ((int32_t)1 << Q)
 
+/* 3.7.0 (F28): front to back the law's numbers are a table, so that a second law of the same form can be tried beside the one of 3.2.0 to 3.6.0 (computed for a
+   drive of 34 ms; sets 5, 7 and 8 have it, number for number). The second, computed for the whole range of this drive, 15 ms inside the belt's play and 148 ms
+   beyond (algorithm/both.py), is built only with ALG_TWO_LAWS, on the PC: simulated on 48 robots it was not better by the numbers (legs half a second longer,
+   standing rougher), so 3.7.0's chip does not have it. The shifts are the same by generation. */
+typedef struct {
+    const int32_t (*m)[3]; const int32_t (*a)[6]; const int32_t *b, *k;
+    int32_t lean_per_acc, pwm_per_speed, pwm_per_acc, friction, speed_per_rate;
+    float   place_most, ride_snap, ride_slow;
+    uint8_t acc_sh; /* (the shift of pwm_per_acc: the one number whose size is another for a slower drive) */
+} pitch_law_t;
+static const pitch_law_t PITCH[] = {
+    {ALG_P_M, ALG_P_A, ALG_P_B, ALG_P_K, ALG_LEAN_PER_ACC, ALG_PWM_PER_SPEED, ALG_PWM_PER_ACC, ALG_FRICTION, ALG_SPEED_PER_RATE, ALG_PLACE_MOST, ALG_RIDE_SNAP, ALG_RIDE_SLOW, ALG_PWM_PER_ACC_SH},
+#ifdef ALG_TWO_LAWS
+    {ALG_L_M, ALG_L_A, ALG_L_B, ALG_L_K, ALG_L_LEAN_PER_ACC, ALG_L_PWM_PER_SPEED, ALG_L_PWM_PER_ACC, ALG_L_FRICTION, ALG_L_SPEED_PER_RATE, ALG_L_PLACE_MOST, ALG_L_RIDE_SNAP, ALG_L_RIDE_SLOW, ALG_L_PWM_PER_ACC_SH},
+#endif
+};
+static const pitch_law_t *L = &PITCH[0];
+
 static struct {
     int32_t xp[6], xc[6]; /* front to back: pitch, rate, speed, driver, friction, balance point */
     int32_t u1;           /* the drive's command of the tick before, PWM */
     int32_t fed;          /* the friction that is fed forward while a drive is planned, counts a tick per second */
     int32_t xr[5], xrc[5]; /* sideways: roll, rate, A - B, acceleration arriving, balance point */
     int32_t h[ALG_ROLL_DELAY]; /* the acceleration asked of A - B one, two, ... ticks ago */
-    uint8_t tune[ALG_TUNES];
-    int32_t gain[ALG_TUNES]; /* the same as a factor, 1/65536 */
     int8_t  swing_side[2]; /* 3.3.0: the side the rate was last beyond its limit on, how often it changed, and how long ago */
     uint8_t swings[2], swing_ago[2];
     int32_t shake[2];     /* the smoothed size of the pitch rate and of the roll rate */
     int32_t om_ref;       /* 3.4.0: deg/s the lean of the plan changes at */
     int32_t acc_more;     /* ... and counts a tick per second the command's reference holds beside the plan's acceleration */
     int32_t leans_q;      /* ... and what this robot's lean for an acceleration is beside the computed one, in 1/4096 (0: the computed one) */
+    /* 3.7.0, set 8 (alg_strays): the rate the body is off its plan by as the observer sees it (0 front to back, 1 sideways), deg/s; the plan's lean sideways of the
+       tick before; and of each axis the side of its swing, the half swings in a row that did not get smaller, the ticks since the last one began, this one's largest
+       rate and the last one's */
+    int32_t off_rate[2], lean_was;
+    int8_t  stray_side[2];
+    uint8_t stray_n[2], stray_ago[2];
+    int32_t stray_peak[2], stray_last[2];
     bool    seen_p, seen_r;
 } a;
 
@@ -81,11 +104,26 @@ static int32_t bound(int32_t x, int32_t most) { return x > most ? most : x < -mo
 void alg_init(void)
 {
     for (unsigned i = 0; i < sizeof a; i++) { ((uint8_t *)&a)[i] = 0; }
-    for (int i = 0; i < ALG_TUNES; i++) { a.tune[i] = 100u; a.gain[i] = ONE; }
     a.fed = (int32_t)(((int64_t)ALG_FRICTION << Q) >> ALG_FRICTION_SH);
+    L = &PITCH[0];
     for (unsigned i = 0; i < sizeof rd; i++) { ((uint8_t *)&rd)[i] = 0; }
     rd.xp[4] = rd.xc[4] = (int32_t)(ALG_T_PULL * (float)ONE);
 }
+
+#ifdef ALG_TWO_LAWS
+/* Which of the two laws front to back (PC only). The observer's states mean the same in both but the friction, which each has in its own measure (counts a tick
+   per second of its own drive): what it has found and what is fed forward go over as the same PWM. */
+void alg_law(uint8_t which)
+{
+    const pitch_law_t *to = &PITCH[which != 0u ? 1 : 0];
+    if (to == L) { return; }
+    const float same = (float)L->pwm_per_acc / (float)to->pwm_per_acc * (to->acc_sh >= L->acc_sh ? (float)(1u << (to->acc_sh - L->acc_sh)) : 1.0f / (float)(1u << (L->acc_sh - to->acc_sh)));
+    a.xp[4] = (int32_t)((float)a.xp[4] * same);
+    a.fed = (int32_t)((float)a.fed * same);
+    L = to;
+}
+uint8_t alg_law_is(void) { return L == &PITCH[0] ? 0u : 1u; }
+#endif
 
 /* A run begins: the estimates begin again, what was tuned and the friction that was learned stay (until power-off). */
 void alg_start(void)
@@ -95,23 +133,18 @@ void alg_start(void)
     for (int i = 0; i < ALG_ROLL_DELAY; i++) { a.h[i] = 0; }
     a.u1 = 0;
     a.om_ref = a.acc_more = a.leans_q = 0;
+    for (int i = 0; i < 2; i++) { a.off_rate[i] = a.stray_peak[i] = a.stray_last[i] = 0; a.stray_side[i] = 0; a.stray_n[i] = a.stray_ago[i] = 0u; }
+    a.lean_was = 0;
     a.seen_p = a.seen_r = false;
     rd.seen = false; /* (the pull it has learned stays) */
 }
 
-bool alg_tune(uint8_t which, uint8_t per_cent)
-{
-    if (which >= ALG_TUNES || per_cent < ALG_TUNE_LEAST || per_cent > ALG_TUNE_MOST) { return false; }
-    a.tune[which] = per_cent;
-    a.gain[which] = (int32_t)(((int32_t)per_cent * ONE + 50) / 100);
-    return true;
-}
 
-uint8_t alg_tuned(uint8_t which) { return which < ALG_TUNES ? a.tune[which] : 0u; }
+float alg_hum(void) { return (float)ALG_HUM / (float)((int32_t)1 << ALG_HUM_SH); }
 
-float alg_hum(void) { return 0.01f * (float)a.tune[ALG_TUNE_HUM] * ((float)ALG_HUM / (float)((int32_t)1 << ALG_HUM_SH)); }
-
-static int32_t tuned(int32_t x, int which) { return (int32_t)(((int64_t)x * a.gain[which]) >> Q); } /* (no division in the tick: the chip has none for 64 bits) */
+/* (3.2.0 to 3.6.0: three of the law's sums could be told a share of 70 to 130 per cent by command 68, for the lab's tuning. Both went with 3.7.0, for room: at
+   100 per cent, which is all a robot ever flew with, the sums are the same to the bit.) */
+#define tuned(x, which) (x)
 
 /* ---- front to back ---- */
 
@@ -122,7 +155,7 @@ float alg_pitch(float pitch, float rate, float wheel, float plan_speed, float pl
     const int32_t e[3] = {y[0] - a.xp[0] - a.xp[5], y[1] - a.xp[1], y[2] - a.xp[2]};
     for (int i = 0; i < 6; i++) {
         int64_t s = 0;
-        for (int j = 0; j < 3; j++) { s += (int64_t)ALG_P_M[i][j] * e[j]; }
+        for (int j = 0; j < 3; j++) { s += (int64_t)L->m[i][j] * e[j]; }
         a.xc[i] = narrow(a.xp[i] + SHR(s, ALG_P_M_SH));
     }
     /* What the plan asks: its speed, the lean that goes with its acceleration, and the command that holds both against the friction. */
@@ -132,40 +165,46 @@ float alg_pitch(float pitch, float rate, float wheel, float plan_speed, float pl
     const int32_t fade = fast >= (int32_t)(ALG_FADE_FULL * (float)ONE) ? ONE : (int32_t)(((int64_t)fast * (int32_t)((float)ONE / ALG_FADE_FULL)) >> Q);
     if (fade >= ONE) { /* a drive is planned: the friction has one side, and what the observer finds of it is learned */
         a.fed += (int32_t)(((int64_t)(way * a.xc[4] - a.fed) * (int32_t)(0.005f / ALG_FRICTION_LEARNS * (float)ONE)) >> Q);
-        const int32_t most = (int32_t)(((int64_t)ALG_FRICTION << (Q + 1)) >> ALG_FRICTION_SH);
+        const int32_t most = (int32_t)(((int64_t)L->friction << (Q + 1)) >> ALG_FRICTION_SH);
         a.fed = a.fed > most ? most : a.fed < 0 ? 0 : a.fed;
     }
     const int32_t friction = way * (int32_t)(((int64_t)a.fed * fade) >> Q);
-    const int32_t u_ref = times(v_ref, ALG_PWM_PER_SPEED, ALG_PWM_PER_SPEED_SH) + times(a_ref + friction + a.acc_more, ALG_PWM_PER_ACC, ALG_PWM_PER_ACC_SH);
-    const int32_t th_computed = times(a_ref, ALG_LEAN_PER_ACC, ALG_LEAN_PER_ACC_SH);
+    const int32_t u_ref = times(v_ref, L->pwm_per_speed, ALG_PWM_PER_SPEED_SH) + times(a_ref + friction + a.acc_more, L->pwm_per_acc, L->acc_sh);
+    const int32_t th_computed = times(a_ref, L->lean_per_acc, ALG_LEAN_PER_ACC_SH);
     const int32_t th_ref = a.leans_q != 0 ? th_computed + narrow(SHR((int64_t)th_computed * a.leans_q, 12)) : th_computed;
-    const int32_t off = bound(q_of(place), (int32_t)(ALG_PLACE_MOST * (float)ONE));
+    const int32_t off = bound(q_of(place), (int32_t)(L->place_most * (float)ONE));
     /* 3.4.0: a plan whose lean changes: the body is to tip at om_ref, and its wheel is om_ref / c beside the plan's speed meanwhile (0 in sets 0 to 4: nothing added, nothing taken) */
-    const int32_t v_lean = a.om_ref != 0 ? times(a.om_ref, ALG_SPEED_PER_RATE, ALG_SPEED_PER_RATE_SH) : 0;
-    const int64_t firm = (int64_t)ALG_P_K[0] * (a.xc[0] - th_ref) + (int64_t)ALG_P_K[1] * (a.xc[1] - a.om_ref);
-    const int64_t hold = (int64_t)ALG_P_K[2] * (a.xc[2] - v_ref - v_lean) + (int64_t)ALG_P_K[4] * off;
-    const int64_t rest = (int64_t)ALG_P_K[3] * (a.xc[3] - u_ref) + (int64_t)ALG_P_K[5] * (a.u1 - u_ref);
+    const int32_t v_lean = a.om_ref != 0 ? times(a.om_ref, L->speed_per_rate, ALG_SPEED_PER_RATE_SH) : 0;
+    const int64_t firm = (int64_t)L->k[0] * (a.xc[0] - th_ref) + (int64_t)L->k[1] * (a.xc[1] - a.om_ref);
+    a.off_rate[0] = a.xc[1] - a.om_ref;
+    const int64_t hold = (int64_t)L->k[2] * (a.xc[2] - v_ref - v_lean) + (int64_t)L->k[4] * off;
+    const int64_t rest = (int64_t)L->k[3] * (a.xc[3] - u_ref) + (int64_t)L->k[5] * (a.u1 - u_ref);
     const int32_t u = narrow((int64_t)u_ref - tuned(narrow(SHR(firm, ALG_P_K_SH)), ALG_TUNE_FIRM) - tuned(narrow(SHR(hold, ALG_P_K_SH)), ALG_TUNE_HOLD) - narrow(SHR(rest, ALG_P_K_SH)));
     return f_of(bound(u, q_of(limit)));
 }
 
-float alg_lean_per_acc(void) { return (float)ALG_LEAN_PER_ACC / (float)(1u << ALG_LEAN_PER_ACC_SH); }
+#ifdef ALG_TWO_LAWS
+float alg_acc_per_lean(void) { return L == &PITCH[0] ? ALG_ACC_PER_LEAN : ALG_L_ACC_PER_LEAN; }
+#else
+float alg_acc_per_lean(void) { return ALG_ACC_PER_LEAN; }
+#endif
+float alg_lean_per_acc(void) { return (float)L->lean_per_acc / (float)(1u << ALG_LEAN_PER_ACC_SH); }
 float alg_within(float share) { return share < 0.01f * (float)ALG_TUNE_LEAST ? 0.01f * (float)ALG_TUNE_LEAST : share > 0.01f * (float)ALG_TUNE_MOST ? 0.01f * (float)ALG_TUNE_MOST : share; }
 
 float alg_pitch_jerk(float jerk, float acc, float snap, float leans)
 {
     const float share = alg_within(leans);
     a.leans_q = (int32_t)((share - 1.0f) * 4096.0f + (share >= 1.0f ? 0.5f : -0.5f));
-    a.om_ref = jerk != 0.0f ? times(q_of(jerk * share), ALG_LEAN_PER_ACC, ALG_LEAN_PER_ACC_SH) : 0;
-    a.acc_more = acc != 0.0f || snap != 0.0f ? q_of((ALG_RIDE_SLOW - 1.0f) * acc + (ALG_RIDE_SLOW * ALG_RIDE_SNAP) * snap) : 0;
-    return a.om_ref != 0 ? f_of(times(a.om_ref, ALG_SPEED_PER_RATE, ALG_SPEED_PER_RATE_SH)) : 0.0f;
+    a.om_ref = jerk != 0.0f ? times(q_of(jerk * share), L->lean_per_acc, ALG_LEAN_PER_ACC_SH) : 0;
+    a.acc_more = acc != 0.0f || snap != 0.0f ? q_of((L->ride_slow - 1.0f) * acc + (L->ride_slow * L->ride_snap) * snap) : 0;
+    return a.om_ref != 0 ? f_of(times(a.om_ref, L->speed_per_rate, ALG_SPEED_PER_RATE_SH)) : 0.0f;
 }
 
 void alg_pitch_applied(float pwm)
 {
     for (int i = 0; i < 6; i++) {
-        int64_t s = (int64_t)ALG_P_B[i] * a.u1;
-        for (int j = 0; j < 6; j++) { s += (int64_t)ALG_P_A[i][j] * a.xc[j]; }
+        int64_t s = (int64_t)L->b[i] * a.u1;
+        for (int j = 0; j < 6; j++) { s += (int64_t)L->a[i][j] * a.xc[j]; }
         a.xp[i] = narrow(SHR(s, ALG_P_A_SH)); /* (generate.py gives A and B one shift) */
     }
     a.u1 = q_of(pwm);
@@ -184,6 +223,8 @@ float alg_friction_fed(void) { return f_of(a.fed); }
 
 /* ---- sideways ---- */
 
+#define STRAY_PLAN_RATE 40.0f /* deg/s: the most a plan's lean sideways is taken to change at (a step of the lean it is steered by is no rate) */
+
 float alg_roll(float roll, float rate, float opposed, float lean_ref, float apart, float limit)
 {
     const int32_t y[3] = {q_of(roll), q_of(rate), q_of(opposed)};
@@ -194,7 +235,9 @@ float alg_roll(float roll, float rate, float opposed, float lean_ref, float apar
         for (int j = 0; j < 3; j++) { s += (int64_t)ALG_R_M[i][j] * e[j]; }
         a.xrc[i] = narrow(a.xr[i] + SHR(s, ALG_R_M_SH));
     }
-    const int64_t firm = (int64_t)ALG_R_K[0] * (a.xrc[0] - q_of(lean_ref)) + (int64_t)ALG_R_K[1] * a.xrc[1];
+    const int32_t lean_q = q_of(lean_ref);
+    a.off_rate[1] = a.xrc[1] - bound((lean_q - a.lean_was) * 200, (int32_t)(STRAY_PLAN_RATE * (float)ONE)); a.lean_was = lean_q;
+    const int64_t firm = (int64_t)ALG_R_K[0] * (a.xrc[0] - lean_q) + (int64_t)ALG_R_K[1] * a.xrc[1];
     int64_t rest = (int64_t)ALG_R_K[2] * (a.xrc[2] - q_of(apart)) + (int64_t)ALG_R_K[3] * a.xrc[3];
     for (int i = 0; i < ALG_ROLL_DELAY; i++) { rest += (int64_t)ALG_R_K[4 + i] * a.h[ALG_ROLL_DELAY - 1 - i]; }
     return f_of(bound(narrow(-(int64_t)tuned(narrow(SHR(firm, ALG_R_K_SH)), ALG_TUNE_SIDE) - narrow(SHR(rest, ALG_R_K_SH))), q_of(limit)));
@@ -366,3 +409,45 @@ uint8_t alg_swings(float pitch_rate, float roll_rate, float most, float most_sid
 }
 
 float alg_shake(int which) { return f_of(a.shake[which != 0 ? 1 : 0]); }
+
+/* 3.7.0 (F28), set 8: the guard's eye is on what the law itself is off by. Until 3.6.0 the guard looked at the body's rate against nothing: a planned brake of 9 deg tips the
+   body at 45 deg/s one way and then the other, a start does, a catch after the wheel stuck does, and five such crossings of 15 deg/s in a row were "it swings": the old law
+   took the robot back for a second in 11 of 11 fast legs of flight 11 and after the planned brakes, and a strike while it stood made it gentle for a minute. Here it is the
+   observer's own estimate (no sensor's noise) less what the plan asks in this tick: its lean and the rate that lean changes at. A planned lean, however hard, is nothing in
+   it. A fault is a swing that does not die away: the rate it is off by goes beyond `most` to one side and the other, half swing after half swing, each within STRAY_TICKS
+   of the one before and none smaller than STRAY_KEEPS of the one before it, `swings` times in a row (bit 0 front to back, bit 1 sideways). A catch rings down, each half
+   swing about half of the last, and is never counted beyond two. (How far off the plan the body is says nothing: a plan's lean comes on in an eighth of a second and
+   the body takes three to follow, so every hard brake is 9 deg and 60 deg/s "off" for a moment: tried, and it struck in every one.)
+   Called every tick, after alg_pitch and alg_roll. */
+#ifndef STRAY_TICKS
+#define STRAY_TICKS 120u /* 0.6 s */
+#endif
+#ifndef STRAY_KEEPS
+#define STRAY_KEEPS 52429 /* 0.8, in 1/65536 */
+#endif
+uint8_t alg_strays(float most, float most_sideways, uint8_t swings)
+{
+    const int32_t limit[2] = {q_of(most), q_of(most_sideways)};
+    uint8_t out = 0u;
+    for (int i = 0; i < 2; i++) {
+        const int32_t r = a.off_rate[i], size = r < 0 ? -r : r;
+        const int8_t side = r > limit[i] ? 1 : r < -limit[i] ? -1 : 0;
+        if (a.stray_ago[i] < 255u) { a.stray_ago[i]++; }
+        if (a.stray_ago[i] > STRAY_TICKS) { a.stray_n[i] = 0u; a.stray_side[i] = 0; a.stray_last[i] = a.stray_peak[i] = 0; }
+        if (side != 0) {
+            if (side != a.stray_side[i]) { /* a half swing begins: was the one before as large as the one before it? */
+                const bool kept = a.stray_peak[i] >= (int32_t)(((int64_t)a.stray_last[i] * STRAY_KEEPS) >> Q);
+                a.stray_n[i] = a.stray_side[i] != 0 && kept ? (uint8_t)(a.stray_n[i] + 1u) : 1u;
+                a.stray_last[i] = a.stray_peak[i];
+                a.stray_peak[i] = 0;
+                a.stray_side[i] = side;
+                a.stray_ago[i] = 0u;
+            }
+            if (size > a.stray_peak[i]) { a.stray_peak[i] = size; }
+        }
+        if (a.stray_n[i] >= swings) { out |= (uint8_t)(1u << i); a.stray_n[i] = 0u; }
+    }
+    return out;
+}
+
+float alg_stray(int which) { return f_of(a.stray_peak[which] > a.stray_last[which] ? a.stray_peak[which] : a.stray_last[which]); }

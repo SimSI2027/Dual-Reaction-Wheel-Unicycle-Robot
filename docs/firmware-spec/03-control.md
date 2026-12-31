@@ -542,6 +542,63 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
   with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
   At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
+- **CT-62 What a cut arc leaves goes into the next one.** *(3.7.0, F28, set 8; the owner's order: "a cut arc is carried into the next one, or the figure ends".)* An
+  arc that its wheels cut short owes the rest (CT-50). Until 3.6.0 the next order dropped it, and the rest of a slalom ran 30 to 90° beside its line (flight 11: one
+  hit came of it). Under set 8 the next turn order keeps it: if that order becomes an arc **the other way round**, the arc is shorter by what is owed (at most 120°,
+  and never turned round by it), so that the course ends where the orders add up to. An arc the same way round is not made longer; a turn on the spot is made from
+  where the body is, as before; his stick, a wall and the end of the run drop what is owed, as before. *(Simulated, 192 slaloms: after a drive's last arc the heading
+  was more than 20° beside the sum of its orders in 10 of 553 drives without this and in 3 with it; 5 falls and 8, which proves nothing either way. Making an arc
+  longer by what is owed, and a price of a degree learnt from each arc, were tried and left out: more falls and no arc nearer its order.)*
+- **CT-61 The truth, blended in.** *(3.7.0, F28; the owner's approval: "One new frame that tells the robot its true place and heading: RAM only, bounded, blended in
+  smoothly.")* Command `6A` ([PR-34](02-protocol.md)) gives where the robot truly is, seen from the place and the direction in which the hands let go: centimetres
+  ahead, centimetres to the left, the heading in tenths of a degree. The three parts of one fix must come within 200 ticks, the place within 10 m of home. The firmware
+  takes the difference to what it believes, bounds it at 20 cm and 15° a fix and at 40 cm and 45° for all fixes of a run *(60 cm and 30° a fix and no bound on their sum until the gate after part 4: three lying fixes put "come home" 174 cm behind the start, one put it at the wall behind)*, and moves **home** (the place and the direction "come home" drives to, CT-24) by 1/100 of
+  what is left in every tick: half of it in a third of a second, all but a hundredth in 2.3 s. The order under way, its plan and the heading the law holds are not
+  touched: nothing jumps. RAM only; over at the end of the run. Without the frame everything is as before. *(Why home and not the order: the body must never be
+  steered by a number that arrives five ticks late over a radio; home is only read when the robot is sent there.)*
+- **CT-60 The limit run.** *(3.7.0, F28; the owner's approval: "LIMIT RUNS only, told by one new frame, RAM only, over at the end of the run: the robot's lean stop at
+  30 degrees front to back and 25 sideways, the app's stop behind it, planned drive command up to 7,000. Falls are the purpose there.")* Command `69` ([PR-33](02-protocol.md)),
+  under set 8, while the robot stands between moves. `01 VV`: the plan of CT-57 leans up to VV degrees front to back (8 to 26) where it otherwise has 10.5. `02 VV`:
+  an arc of CT-59 leans up to VV degrees into its circle (8 to 22) and speeds up at its full 12 counts a tick per second whatever its wheels pay. `03 VV`: on the
+  spot, the lean sideways that the law holds goes to VV tenths of a degree (5 to 100) at 60 °/s, to the other side each time, for 50 ticks, and back: a known tip to
+  catch. While any of them holds, a plan may count on a command of 7,000 ([HW-5](01-hardware.md)) and [SF-1](04-safety.md) is at 30° front to back and 25° sideways.
+  `00 00`, "come home", the link's hold, a direction of the stick, a new run and the motors going off end its plan; the wide SF-1 goes within 3 s of that, once the body
+  is back within 10° for half a second; another set ends both at once ([PR-33](02-protocol.md)). A limit is refused while a drive by distance rolls or the robot is on
+  its way home. Every other stop is as it is in every run. *(What ends a hard stop in a limit run, simulated: the wheel-speed
+  stop SF-5, not the fall. To lean q degrees the wheel must run ahead of the body by about 2 to 2.5 counts a tick for each degree; from 0.5 m/s a stop of 14° stands
+  and one of 16° to 18° meets SF-5's 70 counts. `docs/firmware/FLIGHT-12.md`.)*
+- **CT-59 An arc leans into its circle, and its speed is what holds the lean.** *(3.7.0, F28, set 8.)* The lean an arc may have is 12° (11 in sets 5 to 7; the
+  limit run's VV). An arc under set 8 begins at the speed it has, at least 0.29 m/s (22 counts a tick) and at most 0.61 (46), and then **speeds up while it turns**:
+  by 0.3 counts a tick per second for each unit/s² that A − B pays to hold the body (calmed at 4 /s), at most 12, and no more once the lean is within 1° of its
+  limit. A faster circle of the same radius leans more by itself (v²/r), so what the reaction wheels had to pay is taken over by the curve. For each degree it leans
+  the arc leaves 11 units of A − B free (15 in set 7). *(The owner's order: "a lean is held by the curve and its speed, not by the wheels." What is built is the
+  speed's half of it; steering under the fall as one coupled law is studied in [ALGORITHM.md](../ALGORITHM.md), chapter 9 ("Set 8"), and not in the chip. Simulated, 48 robots: the eight
+  leans 11.6° in the middle of its curves, circles 10.1 to 10.6°; set 7: 7.3 and 6.6 to 6.8.)*
+- **CT-58 The guard judges the body against the plan.** *(3.7.0, F28, set 8; the owner's order: "the guard judges the body against what the plan asks (its planned
+  lean and rate), not against zero".)* Under sets 5 and 7 the guard that gives the robot back to the old law (CT-47, CT-50) counts how the body's rates swing about zero;
+  a planned lean of 10° that comes on in 0.3 s looks like a swing to it. Under **set 8** it reads the observer's rate **less the rate the plan asks** (front to back
+  the plan's own tipping rate, CT-51; sideways the change of the lean it is steered by, taken as at most 40 °/s), and counts half swings of that difference: beyond
+  20 °/s front to back or 12 °/s sideways, each begun within 0.6 s of the one before and at least 0.8 of its size. Six in a row give the robot to the old law (note
+  25), as before. A swing that dies away is not counted, however large. The closer guard of sets 5 and 7 holds only while the law proves itself, in the first
+  1.5 s of standing after a start. *(Simulated, 192 runs a set: the old law took the robot back 51 times under set 7 and 10 under set 8; it fell 4 times and once.)*
+  **A jolt just after the motor's pull changed its side is no wall** (set 8): a plan that leans throws the motor through the belt's play, its speed jumps with no
+  pull on the body, and the rule for a touch (CT-23: a change of the pitch rate that wheel and gravity do not explain) took that for a wall; the answer to a wall,
+  little push towards it, then let the body fall. For 12 ticks after the drive's command changed its sign the jolt does not count; a wall met then is felt by the
+  wheel behind its plan (CT-56). *(Simulated on the model before, short drives, 32 runs: "a wall" with none there 28 times and 12 falls without this, 10 times, all
+  under the old law, and no fall with it; into real walls, 192 runs: felt in 66 for 68, 64 falls both times.)*
+- **CT-57 Lean as the way to move.** *(3.7.0, F28, the hold's **set 8**, the set after switch-on; the owner: "lean, lean, and more leaning", "lean hard and counter
+  with acceleration".)* Set 8 is set 7 (CT-54, CT-55, CT-56) with another plan for the drive. **Every start, stop and reversal leans to the plan's limit**: 10.5°
+  (set 7: what the robot learnt it can brake with, about 8; in a limit run the VV of CT-60), and at most 12° in every run that is no limit run. The plan's
+  acceleration is the lean's by the model (CT-47), bounded by what fits before the goal and by the room the command has: of 0.8 of the command a plan may count
+  on, less what the speed already takes, over the drive's 0.148 s. A drive of less than 40 cm takes a share of the lean by its length, at least 0.3. The lean
+  comes on at 150 counts a tick per s², and the plan comes up to its speed over the last 17 counts a tick (4.5 /s) so that the body is upright as it arrives.
+  **A reversal is one lean**: rolling one way and ordered the other, the plan does not stop in between; the lean holds from the old speed through zero to the new.
+  The room to catch (CT-54), the wall rules and every stop are set 7's. Sets 5 and 7 are 3.6.0's, tick for tick (`algorithm/live/same.py`: 24 runs, 143,222 ticks).
+  **What left with 3.7.0** ([PR-36](02-protocol.md); the owner: "Sets 5 and 7 stay tick for tick; every other set may go, but keep the old law the guard needs"): sets 2, 3, 4
+  and 6, the lab's programs 1, 3 and 4 and command `68`. CT-41's sets, CT-47's sets 2 and 3, CT-48, CT-50's set 4 and CT-52's set 6 describe the versions up to 3.6.0;
+  sets 0 and 1 (the old law, which the guard gives the robot to) and the lab's pushes and random orders (`67 00 02`) stay.
+  *(Simulated, 48 robots, flight 10's and flight 11's drive: the hard stop from 0.5 m/s stands in 0.73 and 0.69 s leaning 9.9 and 9.8°, set 7 in 0.77 and 0.74 s at
+  8.1 and 8.0°; from 0.6 m/s back to 0.45 forward in 1.26 and 1.21 s, set 7 in 1.85 and 1.79. Not flown.)*
 - **CT-56 A wheel that stands in a swing is no wall.** *(3.6.0, F27.)* Under the hold's **set 7** the rule that takes a wheel behind its plan for a wall by the body's
   jolt (the pitch rate above 25 °/s for 0.15 s while the wheel stands) counts the jolt only while the motor's effort is towards what would hold the wheel: its calmed
   torque the way it drives, less friction and less what its speed takes, is not below zero. The effort's own clause (800 PWM above), the touch by its jolt while the

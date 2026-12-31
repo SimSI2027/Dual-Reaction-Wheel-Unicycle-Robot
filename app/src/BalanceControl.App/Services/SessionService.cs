@@ -8,19 +8,25 @@ namespace BalanceControl.App.Services;
 /// <summary>
 /// Start-up options from the command line. <c>--screenshots &lt;folder&gt;</c> alone runs every theme
 /// and scale, one after the other, each in its own process started with <c>--shot &lt;theme&gt;-&lt;scale&gt;</c>.
+/// <c>--camera</c> lets the app hear the camera tool (camera/) on the PC's own loopback: without it nothing listens, and no true place is ever told (the gate, F28).
 /// </summary>
-public sealed record StartupOptions(bool ForceDemo, string? ScreenshotFolder, string? Shot = null)
+public sealed record StartupOptions(bool ForceDemo, string? ScreenshotFolder, string? Shot = null, bool Camera = false)
 {
     public static StartupOptions Parse(IReadOnlyList<string> args)
     {
         string? shots = null;
         string? shot = null;
         var demo = false;
+        var camera = false;
         for (var i = 0; i < args.Count; i++)
         {
             if (string.Equals(args[i], "--demo", StringComparison.OrdinalIgnoreCase))
             {
                 demo = true;
+            }
+            else if (string.Equals(args[i], "--camera", StringComparison.OrdinalIgnoreCase))
+            {
+                camera = true;
             }
             else if (string.Equals(args[i], "--screenshots", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count)
             {
@@ -33,7 +39,7 @@ public sealed record StartupOptions(bool ForceDemo, string? ScreenshotFolder, st
             }
         }
 
-        return new StartupOptions(demo, shots, shots is null ? null : shot);
+        return new StartupOptions(demo, shots, shots is null ? null : shot, camera && shots is null);
     }
 }
 

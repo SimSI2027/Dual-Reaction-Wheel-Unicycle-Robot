@@ -49,10 +49,14 @@ static int lab_calls, hold_calls;
 static uint8_t lab_program, hold_set;
 static bool lab_refuses, arcs;
 bool control_lab(uint8_t program) { lab_calls++; if (lab_refuses) { return false; } lab_program = program; return true; }
-bool control_hold_choose(uint8_t set) { hold_calls++; if (set >= HOLD_SETS) { return false; } hold_set = set; return true; }
-static int tune_calls, tuned_which, tuned_to;
+bool control_hold_choose(uint8_t set) { hold_calls++; if (set >= HOLD_SETS || ((HOLD_ARE >> set) & 1u) == 0u) { return false; } hold_set = set; return true; }
 static bool lab_runs;
-bool control_tune(uint8_t which, uint8_t per_cent) { tune_calls++; if (which > 3u || per_cent < 70u || per_cent > 130u) { return false; } tuned_which = which; tuned_to = per_cent; return true; }
+static int limit_calls, limit_what, limit_value, truth_calls, truth_which, truth_value, pwm_changes, pwm_told, pwm_khz;
+static bool limit_is;
+bool control_limit_run(uint8_t what, uint8_t value) { limit_calls++; if (what > 3u) { return false; } limit_what = what; limit_value = value; limit_is = what != 0u; return true; }
+bool control_limit_on(void) { return limit_is; }
+bool control_truth(uint8_t which, int16_t value) { truth_calls++; if (which > 2u) { return false; } truth_which = which; truth_value = value; return true; }
+void control_pwm_told(uint8_t khz, bool changed) { pwm_told++; pwm_khz = khz; if (changed) { pwm_changes++; } }
 bool control_lab_on(void) { return lab_runs; }
 static bool answers; /* 3.3.0: the set that always answers is chosen */
 bool control_answers(void) { return answers; }
@@ -440,24 +444,28 @@ static void test_gyro_scale(void)
 }
 
 /* PR-27 (3.1.0): the lab. 67 00 PP: its program, 1 to 3, only in a run, standing with the stick released; 0 ends it at any time. 67 01 SS: the set of the
-   standing wheel's hold, 0 to 6, with the motors off or standing between two moves. Nothing else; RAM. */
+   standing wheel's hold (3.7.0: 0, 1, 5, 7 and 8), with the motors off or standing between two moves. Nothing else; RAM. */
 static void test_lab(void)
 {
     ready(); lab_calls = hold_calls = 0; lab_refuses = false; arcs = false;
     command(0x67, 0x0001); expect(0x67, 0x0001, false); CHECK_EQ(lab_calls, 0);            /* the motors are off: no lab */
-    command(0x67, 0x0103); expect(0x67, 0x0103, true); CHECK_EQ(hold_set, 3);              /* ... but the set may be told */
-    command(0x67, 0x0104); expect(0x67, 0x0104, true); CHECK_EQ(hold_set, 4);              /* 3.3.0: there are five, 0 to 4 */
-    command(0x67, 0x0105); expect(0x67, 0x0105, true); CHECK_EQ(hold_set, 5);              /* 3.4.0: six, 0 to 5 */
-    command(0x67, 0x0106); expect(0x67, 0x0106, true); CHECK_EQ(hold_set, 6);              /* 3.5.0: seven, 0 to 6 */
-    command(0x67, 0x0107); expect(0x67, 0x0107, true); CHECK_EQ(hold_set, 7);               /* 3.6.0: eight, 0 to 7 */
-    command(0x67, 0x0108); expect(0x67, 0x0108, false); CHECK_EQ(hold_set, 7);
-    command(0x67, 0x0102); expect(0x67, 0x0102, true); CHECK_EQ(hold_set, 2);
+    command(0x67, 0x0101); expect(0x67, 0x0101, true); CHECK_EQ(hold_set, 1);              /* ... but the set may be told */
+    command(0x67, 0x0105); expect(0x67, 0x0105, true); CHECK_EQ(hold_set, 5);              /* 3.4.0: the set that rides */
+    command(0x67, 0x0107); expect(0x67, 0x0107, true); CHECK_EQ(hold_set, 7);              /* 3.6.0: room to catch itself */
+    command(0x67, 0x0108); expect(0x67, 0x0108, true); CHECK_EQ(hold_set, 8);              /* 3.7.0: the lean */
+    command(0x67, 0x0109); expect(0x67, 0x0109, false); CHECK_EQ(hold_set, 8);
+    for (int16_t old = 2; old <= 6; old++) {                                              /* 3.7.0: the sets 2, 3, 4 and 6 are gone */
+        if (old == 5) { continue; }
+        command(0x67, (int16_t)(0x0100 + old)); expect(0x67, (int16_t)(0x0100 + old), false); CHECK_EQ(hold_set, 8);
+    }
+    command(0x67, 0x0100); expect(0x67, 0x0100, true); CHECK_EQ(hold_set, 0);
     lying_still(); command(0x67, 0x0002); expect(0x67, 0x0002, false); CHECK_EQ(lab_calls, 0);
     running();
-    command(0x67, 0x0001); expect(0x67, 0x0001, true); CHECK_EQ(lab_program, LAB_ALL);
     command(0x67, 0x0002); expect(0x67, 0x0002, true); CHECK_EQ(lab_program, LAB_PUSHES);
-    command(0x67, 0x0003); expect(0x67, 0x0003, true); CHECK_EQ(lab_program, LAB_SETS);
-    command(0x67, 0x0004); expect(0x67, 0x0004, true); CHECK_EQ(lab_program, LAB_ORDERS);
+    lab_calls = 0;
+    command(0x67, 0x0001); expect(0x67, 0x0001, false);                                    /* 3.7.0: the tuning, the duel and the random orders are gone */
+    command(0x67, 0x0003); expect(0x67, 0x0003, false);
+    command(0x67, 0x0004); expect(0x67, 0x0004, false); CHECK_EQ(lab_calls, 0);
     command(0x67, 0x022D); expect(0x67, 0x022D, true); CHECK_EQ(radius_cm, 45);            /* 02 RR: the radius of the arcs to come */
     command(0x67, 0x020C); expect(0x67, 0x020C, true); CHECK_EQ(radius_cm, 12);
     command(0x67, 0x020B); expect(0x67, 0x020B, false); CHECK_EQ(radius_cm, 12);           /* 12 to 60 cm ... */
@@ -468,34 +476,50 @@ static void test_lab(void)
     command(0x67, 0x0005); expect(0x67, 0x0005, false);                                    /* no such program */
     command(0x67, 0x0300); expect(0x67, 0x0300, false);
     command(0x67, (int16_t)0xFF01); expect(0x67, (int16_t)0xFF01, false); CHECK_EQ(lab_calls, 0);
-    lab_refuses = true; command(0x67, 0x0001); expect(0x67, 0x0001, false); CHECK_EQ(lab_calls, 1); lab_refuses = false;  /* the law may say no */
+    lab_refuses = true; command(0x67, 0x0002); expect(0x67, 0x0002, false); CHECK_EQ(lab_calls, 1); lab_refuses = false;  /* the law may say no */
     command(0x67, 0x0100); expect(0x67, 0x0100, true); CHECK_EQ(hold_set, 0);              /* standing in a run: the set */
     turning = true; hold_calls = 0;
-    command(0x67, 0x0102); expect(0x67, 0x0102, false); CHECK_EQ(hold_calls, 0);           /* not in a turn */
-    command(0x67, 0x0001); expect(0x67, 0x0001, true);                                     /* (the law itself refuses a lab in a turn) */
+    command(0x67, 0x0105); expect(0x67, 0x0105, false); CHECK_EQ(hold_calls, 0);           /* not in a turn */
+    command(0x67, 0x0002); expect(0x67, 0x0002, true);                                     /* (the law itself refuses a lab in a turn) */
     turning = false; arcs = true;
-    command(0x67, 0x0102); expect(0x67, 0x0102, false); CHECK_EQ(hold_calls, 0);           /* nor in an arc */
+    command(0x67, 0x0105); expect(0x67, 0x0105, false); CHECK_EQ(hold_calls, 0);           /* nor in an arc */
     radius_calls = 0; command(0x67, 0x021E); expect(0x67, 0x021E, false); CHECK_EQ(radius_calls, 0);
     end_calls = 0; command(0x11, 0); expect(0x11, 0, true); CHECK_EQ(end_calls, 1);        /* 11 ends an arc as it ends a turn */
     arcs = false;
     joystick(0x00, 0xFF); command(0x67, 0x0001); expect(0x67, 0x0001, false);              /* not with the stick held */
     joystick(0xFF, 0xFF);
-    /* PR-28 (3.2.0), command 68 NN VV: one of the algorithm's four numbers at 70 to 130 per cent of the computed one; RAM only */
-    tune_calls = 0; lab_runs = false;
-    command(0x68, 0x0073); expect(0x68, 0x0073, true); CHECK_EQ(tuned_which, 0); CHECK_EQ(tuned_to, 115);   /* standing in a run */
-    command(0x68, 0x0346); expect(0x68, 0x0346, true); CHECK_EQ(tuned_which, 3); CHECK_EQ(tuned_to, 70);
-    command(0x68, 0x0282); expect(0x68, 0x0282, true); CHECK_EQ(tuned_which, 2); CHECK_EQ(tuned_to, 130);
-    command(0x68, 0x0283); expect(0x68, 0x0283, false); CHECK_EQ(tuned_to, 130);           /* beyond 30 % */
-    command(0x68, 0x0245); expect(0x68, 0x0245, false);
-    command(0x68, 0x0464); expect(0x68, 0x0464, false);                                    /* no such number */
-    command(0x68, (int16_t)0xFF64); expect(0x68, (int16_t)0xFF64, false);
-    tune_calls = 0;
-    turning = true; command(0x68, 0x0064); expect(0x68, 0x0064, false); CHECK_EQ(tune_calls, 0); turning = false;   /* not in a turn */
-    arcs = true; command(0x68, 0x0064); expect(0x68, 0x0064, false); CHECK_EQ(tune_calls, 0); arcs = false;         /* nor in an arc */
-    lab_runs = true; command(0x68, 0x0064); expect(0x68, 0x0064, false); CHECK_EQ(tune_calls, 0); lab_runs = false; /* nor while the lab tries its own */
-    joystick(0x00, 0xFF); command(0x68, 0x0064); expect(0x68, 0x0064, false); CHECK_EQ(tune_calls, 0);              /* nor with the stick held */
+    /* PR-28 (3.2.0 to 3.6.0), command 68: gone with 3.7.0, with the lab's tuning: refused */
+    lab_runs = false;
+    command(0x68, 0x0073); expect(0x68, 0x0073, false);
+    command(0x68, 0x0164); expect(0x68, 0x0164, false);
+    /* PR-29 (3.7.0), command 69 KK VV: the limit run. Standing between two moves; 00 00 ends it at any time; RAM only */
+    limit_calls = 0;
+    command(0x69, 0x010C); expect(0x69, 0x010C, true); CHECK_EQ(limit_what, 1); CHECK_EQ(limit_value, 12); CHECK(control_limit_on());
+    command(0x69, 0x0210); expect(0x69, 0x0210, true); CHECK_EQ(limit_what, 2); CHECK_EQ(limit_value, 16);
+    command(0x69, 0x0328); expect(0x69, 0x0328, true); CHECK_EQ(limit_what, 3); CHECK_EQ(limit_value, 40);
+    command(0x69, 0x0401); expect(0x69, 0x0401, false);                                    /* no such part */
+    limit_calls = 0;
+    turning = true; command(0x69, 0x010C); expect(0x69, 0x010C, false); CHECK_EQ(limit_calls, 0); turning = false;  /* not in a turn */
+    arcs = true; command(0x69, 0x010C); expect(0x69, 0x010C, false); CHECK_EQ(limit_calls, 0); arcs = false;        /* nor in an arc */
+    lab_runs = true; command(0x69, 0x010C); expect(0x69, 0x010C, false); CHECK_EQ(limit_calls, 0); lab_runs = false;
+    joystick(0x00, 0xFF); command(0x69, 0x010C); expect(0x69, 0x010C, false); CHECK_EQ(limit_calls, 0);            /* nor with the stick held */
+    command(0x69, 0x0000); expect(0x69, 0x0000, true); CHECK(!control_limit_on());         /* its end is taken whatever it does */
     joystick(0xFF, 0xFF);
-    command(0x68, 0x0164); expect(0x68, 0x0164, true); CHECK_EQ(tuned_which, 1); CHECK_EQ(tuned_to, 100);
+    /* PR-30 (3.7.0), command 6A: the true place and heading; the top two bits say which part, fourteen signed bits its value */
+    truth_calls = 0;
+    command(0x6A, 0x0064); expect(0x6A, 0x0064, true); CHECK_EQ(truth_which, 0); CHECK_EQ(truth_value, 100);
+    command(0x6A, 0x7FF6); expect(0x6A, 0x7FF6, true); CHECK_EQ(truth_which, 1); CHECK_EQ(truth_value, -10);
+    command(0x6A, (int16_t)0x8384); expect(0x6A, (int16_t)0x8384, true); CHECK_EQ(truth_which, 2); CHECK_EQ(truth_value, 900);
+    command(0x6A, (int16_t)0xBC7C); expect(0x6A, (int16_t)0xBC7C, true); CHECK_EQ(truth_which, 2); CHECK_EQ(truth_value, -900);
+    command(0x6A, (int16_t)0xC000); expect(0x6A, (int16_t)0xC000, false);                  /* no fourth part */
+    /* PR-31 (3.7.0), command 6B: the drive's PWM at 10 or 20 kHz; 20 after switch-on */
+    pwm_changes = 0;
+    CHECK(commands_pwm_fast());
+    command(0x6B, 20); expect(0x6B, 20, true); CHECK_EQ(pwm_changes, 0); CHECK(commands_pwm_fast()); CHECK_EQ(pwm_told, 1); CHECK_EQ(pwm_khz, 20); /* told also where nothing changes (the gate): the app waits for the note */
+    command(0x6B, 10); expect(0x6B, 10, true); CHECK_EQ(pwm_changes, 1); CHECK(!commands_pwm_fast()); CHECK_EQ(pwm_told, 2); CHECK_EQ(pwm_khz, 10);
+    command(0x6B, 15); expect(0x6B, 15, false); CHECK(!commands_pwm_fast()); CHECK_EQ(pwm_told, 2);
+    turning = true; command(0x6B, 20); expect(0x6B, 20, false); CHECK(!commands_pwm_fast()); turning = false;     /* not in a turn */
+    command(0x6B, 20); expect(0x6B, 20, true); CHECK_EQ(pwm_changes, 2); CHECK(commands_pwm_fast());
     CHECK_EQ(sup.mode, MODE_RUNNING);
     CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);
 }

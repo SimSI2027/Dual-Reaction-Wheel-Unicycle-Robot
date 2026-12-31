@@ -3,11 +3,13 @@
     Starts Balance Control; builds it first if it is missing or older than its source.
 .PARAMETER Demo
     Simulated robots only: nothing is sent over Bluetooth.
+.PARAMETER Camera
+    The app hears the camera tool (camera/) and may tell the robot its true place while it stands. Off without it.
 .EXAMPLE
     .\Start-BalanceControl.ps1 -Demo
 #>
 [CmdletBinding()]
-param([switch]$Demo)
+param([switch]$Demo, [switch]$Camera)
 
 $ErrorActionPreference = 'Stop'
 $app = Join-Path $PSScriptRoot 'app'
@@ -27,5 +29,8 @@ elseif ((Get-Item $exe).LastWriteTime -lt $newest) {
     & (Join-Path $PSScriptRoot 'scripts\build.ps1')
 }
 
-if ($Demo) { Start-Process $exe -ArgumentList '--demo' }
+$options = @()
+if ($Demo) { $options += '--demo' }
+if ($Camera) { $options += '--camera' }
+if ($options) { Start-Process $exe -ArgumentList $options }
 else { Start-Process $exe }

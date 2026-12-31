@@ -40,6 +40,53 @@ public sealed partial class SafetyController
     /// <summary>Degrees from the zeros at which the app ends a run while a curve, a circle or a lab run plays (the owner's approval F20; 8° otherwise).</summary>
     public const double LeanStopInArcs = 14.0;
 
+    /// <summary>
+    /// Degrees from where it balances at which the app ends a limit run sideways (the owner's approval F28, 2026-12-30: "the robot's lean stop at 30 degrees
+    /// front to back and 25 sideways, the app's stop behind it"). Front to back it is <see cref="FrontToBackMore"/> further out: 34°. The fast data reaches
+    /// ±40.94° from 3.7.0 on. Only while a pattern with a limit run plays, with 3.7.0 or later read in the same connection.
+    /// </summary>
+    public const double LeanStopInLimitRun = 27.0;
+
+    private bool LeanLocked370 => _firmware is { Version: >= UnicycleFirmware.FirstWithLean };
+
+    /// <summary>
+    /// The gate after part 4 (F28). The wide stops of a limit run hold only while a limit is told: from a frame 69 with a limit to its end (69 00 00), to "come
+    /// home", to a gap in the link or to the run's end, and <see cref="LimitFades"/> longer, as the firmware lets its own wide stops go. Until the gate they held for the
+    /// whole of a pattern that has a limit anywhere.
+    /// </summary>
+    private bool _limitTold;
+    private long? _limitEndedAt;
+    private long _orderNotes; // how many words of the kind the step waits for the robot had said when its frame went out
+    private int _orderValue;  // ... and the value that frame told
+    private bool _rungUnsure; // a limit of the rung under way was not confirmed: flown whole, it does not count as held
+
+    internal static readonly TimeSpan LimitFades = TimeSpan.FromSeconds(3);
+
+    /// <summary>A limit or a PWM rate that the robot does not confirm (note 30 or 32) is asked for so often.</summary>
+    internal const int LimitSendsMost = 3;
+
+    private bool LimitWideLocked => _limitTold || (_limitEndedAt is { } at && _time.GetElapsedTime(at) < LimitFades);
+
+    private void LimitOverLocked(long now)
+    {
+        if (_limitTold)
+        {
+            (_limitTold, _limitEndedAt) = (false, now);
+        }
+    }
+
+    /// <summary>Whether the wide stops of a limit run are in force now (for the tests).</summary>
+    public bool LimitWide
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return LimitWideLocked;
+            }
+        }
+    }
+
     private (PatternStep Step, int Sends, long At, long Since, bool Seen, long Line)? _order;
     private int? _labKept; // the set the last lab kept; gone with the app, not with the link
     private readonly int?[] _labTuned = new int?[UnicycleFrameCodec.AlgorithmNumbers]; // per cent of the computed value a tuning kept for each number; null: none told
@@ -100,7 +147,8 @@ public sealed partial class SafetyController
     /// 5.4° ("less rules to stop us from tilting more", the owner, 2026-12-29). The device's 8° otherwise. The robot's own 15° stay.
     /// </summary>
     private double StopLeanLocked(BalanceRules rules) =>
-        _patternStep is not null && _pattern is { } pattern && (pattern.Leans || pattern.FirstVersion >= UnicycleFirmware.FirstThatAnswers) && LabLocked ? Math.Max(rules.StopLean, LeanStopInArcs) : rules.StopLean;
+        _patternStep is not null && _pattern is { LimitRun: true } && LimitWideLocked && LabLocked && LeanLocked370 ? LeanStopInLimitRun
+        : _patternStep is not null && _pattern is { } pattern && (pattern.Leans || pattern.FirstVersion >= UnicycleFirmware.FirstThatAnswers) && LabLocked ? Math.Max(rules.StopLean, LeanStopInArcs) : rules.StopLean;
 
     /// <summary>In a run, in place of a "released": the frame of the step, and the wait for its end.</summary>
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateOrderLocked(IBikeLink link, long now, TelemetrySnapshot snapshot, DriveCommand desired)
@@ -145,6 +193,7 @@ public sealed partial class SafetyController
             return null;
         }
 
+        var again = false;
         if (order.Sends > 0)
         {
             if (under && !order.Seen && fresh)
@@ -175,7 +224,32 @@ public sealed partial class SafetyController
 
                     return tells;
 
-                case PatternAction.Radius or PatternAction.Hold:
+                case PatternAction.Limit or PatternAction.Pwm when snapshot.FastData is { PerSecond: > 0 } && (step.Action == PatternAction.Pwm || step.Amount >> 8 != 3):
+                    // The gate: the robot says that it took the frame (note 30 with the same two numbers, note 32 with the rate). Not said, it is asked again:
+                    // the same limit twice is the same limit. A tip (69 03) is never asked twice: the second would tip it again.
+                    var word = step.Action == PatternAction.Pwm ? snapshot.Told.Pwm : snapshot.Told.Limit;
+                    if (word.Count > _orderNotes && word.Last is { } said && (step.Action == PatternAction.Pwm ? said.A == _orderValue : said.A == step.Amount >> 8 && said.B == _orderValue))
+                    {
+                        _order = null;
+                        return null;
+                    }
+
+                    if (sent < LabAnswer)
+                    {
+                        return null;
+                    }
+
+                    if (order.Sends >= LimitSendsMost)
+                    {
+                        _rungUnsure |= step.Action == PatternAction.Limit && _rung is not null;
+                        OrderLeftLocked($"The robot did not confirm it ({order.Sends} times asked: {step.Text}): the pattern goes on{(step.Action == PatternAction.Limit && _rung is not null ? "; this rung does not count as held" : string.Empty)}.");
+                        return null;
+                    }
+
+                    again = true;
+                    break;
+
+                case PatternAction.Radius or PatternAction.Hold or PatternAction.Limit or PatternAction.Pwm:
                     if (sent >= LabTold)
                     {
                         _order = null;
@@ -213,7 +287,7 @@ public sealed partial class SafetyController
                     return null;
             }
 
-            if (order.Seen || sent < LabAnswer)
+            if (!again && (order.Seen || sent < LabAnswer))
             {
                 return null;
             }
@@ -236,17 +310,42 @@ public sealed partial class SafetyController
             return null;
         }
 
+        if (step.Action is PatternAction.Limit or PatternAction.Pwm && !LeanLocked370)
+        {
+            OrderLeftLocked($"Only firmware 3.7.0 or later has it: {step.Text} is not asked for.");
+            return null;
+        }
+
         if (step.Action == PatternAction.Arc && !under)
         {
             OrderLeftLocked($"No drive is under way: {step.Text} is not asked for.");
             return null;
         }
 
+        var limit = step.Amount & 0xFF;
+        if (step is { Action: PatternAction.Limit, OfLadder: { } ladder })
+        {
+            // Flight 12, run C (the owner: "leaning at 80 % of what B held"): nothing held, or less than the frame can say, and no limit is told. The gate: what a
+            // ladder held counts only below its first rung that broke (a higher rung flown whole after it was luck), the lower of two ladders where the step names
+            // two, and front to back at most TestPattern.RideLeanMost.
+            var (least, most) = step.Amount >> 8 == 1 ? (UnicycleFrameCodec.LimitPitchLeast, Math.Min(UnicycleFrameCodec.LimitPitchMost, TestPattern.RideLeanMost))
+                : (UnicycleFrameCodec.LimitRollLeast, UnicycleFrameCodec.LimitRollMost);
+            var sure = step.AlsoLadder is { } also ? Math.Min(LadderSureLocked(ladder), LadderSureLocked(also)) : LadderSureLocked(ladder);
+            limit = Math.Min(most, sure * TestPattern.ShareOfHeld / 100);
+            if (limit < least)
+            {
+                OrderLeftLocked(string.Create(CultureInfo.InvariantCulture, $"{ladder}{(step.AlsoLadder is { } other ? $" and {other}" : string.Empty)} held {sure} degrees for sure: no limit is told, the plan is the firmware's own."));
+                return null;
+            }
+        }
+
         var command = step.Action switch
         {
             PatternAction.Lab => DriveCommand.LabProgram(step.Amount),
-            PatternAction.Kept => DriveCommand.HoldSet(_labKept is { } kept && kept < HoldSetsLocked ? kept : 1),
-            PatternAction.Hold => DriveCommand.HoldSet(step.Amount < HoldSetsLocked ? step.Amount : 1),
+            PatternAction.Kept => DriveCommand.HoldSet(SetLocked(_labKept is { } kept && kept < HoldSetsLocked ? kept : 1)),
+            PatternAction.Hold => DriveCommand.HoldSet(SetLocked(step.Amount < HoldSetsLocked ? step.Amount : 1)),
+            PatternAction.Limit => DriveCommand.Limit(step.Amount >> 8, limit),
+            PatternAction.Pwm => DriveCommand.Pwm(step.Amount),
             PatternAction.Push => DriveCommand.LabProgram(2),
             PatternAction.Radius => DriveCommand.ArcRadius(step.Amount),
             PatternAction.Roll => DriveCommand.Distance(step.Amount),
@@ -256,6 +355,22 @@ public sealed partial class SafetyController
         if (send is not null)
         {
             _order = order with { Sends = order.Sends + 1, At = now, Line = snapshot.FastCount };
+            if (step.Action == PatternAction.Limit)
+            {
+                (_orderNotes, _orderValue) = (snapshot.Told.Limit.Count, step.Amount >> 8 == 0 ? 0 : limit);
+                if (step.Amount >> 8 == 0)
+                {
+                    LimitOverLocked(now);
+                }
+                else
+                {
+                    (_limitTold, _limitEndedAt) = (true, null);
+                }
+            }
+            else if (step.Action == PatternAction.Pwm)
+            {
+                (_orderNotes, _orderValue) = (snapshot.Told.Pwm.Count, step.Amount);
+            }
         }
 
         return send;
@@ -292,7 +407,10 @@ public sealed partial class SafetyController
 
     /// <summary>The sets of the standing wheel's hold the firmware read in this connection has: seven from 3.5.0 on (6: arcs under the law), six in 3.4.0 (5: it rides), five from 3.3.0 on (4: the algorithm that always answers), four in 3.2.0 (0 and 1 the old law, 2 and 3 the algorithm), seven before.</summary>
     private int HoldSetsLocked => _firmware is not { Version: >= UnicycleFirmware.FirstWithAlgorithm and var version } ? 7
-        : version >= UnicycleFirmware.FirstWithRoom ? UnicycleFrameCodec.HoldSets : version >= UnicycleFirmware.FirstWithArcLaw ? 7 : version >= UnicycleFirmware.FirstThatRides ? 6 : version >= UnicycleFirmware.FirstThatAnswers ? 5 : 4;
+        : version >= UnicycleFirmware.FirstWithLean ? UnicycleFrameCodec.HoldSets : version >= UnicycleFirmware.FirstWithRoom ? 8 : version >= UnicycleFirmware.FirstWithArcLaw ? 7 : version >= UnicycleFirmware.FirstThatRides ? 6 : version >= UnicycleFirmware.FirstThatAnswers ? 5 : 4;
+
+    /// <summary>3.7.0 has the sets 0, 1, 5, 7 and 8: a pattern made for an older firmware that asks for one of the others gets its nearest that stays.</summary>
+    private int SetLocked(int set) => _firmware is { Version: var version } ? UnicycleFirmware.SetFor(version, set) : set;
 
     /// <summary>The robot said which set its lab keeps: held for the runs to come, and said aloud.</summary>
     private void LabKeptLocked(FastNoteFrame note)

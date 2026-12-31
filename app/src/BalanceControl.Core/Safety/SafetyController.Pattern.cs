@@ -50,6 +50,76 @@ public sealed partial class SafetyController
 
     /// <summary>So often, and the block is left out for the rest of the run.</summary>
     internal const int BlockBreaksMost = 2;
+
+    /// <summary>
+    /// Flight 12 (the owner's order F28): the rung of a ladder that is being flown; the highest rung of each ladder that was flown whole (kept until the app is closed: run C
+    /// leans by it); the ladders whose end was said; and the blocks that broke off in this run (<see cref="TestPattern.FallsMost"/>).
+    /// </summary>
+    private (string Ladder, int Rung)? _rung;
+    private readonly Dictionary<string, int> _ladderHeld = [];
+    private readonly Dictionary<string, List<int>> _ladderRungs = []; // every rung that was flown whole
+    private readonly Dictionary<string, int> _ladderBroke = [];       // the lowest rung that broke off
+    private readonly HashSet<string> _ladderSaid = [];
+    private string? _ladderNews; // what the ladder that was just left held: said with the next block's name, or with the run's end
+    private int _runBroke;
+
+    /// <summary>What a ladder of a limit run held: the degrees of its highest rung that was flown whole; null if none was.</summary>
+    public int? LadderHeld(string ladder)
+    {
+        lock (_gate)
+        {
+            return _ladderHeld.TryGetValue(ladder, out var held) ? held : null;
+        }
+    }
+
+    /// <summary>
+    /// What a ladder held for sure: its highest rung flown whole below the first that broke off; 0 if none. The gate after part 4 (F28): the highest rung flown whole
+    /// counted even after a lower one had broken, and a free ride that leant by it ended at the wheel-speed stop in half the simulated runs.
+    /// </summary>
+    public int LadderSure(string ladder)
+    {
+        lock (_gate)
+        {
+            return LadderSureLocked(ladder);
+        }
+    }
+
+    private int LadderSureLocked(string ladder) =>
+        _ladderRungs.TryGetValue(ladder, out var rungs) ? rungs.Where(r => !_ladderBroke.TryGetValue(ladder, out var broke) || r < broke).DefaultIfEmpty(0).Max() : 0;
+
+    private void RungBrokeLocked((string Ladder, int Rung) rung) =>
+        _ladderBroke[rung.Ladder] = Math.Min(rung.Rung, _ladderBroke.GetValueOrDefault(rung.Ladder, int.MaxValue));
+
+    private void RungHeldLocked((string Ladder, int Rung) rung)
+    {
+        if (_rungUnsure)
+        {
+            _rungUnsure = false;
+            _journal.Add(EventCategory.State, EventSeverity.Warning, "Limit run: a rung does not count", string.Create(CultureInfo.InvariantCulture, $"{rung.Ladder}: {rung.Rung} degrees were flown whole, but the robot did not confirm the limit"));
+            return;
+        }
+
+        _ladderHeld[rung.Ladder] = Math.Max(rung.Rung, _ladderHeld.GetValueOrDefault(rung.Ladder));
+        if (!_ladderRungs.TryGetValue(rung.Ladder, out var whole))
+        {
+            _ladderRungs[rung.Ladder] = whole = [];
+        }
+
+        whole.Add(rung.Rung);
+        _journal.Add(EventCategory.State, EventSeverity.Info, "Limit run: a rung held", string.Create(CultureInfo.InvariantCulture, $"{rung.Ladder}: {rung.Rung} degrees"));
+    }
+
+    private void LadderOverLocked(string ladder)
+    {
+        if (!_ladderSaid.Add(ladder))
+        {
+            return;
+        }
+
+        var held = _ladderHeld.TryGetValue(ladder, out var degrees) ? string.Create(CultureInfo.InvariantCulture, $"held {degrees} degrees") : "held no rung";
+        _journal.Add(EventCategory.State, EventSeverity.Info, "Limit run: a ladder is over", $"{ladder}: {held}");
+        _ladderNews = $"{_ladderNews}{char.ToUpperInvariant(ladder[0])}{ladder[1..]} {held}. ";
+    }
     private int? _patternResumedAt; // the step this run began with, if it went on in the middle
     private int? _blockSaidAt; // the block's step whose name was said last in this run: the first step is entered again when the robot takes the start
 
@@ -275,12 +345,15 @@ public sealed partial class SafetyController
         if (_pattern is not null)
         {
             _patternNote = null;
+            (_limitTold, _limitEndedAt, _rungUnsure) = (false, null, false); // a run begins with no limit told (the firmware ends a limit run with the motors off)
             _patternFlagsWanted = _pattern.NeedsLaws; // page 5 tells when a drive ended by itself
             _patternResumedAt = _resume is { } resume && ReferenceEquals(resume.Pattern, _pattern) ? resume.Step : null;
             _blockSaidAt = null;
             if (_patternResumedAt is null)
             {
                 _blockBroke.Clear();
+                _ladderSaid.Clear();
+                (_runBroke, _rung, _ladderNews) = (0, null, null);
             }
 
             EnterStepLocked(_patternResumedAt ?? 0, now);
@@ -291,7 +364,7 @@ public sealed partial class SafetyController
     private int? NotLeftOutLocked(TestPattern pattern, int step)
     {
         int? at = step;
-        while (at is { } s && pattern.Steps[s].Block is { } block && _blockBroke.GetValueOrDefault(block) >= BlockBreaksMost)
+        while (at is { } s && pattern.Steps[s].Block is { } block && _blockBroke.GetValueOrDefault(pattern.Steps[s].Ladder ?? block) >= BlockBreaksMost)
         {
             _journal.Add(EventCategory.Safety, EventSeverity.Info, "Test pattern: a block is left out", $"{block} (step {s + 1}): it broke off twice in this run");
             at = pattern.NextBlock(s);
@@ -325,16 +398,34 @@ public sealed partial class SafetyController
             BeginDistanceLocked(quarters, now);
         }
         else if (_pattern.Steps[step].Action is PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled
-            or PatternAction.Hold or PatternAction.Push)
+            or PatternAction.Hold or PatternAction.Push or PatternAction.Limit or PatternAction.Pwm)
         {
             BeginOrderLocked(_pattern.Steps[step], now); // 3.1.0: SafetyController.Lab.cs
         }
 
         _journal.Add(EventCategory.State, EventSeverity.Info, $"Test pattern: step {step + 1} of {_pattern!.Steps.Count}", _pattern.Steps[step].Text);
+        if (_pattern.Steps[step].Block is not null && _blockSaidAt != step)
+        {
+            // Flight 12: the rung before this block was flown whole unless the run goes on here after a break; a ladder that is left is said with what it held.
+            var before = _rung;
+            if (before is { } whole && _patternResumedAt != step)
+            {
+                RungHeldLocked(whole);
+            }
+
+            _rung = _pattern.Steps[step] is { Ladder: { } ladder, Rung: var degrees } ? (ladder, degrees) : null;
+            _rungUnsure = false;
+            if (before is { } left && left.Ladder != _rung?.Ladder)
+            {
+                LadderOverLocked(left.Ladder);
+            }
+        }
+
         if (_pattern.Steps[step].Block is { } block && _blockSaidAt != step)
         {
             _blockSaidAt = step;
-            SayLocked($"{(_patternResumedAt == step ? "It goes on with: " : string.Empty)}{block}."); // each block is announced (the owner's order F25)
+            SayLocked($"{_ladderNews}{(_patternResumedAt == step ? "It goes on with: " : string.Empty)}{block}."); // each block is announced (the owner's order F25)
+            _ladderNews = null;
         }
     }
 
@@ -422,7 +513,7 @@ public sealed partial class SafetyController
             PatternAction.Home => _home is null, // the robot said "home", or it was given up: SafetyController.Home.cs
             PatternAction.Distance => _distance is null, // its flag went out, or it was given up: SafetyController.Distance.cs
             PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled
-                or PatternAction.Hold or PatternAction.Push => _order is null, // SafetyController.Lab.cs
+                or PatternAction.Hold or PatternAction.Push or PatternAction.Limit or PatternAction.Pwm => _order is null, // SafetyController.Lab.cs
             PatternAction.Roam => waited >= step.For && _roam is not { Stage: RoamStage.Leg or RoamStage.Turn },
             PatternAction.Drive => waited >= step.For || (waited > TimeSpan.Zero && DriveEndedLocked(snapshot)), // 2.3.0 ends a drive at a wall by itself
             PatternAction.Align => _alignOver || (waited >= step.For && _turn is null && _intent.IsNeutral),
@@ -468,6 +559,13 @@ public sealed partial class SafetyController
             {
                 EnterStepLocked(next, now);
                 return DriveIntent.None;
+            }
+
+            if (_rung is { } last)
+            {
+                RungHeldLocked(last); // the last rung of the last ladder
+                LadderOverLocked(last.Ladder);
+                _rung = null;
             }
 
             _patternRunsMade++;

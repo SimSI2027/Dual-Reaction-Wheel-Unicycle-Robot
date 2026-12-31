@@ -61,7 +61,7 @@ The last one is a real gap. The proof shows that the law is stable on the model,
 
 ```
 python algorithm/live/build.py
-python algorithm/live/shoves.py 100 --worlds play --sets 1,2,4
+python algorithm/live/shoves.py 100 --worlds play --sets 1,7,8
 ```
 
 (`python` is the one in `.venv`.) Each cell is "of 100 shoves: fell / the old law took over". Set 1 is the old law, 2 the algorithm of 3.2.0, 4 that of 3.3.0, which always answers. It takes seconds.

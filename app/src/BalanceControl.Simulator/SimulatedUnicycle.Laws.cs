@@ -61,7 +61,7 @@ public sealed partial class SimulatedUnicycle
     private bool HasAlgorithm => _version >= UnicycleFirmware.FirstWithAlgorithm;
 
     /// <summary>The sets of the standing wheel's hold this firmware has: seven until 3.1.2, four in 3.2.0, five from 3.3.0 on.</summary>
-    private int HoldSetsHere => _version >= UnicycleFirmware.FirstWithRoom ? 8 : _version >= UnicycleFirmware.FirstWithArcLaw ? 7 : _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : 7;
+    private int HoldSetsHere => _version >= UnicycleFirmware.FirstWithLean ? 9 : _version >= UnicycleFirmware.FirstWithRoom ? 8 : _version >= UnicycleFirmware.FirstWithArcLaw ? 7 : _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : 7;
 
     private double _lab; // seconds the lab still takes; 0: none is under way
     private double _labWhole; // ... and took when it began
@@ -118,6 +118,49 @@ public sealed partial class SimulatedUnicycle
     /// Command 67 (3.1.0, PR-27): 00 PP the lab's program (0 ends it), 01 SS the hold's set, 02 RR the radius of the arcs to come. The lab here only
     /// takes its time, tells its sets as they begin and keeps set 2: a stand-in for the talk, as everything in this file.
     /// </summary>
+    private void LimitLocked(int argument)
+    {
+        var (what, value) = ((argument >> 8) & 0xFF, argument & 0xFF);
+        var stands = _started && _stick == 510 && _turnLeft == 0 && _arcLeft == 0 && _homing == 0 && _going == 0 && _lab <= 0;
+        if (LimitDeaf > 0 && what != 0)
+        {
+            LimitDeaf--; // (for the tests: the frame is lost on its way)
+            return;
+        }
+
+        _refused = _version < UnicycleFirmware.FirstWithLean || (what, value) switch
+        {
+            (0, 0) => false,
+            (1, >= UnicycleFrameCodec.LimitPitchLeast and <= UnicycleFrameCodec.LimitPitchMost) => !stands,
+            (2, >= UnicycleFrameCodec.LimitRollLeast and <= UnicycleFrameCodec.LimitRollMost) => !stands,
+            (3, >= UnicycleFrameCodec.LimitTipLeast and <= UnicycleFrameCodec.LimitTipMost) => !stands,
+            _ => true,
+        };
+        if (!_refused)
+        {
+            Limit = (what, value);
+            Limits.Add((what, value));
+            if (LimitNotes)
+            {
+                TellLocked(FastNoteFrame.LimitTold, what, value);
+            }
+        }
+    }
+
+    /// <summary>For the tests: so many frames 69 with a limit are lost on their way to it; and whether it says what it took (note 30), as 3.7.0 does.</summary>
+    public int LimitDeaf { get; set; }
+
+    public bool LimitNotes { get; set; } = true;
+
+    /// <summary>3.7.0: the limit run that was told last (command 69): what and its value; (0, 0): none.</summary>
+    public (int What, int Value) Limit { get; private set; }
+
+    /// <summary>... and every one that was taken, in its order.</summary>
+    public List<(int What, int Value)> Limits { get; } = [];
+
+    /// <summary>3.7.0: the drive's PWM in kHz (command 6B).</summary>
+    public int Pwm { get; private set; } = 20;
+
     private void LabLocked(int argument)
     {
         var (what, value) = ((argument >> 8) & 0xFF, argument & 0xFF);
@@ -434,6 +477,7 @@ public sealed partial class SimulatedUnicycle
         if (!_refused)
         {
             (_homing, _homeStill) = (1, 0);
+            Limit = (0, 0); // 3.7.0: the way home ends a limit run
             var far = Math.Sqrt((_x * _x) + (_y * _y));
             if (far < 0.04)
             {

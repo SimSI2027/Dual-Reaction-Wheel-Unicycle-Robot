@@ -66,6 +66,9 @@ internal sealed class RecordingLine
         CommandKind.Law => FormattableString.Invariant($"law_{command.Argument >> 4}{command.Argument & 15}"),
         CommandKind.Home => "come_home",
         CommandKind.Distance => command.Argument > 0 ? "forward_by" : "back_by",
+        CommandKind.Lab when command.Argument >= 0x40000 => FormattableString.Invariant($"pwm_{command.Argument & 0xFF}"),
+        CommandKind.Lab when command.Argument >= 0x30000 => FormattableString.Invariant($"truth_{(command.Argument >> 14) & 3}"),
+        CommandKind.Lab when command.Argument >= 0x20000 => FormattableString.Invariant($"limit_{(command.Argument >> 8) & 0xFF}_{command.Argument & 0xFF}"),
         CommandKind.Lab when command.Argument >= 0x10000 => FormattableString.Invariant($"number_{(command.Argument >> 8) & 0xFF}"),
         CommandKind.Lab => (command.Argument >> 8) switch { 0 => FormattableString.Invariant($"lab_{command.Argument}"), 1 => FormattableString.Invariant($"hold_set_{command.Argument & 0xFF}"), _ => FormattableString.Invariant($"arc_radius_{command.Argument & 0xFF}") },
         _ => (Math.Sign(command.Speed), Math.Sign(command.Steering)) switch
