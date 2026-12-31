@@ -19,7 +19,7 @@ repository. **The project's CI runs it on a fresh Linux machine at every push** 
 
 **Flown and simulated are never mixed.** FLOWN means read from recordings of the real robot (flights 6 to 8, in
 `docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm flew for
-the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): better than the old law in seven of the lab's eight pairs, no fall in eight runs. **On 2026-12-30 its later sets flew** ([flight 10](firmware/history/FLIGHT-10-LOG.md)): 26 minutes, two falls and two hits at the wall. **3.6.0 (F27, [chapter 9](#360-room-to-catch-itself-which-way-is-forward-the-law-in-every-arc-set-7-f27-not-flown)) answers both, simulated: the planned speed follows the room the wheel needs to catch the body, and the robot keeps its direction.** The figures below are from before both unless a line says FLOWN. What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
+the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): better than the old law in seven of the lab's eight pairs, no fall in eight runs. **On 2026-12-30 its later sets flew** ([flight 10](firmware/history/FLIGHT-10-LOG.md)): 26 minutes, two falls and two hits at the wall. **3.6.0 (F27, [chapter 9](#360-room-to-catch-itself-which-way-is-forward-the-law-in-every-arc-set-7-f27-flown-on-flight-11)) answers both: the planned speed follows the room the wheel needs to catch the body, and the robot keeps its direction. It flew the same evening ([flight 11](firmware/history/FLIGHT-11-LOG.md)): 43 minutes, no fall; its direction still moves.** The figures below are from before both unless a line says FLOWN. What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
 
 | | |
 |---|---|
@@ -556,7 +556,7 @@ only costs time). One degree of lean is 0.119 m/s². Within 9° and 0.56 m/s:
 These are the goals now; the 3.5 s and 0.5 s of F25 are gone (0.5 s was below what the model allows at 9°). With 15° of lean the limits are 3.12 and 0.56 s: more
 lean buys little on the leg and much on the stop. F25's "0.60 s" was the time until the wheel first stands after an order to go back, with the body still leaning.
 
-### 3.6.0: room to catch itself, which way is forward, the law in every arc (set 7, F27; not flown)
+### 3.6.0: room to catch itself, which way is forward, the law in every arc (set 7, F27; flown on flight 11)
 
 **Set 7 is set 6 with three differences, and it is the set after switch-on** ([CT-53, CT-54, CT-55, and CT-56 for a wall that is not there](firmware-spec/03-control.md), [F27's log](firmware/F27-LOG.md), `python algorithm/room.py`,
 `python algorithm/forward.py`). Sets 0 to 6 are 3.5.0's tick for tick. SIMULATED throughout; flight 11 is its first flight.
@@ -703,6 +703,12 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on the ot
   - **Rougher than flight 9**: jagged in 9 % of the standing seconds (3), and the old law took it back 27 times (3).
   - **The model**: its drive is slower still at speed (146 ms for 80; the wheel's speed a quarter of a second ahead 1.85 counts a tick for 2.71), a degree of turn at speed costs 0.55 and 0.38 units at 0.3 and 0.45 m/s (0.76, 0.50). In
     [`params-flight10.json`](../algorithm/params-flight10.json); no law uses them.
+- **FLOWN on the evening of 2026-12-30 with 3.6.0** ([the log](firmware/history/FLIGHT-11-LOG.md); `python algorithm/flight11.py`), 43 minutes, no fall:
+  - **Set 7's slalom arcs end within 4° of their order in 14 of 16, set 5's in 4 of 16**: a difference of 29 to 80 points. Held against the sum of the figure's orders it is not proven (12 against 8).
+  - **An arc that the plan cuts turns the rest of the figure**: what was cut is made up only when the drive is over. One hit at the wall came of that.
+  - **The guard takes a sprint for shaking**: in 11 of 11 fast legs forward the old law took the robot back, and the hard stops leant 3° for the 9 that were planned.
+  - **A degree of turn costs more to the right than to the left when it rolls** (0.70 for 0.42 units at 0.2 to 0.3 m/s): the pull. No plan uses that yet.
+  - **The numbers fitted to flights 9 and 10 predicted this flight** (1.66 counts a tick a quarter of a second ahead) and hardly moved in a new fit ([`params-flight11.json`](../algorithm/params-flight11.json)); no law uses them.
 - **Set 4 (3.3.0) bets more on the model than set 2**: it starts hard, runs its wheels closer to what they can do, and its guard is wider. On the three faces of the new model it falls less often than set 2; on the model before F23 it falls as often in flight 9's day
   (53 for 50 of 576 runs) and less often in random orders (4 for 14 of 100). Its margins are the weakest robot's of a map that is itself simulated: how fast the drive answers at 0.5 m/s had never been measured with a known push until flight 9 (above: slower than fitted).
 - **The gamble is what the model leaves out.** The drive's play is in it now and explains half of the robot's roughness (chapter 3); the other

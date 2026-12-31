@@ -1114,3 +1114,12 @@ and may learn from it; nothing for me to do. After a hit it says so, stops the f
   **Why a stop and not a stand**: the robot no longer knows its place, "come home" would drive on as if it did, and a robot that stands where it hit can only be moved by hand. The cost: it goes
   down once more than it had to; and a "wall" that the firmware only believed (3 in 192 simulated runs on an open floor before the firmware's CT-56, none after) ends a figure too.
 - Tried in `Flight11RehearsalTests` (the day's list, every run flown whole on the app's simulated robot, a wall 1.5 m ahead in the slalom, no hit rule for flight 10's patterns). Not flown.
+
+## 79. After flight 11: always from the rear centre, more lean, a way back (2026-12-30)
+
+The owner's words are in [the log](../firmware/history/FLIGHT-11-LOG.md#the-owners-words). Read so until the owner says otherwise:
+
+- **Every run starts from the rear centre** of the landing, and every pattern is sized from there. "Back right" and "middle" are no longer used for new patterns.
+- **More lean** is the first goal of the next firmware, within the stops there are (15° sideways, 20° front to back while it brakes). What holds it back is the guard, not a stop.
+- **The sound**: the drive motor's switching goes above hearing if the driver stays cool.
+- **Where it started**: [what was found and what is proposed](../research/RETURN-TO-START.md). Nothing is bought or built before the owner decides; a camera would need a new word on "no video".

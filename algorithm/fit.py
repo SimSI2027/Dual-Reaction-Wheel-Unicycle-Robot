@@ -5,6 +5,7 @@
     python algorithm/fit.py            # all stages (about two minutes), prints each and writes algorithm/params.json
     python algorithm/fit.py --check    # fits again and compares with params.json; exit status 1 if a number moved by more than 2 %
     python algorithm/fit.py --with-flight10   # flights 9 and 10 as well: params-flight10.json, fit-notes-flight10.json, in the same way
+    python algorithm/fit.py --with-flight11   # flights 9 to 11: params-flight11.json, fit-notes-flight11.json, in the same way
     python algorithm/fit.py --with-flight9    # the same with flight 9's recording too: writes params-flight9.json and fit-notes-flight9.json beside them. The law in
                                        # the firmware is computed from params.json and stays so until a clean-room session takes the new numbers over
 
@@ -625,8 +626,8 @@ def table(P: dict, n: dict) -> dict:
 
 
 if __name__ == "__main__":
-    later = next((n for n in (9, 10) if f"--with-flight{n}" in sys.argv), None)
-    data.WITH = {None: (), 9: data.FLIGHT_9, 10: data.FLIGHT_10}[later]
+    later = next((n for n in (9, 10, 11) if f"--with-flight{n}" in sys.argv), None)
+    data.WITH = {None: (), 9: data.FLIGHT_9, 10: data.FLIGHT_10, 11: data.FLIGHT_11}[later]
     P, notes = fit_all()
     if later:
         numbers = table(P, notes)

@@ -1,0 +1,268 @@
+{
+ "_about": "The model's numbers (algorithm/model.py). Written by algorithm/fit.py from the flown recordings of the tight belt (flights 6 to 11, every third run held out). source: measured = read off the robot or a recording directly; fitted = least squares on recordings; assumed = reasoned, not yet seen in data. Beside params.json, which the firmware's law is computed from; no law uses these yet.",
+ "w2": {
+  "value": 45.208815507529295,
+  "unit": "1/s2",
+  "source": "fitted",
+  "how": "stage A: 10 clean free falls after a stop, motors off (the half second in each end box)",
+  "spread": 0.8493052164570594
+ },
+ "c": {
+  "value": -5.340276032894773,
+  "unit": "deg/s2 per count a tick per second",
+  "source": "fitted",
+  "how": "stage E: the recorded drive wheel as the body's input, w2 fixed; the lab's 4 known pushes alone give -5.99",
+  "spread": 0.16479307682870056
+ },
+ "rr": {
+  "value": 55.57011417613416,
+  "unit": "deg/s2",
+  "source": "fitted",
+  "how": "stage E: the tyre's resistance to rolling (weakly seen: it lowers the error by 2 %)",
+  "spread": 4.152303688809764
+ },
+ "rr_reach": {
+  "value": 8.0,
+  "unit": "counts",
+  "source": "assumed",
+  "how": "rolling over which the resistance builds up; 3 to 20 counts fit alike"
+ },
+ "kv": {
+  "value": 0.010409517170612772,
+  "unit": "counts a tick per PWM",
+  "source": "fitted",
+  "how": "stage D: the drive's speed from its command, 200 rows a second"
+ },
+ "tau": {
+  "value": 0.14781543525906865,
+  "unit": "s",
+  "source": "fitted",
+  "how": "stage D: the drive motor's time constant under the robot's weight (believed 0.0146 until F23)"
+ },
+ "ta": {
+  "value": 0.0010306721762564353,
+  "unit": "s",
+  "source": "fitted",
+  "how": "stage D: the driver's and the current's lag"
+ },
+ "fc": {
+  "value": 32.73016921603427,
+  "unit": "counts a tick per second",
+  "source": "fitted",
+  "how": "stage D; the unpowered wheel coasts down by 80 (60 to 100): stage B, measured"
+ },
+ "fs": {
+  "value": 66.90127654632353,
+  "unit": "counts a tick per second",
+  "source": "measured",
+  "how": "950 PWM start a standing wheel (flight 6: 912 to 984), times kv / tau"
+ },
+ "u0": {
+  "value": 0.0,
+  "unit": "PWM",
+  "source": "assumed",
+  "how": "a dead zone of the driver: tried in stage D, not needed"
+ },
+ "kq": {
+  "value": 0.0,
+  "unit": "counts a tick per second per deg",
+  "source": "assumed",
+  "how": "the leaning body's load on the motor: tried in stage D, came out with the wrong sign (the law showing through), left out"
+ },
+ "coast": {
+  "value": 0.0,
+  "unit": "1/s",
+  "source": "measured",
+  "how": "motors off: no braking by speed, friction alone (stage B)"
+ },
+ "deg_per_count": {
+  "value": 23.099133782483154,
+  "unit": "deg/s per count a tick",
+  "source": "measured",
+  "how": "3117 counts a turn of the drive wheel (bench day 2)"
+ },
+ "w2r": {
+  "value": 61.657213367051035,
+  "unit": "1/s2",
+  "source": "fitted",
+  "how": "stage A: 10 clean free falls sideways, the wheels' own run-down taken as a known push",
+  "spread": 0.8556779223175772
+ },
+ "kr": {
+  "value": 0.7501232817456475,
+  "unit": "deg/s2 per unit/s2 of A - B",
+  "source": "fitted",
+  "how": "stage F: the lab's known pushes 0.750, the recorded wheels 0.739, the free falls 0.81; weighted",
+  "spread": 0.019060224329949513
+ },
+ "kz": {
+  "value": 2.5360026391526223,
+  "unit": "deg/s2 per unit/s2 of A + B",
+  "source": "fitted",
+  "how": "stage G: heading from the recorded wheels"
+ },
+ "kp": {
+  "value": 180.28593093782877,
+  "unit": "deg/s2 per deg",
+  "source": "fitted",
+  "how": "stage G: the tyre's patch as a spring about the vertical"
+ },
+ "zmax": {
+  "value": 0.9358686183684506,
+  "unit": "deg",
+  "source": "fitted",
+  "how": "stage G: the twist at which the patch slides; kp x zmax is the most it holds"
+ },
+ "lr": {
+  "value": 0.001581901826328036,
+  "unit": "m",
+  "source": "fitted",
+  "how": "stage G: rolling that lets a twist go (relaxation length)"
+ },
+ "dz": {
+  "value": 0.5817714633626083,
+  "unit": "1/s",
+  "source": "fitted",
+  "how": "stage G: what a sliding patch takes for each deg/s"
+ },
+ "camber": {
+  "value": 2.528021295474628,
+  "unit": "deg",
+  "source": "fitted",
+  "how": "stage G: how far the wheel leans to the left while the robot balances (the pull's cause; a weight on the left makes it smaller)"
+ },
+ "tw": {
+  "value": 0.015106386375395214,
+  "unit": "s",
+  "source": "fitted",
+  "how": "stage H: from an acceleration asked of the reaction wheels to the one that comes"
+ },
+ "acc_gain": {
+  "value": 0.8213895331631582,
+  "unit": "-",
+  "source": "fitted",
+  "how": "stage H: the share of an asked acceleration that comes"
+ },
+ "delay": {
+  "value": 0.0043,
+  "unit": "s",
+  "source": "measured",
+  "how": "the angle sensor's delay: firmware/scripts/delay_budget.py (expected; 6.0 ms at worst)"
+ },
+ "lagf": {
+  "value": 1.0,
+  "unit": "ticks",
+  "source": "fitted",
+  "how": "stage C: the reaction wheels' commands on their way"
+ },
+ "rise_a": {
+  "value": 105.3296082143079,
+  "unit": "PWM a tick",
+  "source": "fitted",
+  "how": "stage C: wheel A's driver"
+ },
+ "rise_b": {
+  "value": 102.25243717777671,
+  "unit": "PWM a tick",
+  "source": "fitted",
+  "how": "stage C: wheel B's driver"
+ },
+ "a_kw": {
+  "value": 1.0248575402401718,
+  "unit": "units/s2 per PWM",
+  "source": "fitted",
+  "how": "stage C: wheel A's motor, push (the data pack's form, its numbers refitted)"
+ },
+ "a_b": {
+  "value": 4.901791699501441,
+  "unit": "PWM per unit",
+  "source": "fitted",
+  "how": "stage C: wheel A's motor, what a speed needs (the data pack's form, its numbers refitted)"
+ },
+ "a_c0": {
+  "value": 158.10059208371618,
+  "unit": "PWM",
+  "source": "fitted",
+  "how": "stage C: wheel A's motor, dead band (the data pack's form, its numbers refitted)"
+ },
+ "a_kb": {
+  "value": 1.4167130472561489,
+  "unit": "units/s2 per PWM",
+  "source": "fitted",
+  "how": "stage C: wheel A's motor, braking (the data pack's form, its numbers refitted)"
+ },
+ "a_cb": {
+  "value": 102.31741462742366,
+  "unit": "PWM",
+  "source": "fitted",
+  "how": "stage C: wheel A's motor, braking's dead band (the data pack's form, its numbers refitted)"
+ },
+ "a_f": {
+  "value": 39.849440767105364,
+  "unit": "units/s2",
+  "source": "fitted",
+  "how": "stage C: wheel A's motor, friction, driver on (the data pack's form, its numbers refitted)"
+ },
+ "a_f0": {
+  "value": 43.88332910540182,
+  "unit": "units/s2",
+  "source": "measured",
+  "how": "stage B: wheel A running down with the driver off",
+  "spread": 22.295527191207963
+ },
+ "a_f1": {
+  "value": -0.1108668836445638,
+  "unit": "1/s",
+  "source": "measured",
+  "how": "stage B: ... and its part by speed"
+ },
+ "b_kw": {
+  "value": 0.9066910334443014,
+  "unit": "units/s2 per PWM",
+  "source": "fitted",
+  "how": "stage C: wheel B's motor, push (the data pack's form, its numbers refitted)"
+ },
+ "b_b": {
+  "value": 4.6874057572423,
+  "unit": "PWM per unit",
+  "source": "fitted",
+  "how": "stage C: wheel B's motor, what a speed needs (the data pack's form, its numbers refitted)"
+ },
+ "b_c0": {
+  "value": 151.79391940786235,
+  "unit": "PWM",
+  "source": "fitted",
+  "how": "stage C: wheel B's motor, dead band (the data pack's form, its numbers refitted)"
+ },
+ "b_kb": {
+  "value": 1.887886401060085,
+  "unit": "units/s2 per PWM",
+  "source": "fitted",
+  "how": "stage C: wheel B's motor, braking (the data pack's form, its numbers refitted)"
+ },
+ "b_cb": {
+  "value": 122.82730439699904,
+  "unit": "PWM",
+  "source": "fitted",
+  "how": "stage C: wheel B's motor, braking's dead band (the data pack's form, its numbers refitted)"
+ },
+ "b_f": {
+  "value": 12.973545264911547,
+  "unit": "units/s2",
+  "source": "fitted",
+  "how": "stage C: wheel B's motor, friction, driver on (the data pack's form, its numbers refitted)"
+ },
+ "b_f0": {
+  "value": 8.494534770762034,
+  "unit": "units/s2",
+  "source": "measured",
+  "how": "stage B: wheel B running down with the driver off",
+  "spread": 19.019346347855933
+ },
+ "b_f1": {
+  "value": 0.07060047789769351,
+  "unit": "1/s",
+  "source": "measured",
+  "how": "stage B: ... and its part by speed"
+ }
+}

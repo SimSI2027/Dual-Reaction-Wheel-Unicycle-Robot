@@ -27,7 +27,7 @@
 
 ## Open firmware for the Dual-Reaction-Wheel Unicycle Robot
 
-- **[The algorithm](ALGORITHM.md)** (flown since flight 9; 3.5.0 on flight 10; 3.6.0, the room to catch itself, built and not flown): one law computed from a model of the robot, for a student: axes, equations, derivation, limits, objections; its proof is one command, `python scripts/verify_algorithm.py`
+- **[The algorithm](ALGORITHM.md)** (flown since flight 9; 3.5.0 on flight 10; 3.6.0, the room to catch itself, on flight 11): one law computed from a model of the robot, for a student: axes, equations, derivation, limits, objections; its proof is one command, `python scripts/verify_algorithm.py`
 - **[Check it yourself](VERIFY.md)**: for outside testers: what to install, what each line proves, how to try to break it, how to report a fault
 - [Specification](firmware-spec/README.md): hardware map, protocol, control, safety rules with acceptance tests, timing, storage, update bootloader
 - [Clean-room rules](firmware-spec/CLEANROOM.md) for the session that implements it
@@ -57,6 +57,7 @@
 
 - [Methodology](research/methodology.md): how the robots were reverse-engineered
 - [Where an algorithm can start](research/ALGORITHM-START.md): the data, the numbers, the scores and the choices for tuning by algorithm instead of by hand
+- [How it can know where it started](research/RETURN-TO-START.md): what is wrong in numbers, how small drones do it with open source, what is proposed
 - [Findings](research/findings.md): dated observations of the bike
 - [Unicycle test-data pack](research/data-pack/README.md): 30 recorded runs, the plant model, scripts for every table and figure
 - [Ghidra scripts](research/ghidra) for raw STM32F103 images

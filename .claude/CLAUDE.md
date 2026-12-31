@@ -282,7 +282,7 @@ are about the bike; for the unicycle:
   set 6 beats it in the slalom and the curves and falls more often in the fast eight. Sets 0 to 5 are 3.4.0's tick for tick; none was removed. Every stop is as it was; the app's limits are 3.4.0's.
   **Flight 10's patterns are made for 3.5.0** (`docs/firmware/FLIGHT-10.md`, `TestPattern.Flight10Day`): runs A and C as in F25, under set 5; run B with set 5, 6, 6 and 5 the slalom, tight
   curves and the eight, each block said with its set; under the rules of every flight pattern and of a run in blocks. Flight 10 is flown with 3.5.0 or later.
-- **Open firmware 3.6.0, room to catch itself, and flight 11** (the owner's order F27, 2026-12-30; built in F27, not on the robot until flight 11 writes it; `docs/firmware/F27-LOG.md`).
+- **Open firmware 3.6.0, room to catch itself, and flight 11** (the owner's order F27, 2026-12-30; built in F27, on the robot since flight 11; `docs/firmware/F27-LOG.md`).
   His approval, word for word: "the drive's command may go up to 7,000 of 7,200, ONLY to catch a fall, never for a planned speed. All stops keep their meaning and their times; the stop for a
   drive at its limit follows the new limit." "New behaviour is a new set 7; sets 1, 4, 5 and 6 stay tick for tick. Sets 0, 2 and 3 may go for room." And of the heading: "The app reports the
   yardstick at every start and may learn from it; nothing for me to do. After a hit it says so, stops the figure and does not drive on as if it knew its place."
@@ -345,8 +345,10 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 3.5.0** (written on flight 10, 2026-12-30; before it 3.3.0, flight 9, 3.1.1, flight 8, 3.0.0, flight 7, 2.9.4, flight 6, 2.9.2, flight 5, 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
+- **The robot's firmware is the open 3.6.0** (written on flight 11, 2026-12-30; before it 3.5.0, flight 10, 3.3.0, flight 9, 3.1.1, flight 8, 3.0.0, flight 7, 2.9.4, flight 6, 2.9.2, flight 5, 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
   needs the owner's approval on the day: from F7 on the one typed sentence that approves the flight day and everything in its plan.
+- **Every run starts from the rear centre** (the owner after flight 11, 2026-12-30: "in the future, we will always start from the rear center. move will be made based on that starting point"): every flight plan and pattern is sized from there. And: "we need to lean, lean, and more leaning"; the motors' sound
+  "sounds bad". The stops for the lean stay as they are until the owner names other numbers.
 - **The owner's stop at the robot is Space on a wireless keyboard** (owner, 2026-12-23); there is no game controller. Plans and checklists say Space, never a controller's button.
 - **Runs are made without the USB cable** (owner, 2026-12-21: the cable causes most of the twist). USB is plugged in only to write firmware; the plug is changed only with the switch off,
   and it is out before any start. What a run needs is recorded over Bluetooth. **The balance point is a fixed property of the robot**: the stored value is used, the app never forgets it, and

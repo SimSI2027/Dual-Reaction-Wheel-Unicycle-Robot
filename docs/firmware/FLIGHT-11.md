@@ -1,7 +1,9 @@
 # Flight 11: open firmware 3.6.0: three long runs under set 7
 
+**Flown on 2026-12-30: [the log](history/FLIGHT-11-LOG.md).** What follows is the plan as it was before.
+
 The owner's order F27 (2026-12-30), made in [F27](F27-LOG.md); what the firmware does: [CONTROL.md](CONTROL.md#360-room-to-catch-itself-f27) and
-[the algorithm, 3.6.0](../ALGORITHM.md#360-room-to-catch-itself-which-way-is-forward-the-law-in-every-arc-set-7-f27-not-flown). One page; the evening is: write and fly.
+[the algorithm, 3.6.0](../ALGORITHM.md#360-room-to-catch-itself-which-way-is-forward-the-law-in-every-arc-set-7-f27-flown-on-flight-11). One page; the evening is: write and fly.
 No Space test, no ritual, no video, no tape, nothing told by hand. The tension wheel stays. One sentence approves the day, the write of 3.6.0 and every run below; typed
 once to the session and once in the app:
 
