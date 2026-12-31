@@ -193,7 +193,7 @@ def flight12(held: tuple[int, int] = (0, 0)) -> dict:
                                  *block("hard stops", 1, 3, SET, {"pwm": 20}, *[x for _ in range(3) for x in (*STOP_12, *HOME)]), *block("the long lean", 1, 3, SET, *LONG_12, *HOME, *LONG_12),
                                  *block("the slalom", 2, 3, SET, *SLALOM_L, *SLALOM_L), *block("tight curves", 2, 3, SET, *CURVES_12, *mirror(CURVES_12)), *block("turns on the spot", 3, 1, SET, *SPOT),
                                  *block("circles to the left", 1, 3, SET, *CIRCLES_12), *block("circles to the right", 1, 3, SET, *CIRCLES_12_R),
-                                 *block("the spiral", 1, 3, SET, *SPIRAL_12, {"turn": -90}, {"dist": 4}, {"turn": 90}, *mirror(SPIRAL_12)), {"stand": 1}],   # (the second one reaches 75 cm to the left, 94 at worst: a step to the right first)
+                                 *block("the spiral", 1, 3, SET, {"turn": 90}, {"dist": 4}, {"turn": -90}, *SPIRAL_12, {"turn": -90}, {"dist": 4}, {"turn": 90}, *mirror(SPIRAL_12)), {"stand": 1}],   # (each reaches 70 to 100 cm to its side on 64 other robots: a step of 21 cm the other way first; the second attack)
         "B: the limit run": [{"stand": 2}, *[x for rungs in LADDERS.values() for _, steps in rungs for x in steps], {"stand": 1}],
         "C: the free ride": [{"stand": 2}, *[x for k in range(2) for x in (*block("the ride", 2, 3, SET, *told(limits, RIDE_12 if k % 2 == 0 else mirror(RIDE_12))),
                                                                               *(block("turns on the spot", 3, 1, SET, *SPOT) if k < 1 else []))], {"stand": 1}],

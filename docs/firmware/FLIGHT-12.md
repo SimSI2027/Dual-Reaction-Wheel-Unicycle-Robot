@@ -29,7 +29,7 @@ its next block: stand the robot up at the starting place and let go.** Space, Es
 
 | Run | Its blocks, in order | Simulated on two judges |
 |---|---|---|
-| **A, the best of set 8** | the sound at 20 kHz, then at 10 (two legs of 83 cm there and back each); hard stops (three, from full speed); the long lean (full speed back, one order: forward; twice); the slalom (twice); tight curves (20 and 15 cm, to the left, then to the right); turns on the spot; circles to the left (20 and 15 cm); circles to the right; the spiral (two circles of 20 cm on end, speeding up, each way). **Every circle and spiral begins 83 cm ahead with a half turn on the spot the other way**, which winds the reaction wheels for it (below): the robot then faces the start and comes round towards it | 8.4 minutes on both (9 in 10 within 9.4 and 9.6); score 92 and 91 of 100; whole 32 and 31 of 32; 78 s above 0.3 m/s, top 0.59 m/s; leans 11.8° sideways and 12.1° front to back in the middle robot |
+| **A, the best of set 8** | the sound at 20 kHz, then at 10 (two legs of 83 cm there and back each); hard stops (three, from full speed); the long lean (full speed back, one order: forward; twice); the slalom (twice); tight curves (20 and 15 cm, to the left, then to the right); turns on the spot; circles to the left (20 and 15 cm); circles to the right; the spiral (two circles of 20 cm on end, speeding up, each way, each after a step of 21 cm to the other side). **Every circle and spiral begins 83 cm ahead with a half turn on the spot the other way**, which winds the reaction wheels for it (below): the robot then faces the start and comes round towards it | 8.5 and 8.6 minutes (9 in 10 within 9.3 and 9.7; the longest of 96 robots 11 minutes); score 92 and 91 of 100; **whole about nine times in ten** (32 and 31 of these 32 robots, 55 and 54 of 64 others); 78 s above 0.3 m/s, top 0.59 m/s; leans 11.8° sideways and 12.1° front to back in the middle robot |
 | **B, the limit run** | six ladders, each rung harder than the one before (the table below). Under the limit run's frame: the robot's lean stop at 30° front to back and 25° sideways, the app's behind it, the plan free to use 7,000 of the command. **A ladder ends once it broke off twice; twelve break-offs end the run** | about 10 minutes of orders if nothing broke off; of 26 rungs about 9 break off (6 to 12) |
 | **C, the free ride** | the ride (a leg there and back, the slalom, a full turn on the spot and a circle the other way, a hard stop, the long lean), turns on the spot, the ride again: **leaning by 80 % of what run B held for sure** (below); flown again until the battery no longer arms | 4.8 and 5.0 minutes; score 90 and 88; whole 31 and 30 of 32; top 0.61 m/s; leans 12.7° front to back and 8.2° sideways (held: 14 and 10°, so 11 and 8) |
 
@@ -69,11 +69,13 @@ worst of 32 in brackets):
 | tight curves | 42 (53) | 4 (12) | 43 (48) | 50 (53) |
 | circles to the left | 95 (107) | 4 (12) | 27 (47) | 51 (53) |
 | circles to the right | 94 (121) | 4 (10) | 47 (68) | 22 (24) |
-| the spiral | 118 (125) | 5 (11) | 55 (64) | 55 (67) |
+| the spiral | 118 (128) | 6 (11) | 54 (60) | 50 (75) |
 | run C: the ride | 280 (290) | 8 (13) | 48 (62) | 48 (63) |
 
 Every block is inside the landing for nine robots in ten. **The worst simulated robots are not** (a long lean that swerved 1.7 m to the left, a
-circle 68 cm, a spiral 67 cm): a wall ends such a figure, as on flight 11. **A circle that begins with its half turn lies on the side it turns away from**: the robot
+circle 68 cm, a spiral 75 cm): a wall ends such a figure, as on flight 11. **The spiral is the tightest fit**: on 64 other robots (the second attack) it stays within 57 cm to the
+left and 44 to the right for nine in ten, the worst at 82 and 72, and its track crosses the wall's line in 4 runs of 58 with flight 10's drive and 1 of 58 with flight 11's; without its step
+to the other side first it did so in one run in seven. **A circle that begins with its half turn lies on the side it turns away from**: the robot
 faces the start as it begins, so a circle to the left lies to the right of the middle. **Run B's rungs may leave the landing: that is what a limit run is.** The hard stops and the long lean run down the middle and
 end 65 cm and more short of the wall ahead (the stops 1.5 m ahead of the start, the long lean 2.5 m), and a stop's rung comes back to within 18 cm behind the
 start, the wall half a metre behind it (it begins 62 cm ahead for that; without, simulated, it rolled 60 to 84 cm back); the circles' rungs stay within 54 cm of the middle to either side and 1.2 m ahead (simulated, the worst of 16).
@@ -112,6 +114,7 @@ From the simulations above, taken down by what flight 11 flew of what was simula
 | **Full circles that come round within 10°** (run A's four, the five rungs, the ride's two) | 6 of 11 (3 to 9) | two in three; one in four without the half turn first |
 | **Held, the catch** on the spot | 5° (4 to 7); ended by the reaction wheels' stop | 5 to 7° |
 | **Break-offs in run B** | 9 (6 to 12) | 9 |
+| **Run A whole** (no block broke off) | 2 in 3 sure | 9 runs in 10 (172 of 192, on 96 robots) |
 | **Falls in run A** | 1 (0 to 3) | none in 32 and 1 in 32 runs |
 | The old law took it back, run A | once (0 to 4) | 0.0 to 0.1 times |
 | Jagged standing | 6 % (3 to 10) | 2 to 3 % |
@@ -122,8 +125,9 @@ From the simulations above, taken down by what flight 11 flew of what was simula
 
 ## What is a gamble
 
-- **Set 8 has not flown, and with flight 10's numbers it falls more often in arcs than set 7** (simulated: 2 falls in 192 slaloms, curves, eights and circles
-  where set 7 had none; with flight 11's numbers none under either). The cause is the slow drive's overshoot at a start; set 8 starts harder. `67 01 07` is set 7.
+- **Set 8 has not flown, and simulated it still falls in arcs where set 7 does not**: once in 384 slaloms, curves, eights and circles on the PC it was made on,
+  twice on GitHub's, where set 7 had none (2 for 0 with flight 10's numbers before the guard waited for twelve half swings). Set 8 starts harder, and a slow
+  drive overshoots at a start. `67 01 07` is set 7.
 - **20 kHz was never on the robot.** The driver is sold for up to 25 kHz; twice the switching is more heat in it, and the PWM at which the motor begins to move may
   be another. The firmware learns its drive again in flight, as after every switch-on; if the robot stands rougher at 20 than at 10 in run A's first two blocks,
   say so, and `6B 00 0A` (the app's second block does it) is 10 kHz again without a write.
@@ -134,10 +138,16 @@ From the simulations above, taken down by what flight 11 flew of what was simula
   192 slaloms, which proves nothing either way.
 - **Motor heat is not modelled**; run B's hard stops ask for the full command for tenths of a second, twenty times.
 - **Forward still goes to the left in motion** (flight 11: 1 to 4° a minute); the yardstick is said at every start as on flight 11.
-- 1,256 bytes are free in the slot, and the longest tick is 2.81 ms (the one in which an arc is ordered at speed; a tick of a sprint 2.67); its limit was 2.6 and is 2.9 from 3.7.0 on ([BUDGET.md](BUDGET.md), decisions 80 and 81): the stop
+- 1,224 bytes are free in the slot, and the longest tick is 2.81 ms (the one in which an arc is ordered at speed; a tick of a sprint 2.67); its limit was 2.6 and is 2.9 from 3.7.0 on ([BUDGET.md](BUDGET.md), decisions 80 and 81): the stop
   for a late tick (SF-9) is at 4.0 ms three times in a row, as ever.
-- **Two agents attacked the law, the stops, the frames and this plan** ([what they proved and what was mended](F28-LOG.md#11-the-gate-two-attacks-and-what-was-mended)).
+- **Two agents attacked the law, the stops, the frames and this plan, twice** ([the gate](F28-LOG.md#11-the-gate-two-attacks-and-what-was-mended), [the second attack](F28-LOG.md#16-the-second-attack-e-and-what-was-mended)).
   Not mended: a circle before a hard stop leaves the wheels wound for it; a drive 20 % weaker loses set 8 more often than set 7.
+- **Lifted while it balances, set 8 keeps its motors on longer than set 7** (the second attack, [F28's log, section 16](F28-LOG.md#16-the-second-attack-e-and-what-was-mended)):
+  the rule for a drive wheel without hold waits while the body falls, so that a shove can be caught, and hands that swing the robot look like a fall. Simulated,
+  lifted and swung: off after 0.8 to 1.3 s in the middle and 5.4 at most, by the wheel-speed stops or the lean stop, where set 7 needs 0.2 and 0.8; held still
+  it is off as fast as ever. **Space before it is lifted.**
+- **A hard shove front to back is caught over 0.8 m of floor** (1.1 at most), turning 15°: at the rear centre a shove backwards ends in the wall behind. No run
+  shoves it front to back.
 - **The wheels' purse is planned by this plan, not by the firmware** ([F28's log, section 15](F28-LOG.md#15-turns-on-the-spot-and-full-circles-part-d-the-purse-is-planned-in-the-flights-plan)): a full circle
   costs 60 to 200 units of A + B and the wheels have 160 to 170; a half turn the other way first winds them about 100 to the far side. Simulated, two circles in
   three then come round, one in four without. A half turn takes 3 s in the middle and up to 10.
@@ -152,7 +162,8 @@ From the simulations above, taken down by what flight 11 flew of what was simula
 > behind, facing the same way every time); run A is the best it can do and begins with the same two legs at 20 and at 10 kHz, **ask him afterwards which sounded better**; every circle begins 83 cm ahead
 > with a half turn on the spot the other way, which is meant;
 > **run B is the limit run: it is meant to fall**, each ladder gets harder until it broke off twice, twelve falls end the run, and after each fall he only stands it up at the
-> start; run C rides at 80 % of what B held for sure (12° at most), round after round. In run B a figure may leave the landing: nothing fragile near the walls. Ask nothing between runs. To end the
+> start; run C rides at 80 % of what B held for sure (12° at most), round after round. In run B a figure may leave the landing: nothing fragile near the walls. Ask nothing between runs. **Space before he lifts a robot that
+> balances** (lifted and swung, set 8 keeps its motors on for a second or more). To end the
 > day early: "End the flight", which also disarms; in doubt the emergency stop first. Afterwards: the black boxes, the export, `flight_report.py`; then **the map** (`python firmware/scripts/lean_map.py <recording>` makes its tables): for every
 > rung of run B whether it was whole, the largest lean front to back and sideways and the top speed in it, and what ended it (the stop's reason: 1 the lean, 3 a reaction
 > wheel, 5 or 21 the drive wheel, 6 the drive at its limit); what each ladder held as the app said it; from run A the hard stops (seconds from the order to standing, the lean)

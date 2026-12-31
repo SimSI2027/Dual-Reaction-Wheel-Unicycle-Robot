@@ -1160,14 +1160,20 @@ Decided here, his to take back; the numbers are in [F28's log](../firmware/F28-L
 
 - **SF-21 waits in a catch, under set 8 only**: the catch map showed that the rule for a drive wheel without hold ended catches that physics allows (a shove of
   118 deg/s standing where 202 can be caught). It waits while the body falls off its plan (6.6 /s times the lean plus the rate, 40 deg/s or more) and for at most
-  half a second in a row. A lifted or grabbed robot does not fall off a plan, and is stopped as before; SF-21 is not sacred (the owner, F9). The other sets have
+  half a second of falling in all (a purse that two seconds without a fall fill: the second attack proved that "in a row" never ended for a robot held softly
+  and swung to and fro). A robot lifted or clamped and held still does not fall off a plan, and is stopped as before. **The price**: one swung to and
+  fro in the hands is stopped later, and by the wheel-speed stops or the lean stop, not by this rule (simulated: lifted, after 0.8 to 1.3 s in the middle,
+  3.6 at most in 32 robots and 5.4 in 1,200 runs, where set 7 needs 0.2 and 0.8; held softly on the floor 2 to 2.6 s for 1 to 1.6). No shorter wait bought
+  it back (0.1 and 0.2 s: the same), so it is the wait or the catch. Taken, because every such robot is still switched off by a stop that waits for
+  nothing, the catch is the order ("lean hard and counter with acceleration"), and nobody lifts a robot that balances: Space comes first. `67 01 07` is the
+  rule as it was, without a write. For F29: tell a wheel in the air from a shove by how fast the wheel answers its command. SF-21 is not sacred (the owner, F9). The other sets have
   the rule as it was.
 - **The guard hands the robot to the old law after twelve half swings, not six.** Of 58 take-backs in 128 simulated runs of flight 12 none was needed (123 runs
   whole without any guard for 122 with it), and three were followed by a fall that did not happen without them. With twelve, 6 take-backs are left, each in a curve
   at speed with the drive's command at its limit. On the model before, the pessimist's, it makes no difference that 64 robots could show (6 and 7 falls in 64
   short drives; set 7, which flew flight 11 without a fall, 11); that the proof's check there had passed was the luck of its 16 robots, and it is a known fail now, with 64.
 - **Flight 12's circles begin with a half turn the other way**, in the plan and in the app's patterns, with frames the app had: the wheels' purse is planned by
-  the plan, not by the firmware (1,256 bytes are free). Two simulated circles in three come round, for one in four.
+  the plan, not by the firmware (1,224 bytes are free). Two simulated circles in three come round, for one in four.
 - **The tick's limit is 2.9 ms.** The budget had timed each set on one simulated robot; when the guard's change moved that robot's path, the tick in which an arc
   is ordered at speed showed 2.76 ms, and on other robots up to 2.81. The budget now flies three robots a set and takes the longest. Nothing in the firmware
   made the tick longer; the first number was one sample. SF-9 (4.0 ms three times in a row) is unchanged.

@@ -1122,7 +1122,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         .. Block10("hard stops", 1, 3, Lean, [Pwm(20), .. Stop12, .. Home10, .. Stop12, .. Home10, .. Stop12, .. Home10]), .. Block10("the long lean", 1, 3, Lean, [.. Long12, .. Home10, .. Long12]),
         .. Block10("the slalom", 2, 3, Lean, [.. Slalom11, .. Slalom11]), .. Block10("tight curves", 2, 3, Lean, [.. Curves12, .. Mirror(Curves12)]), .. Block10("turns on the spot", 3, 1, Lean, Spot10),
         .. Block10("circles to the left", 1, 3, Lean, Circles12), .. Block10("circles to the right", 1, 3, Lean, Circles12Right),
-        .. Block10("the spiral", 1, 3, Lean, [.. Spiral12, Turn(-90), Way(4), Turn(90), .. Mirror(Spiral12)]), Stand(1), // (the second one reaches 75 cm to the left, simulated: a step to the right first)
+        .. Block10("the spiral", 1, 3, Lean, [Turn(90), Way(4), Turn(-90), .. Spiral12, Turn(-90), Way(4), Turn(90), .. Mirror(Spiral12)]), Stand(1), // (each reaches 70 to 100 cm to its side, simulated: a step of 21 cm the other way first)
     ]);
 
     /// <summary>

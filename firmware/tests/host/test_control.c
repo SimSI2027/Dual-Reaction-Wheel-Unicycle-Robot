@@ -812,6 +812,27 @@ static void f28_fall_waits(void)
     CHECK_EQ(swept_ticks(8, 80.0f, 40), 40);                          /* a fall: the rule waits from its first tick ... */
     CHECK_EQ(swept_ticks(8, -80.0f, 40), 40);                         /* ... either way ... */
     CHECK_EQ(swept_ticks(8, 80.0f, 300), 100 + 60 - 1);               /* ... for half a second in a row and 0.3 s more, and then no longer */
+    /* The second attack: a body swung to and fro in soft hands falls, pauses for a moment and falls again. The wait is a purse, not ticks in a row: it is
+       spent after about a second, however the falling is cut up, and a second of rest fills it again. */
+    upright(); settings_init(); control_init();
+    fresh();
+    CHECK(control_hold_choose(8));
+    motors(MODE_RUNNING);
+    rolls(400);
+    int swept = 0;
+    for (int k = 0; k < 2000; k++) {                                  /* ten seconds: 0.15 s falling, 0.05 s not */
+        att.pitch_rate = k % 40 < 30 ? (k % 80 < 40 ? 80.0f : -80.0f) : 0.0f;
+        roll_tick();
+        swept += out.swept ? 1 : 0;
+    }
+    CHECK(swept >= 100 && swept <= 300);                              /* (ticks in a row: all 2000) */
+    att.pitch_rate = 0.0f;
+    rolls(300);                                                       /* at rest the purse fills ... */
+    swept = 0;
+    att.pitch_rate = 80.0f;
+    for (int k = 0; k < 40; k++) { roll_tick(); swept += out.swept ? 1 : 0; }
+    att.pitch_rate = 0.0f;
+    CHECK_EQ(swept, 40);                                              /* ... and the next catch has its wait */
 }
 
 /* 3.7.0, the gate after part 4: a limit run ended only with 69 00 00 and with the run. Now "come home", another set, the stick and the link's hold end it too; its

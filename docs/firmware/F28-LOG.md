@@ -22,7 +22,7 @@ less front to back; in arcs it leans half as much again and falls as seldom with
 Sets 2, 3, 4 and 6, the lab's programs 1, 3 and 4 and command `68` left the firmware (PR-36). Sets 0 and 1 stay: the old law is what the guard gives the robot
 to. **Sets 5 and 7 are 3.6.0's tick for tick** (`python algorithm/live/same.py`: 24 runs, 143,222 ticks, 28 values each, every one the same).
 
-- **Flash**: 3.7.0 with set 8, its three frames and the gate's mends has 110,872 bytes of 112,128 (with SF-21's wait, section 13); 3.6.0 had 112,076. **1,256 bytes are free** (52 before). The
+- **Flash**: 3.7.0 with set 8, its three frames and the gate's mends has 110,904 bytes of 112,128 (with SF-21's wait, section 13, and its purse, section 16); 3.6.0 had 112,076. **1,224 bytes are free** (52 before). The
   owner's "4 kB first" was freed and most of it spent again on set 8.
 - **Time: the 0.2 ms were not freed, and the tick got longer.** Measured on the emulated chip over a sprint with an arc, a slalom and a hard stop, the longest tick
   is **2.81 ms under set 8** and 2.63 under set 7 (3.6.0: 2.59). A tick of a sprint with an arc takes about 2.67 ms under set 8; the longest is the one tick in
@@ -161,6 +161,10 @@ sideways), every block inside the landing for nine robots in ten; a stop's rung 
   the same sources: "set 8 falls no more often than set 7" in 192 runs of a leg, a hard stop, the long lean and standing read 4 -> 1 on this PC and 0 -> 1
   there (another compiler, another library of sines: a run at its limit ends otherwise). The check now lets set 8 fall in one run in a hundred where set 7
   fell in none, and says so.
+- **After the second attack** (section 16: the wait's purse, 32 bytes) everything ran once more on the final sources: the host tests, sets 5 and 7 tick for tick
+  against 3.6.0, the budget (the longest tick 2.81 ms as before), the delay proof, the image (148,260 bytes; the sum is in the ledger), the catch map (the
+  same to the last number), the proof's three parts (44 pass, 5 known fails), run A, the ladders and run C (the same but for the spiral's block), and the
+  quick suite: PASS in 10.2 minutes.
 
 ## 9. Why forward drifts (part 6)
 
@@ -282,10 +286,10 @@ and `python algorithm/live/catch.py` (the firmware's own code); four checks in t
   program says 260. Let go still, a law can catch the robot from 28° front to back (with the stop at 30°), from 13° sideways, from 16.5° sideways at 0.5 m/s.
 - **Found by the map: SF-21 ended every catch of a shove from 120 °/s on**, 0.13 s in, at 2 to 6° of lean: a shoved body tips while its wheel runs after it,
   which is what the rule for a wheel without hold looks for. **Mended in 3.7.0** (the owner, F9: SF-21 is not sacred): under set 8 the rule waits while the
-  body falls off its plan (6.6 /s times the lean plus the rate, both against the plan, 40 °/s or more), half a second in a row at most
-  ([SF-21](../firmware-spec/04-safety.md)). Standing, the catch went from 113 to 202 °/s. 200 lifted and 200 grabbed simulated robots are stopped the same to
-  the tick with and without the wait; flight 12's runs A and C and its ladders are the same but for one robot in one rung; sets 5 and 7 are 3.6.0's tick for
-  tick. 196 bytes.
+  body falls off its plan (6.6 /s times the lean plus the rate, both against the plan, 40 °/s or more), for half a second of falling (a purse since the
+  second attack, section 16; first "in a row") ([SF-21](../firmware-spec/04-safety.md)). Standing, the catch went from 113 to 202 °/s. 200 lifted and 200
+  clamped simulated robots, held still, are stopped the same to the tick with and without the wait (swung to and fro they are not: section 16); flight 12's runs A and C and its ladders are the same but for one robot in one rung; sets 5 and 7 are 3.6.0's tick for
+  tick. 196 bytes, and 32 for the purse.
 - **What ends a catch now** (for F29, with these numbers): front to back SF-5's hundred ticks (the law comes back from a catch gently and the wheel is still
   above 52 counts a tick when the clock runs out; the program brakes it at once by leaning the body back hard), and a hard shove against the roll is taken for
   a wall (the command is held at 2,000 to 2,500 PWM where 7,000 are needed). Sideways the wheels are asked for no more from 115 units on, 15 below the stop,
@@ -338,11 +342,77 @@ Every take-back (note 25) of flight 12's simulated runs A and C was listed with 
   frames the app had. With it and the guard of section 14, simulated on both drives: **run A whole 32 and 31 of 32 (31 and 28), run C 31 and 30 (32 and 30); the
   tightest circle of 12 cm falls in none of 32 (in 3); in the circles it leans 11.8° in the middle robot (9.8)**; the ride stays within 63 cm of the middle
   (79).
-- **Not in the firmware** (1,256 bytes are free, and nothing there is proven): winding at the order without turning the body, about three seconds standing (the
+- **Not in the firmware** (1,224 bytes are free, and nothing there is proven): winding at the order without turning the body, about three seconds standing (the
   let-down that makes a drive's wheels ready runs either way: `turn_ready_at`); a full turn on the spot as one planned movement. F29's, with these numbers.
+
+## 16. The second attack (E), and what was mended
+
+The owner: "the same two agents may attack once more, one attack each." They read and simulated and changed no file. Everything here is SIMULATED.
+
+**Both proved the same thing from two sides: under set 8, hands that swing the robot are not seen in time.** SF-21's wait (section 13) was counted as ticks
+in a row (100 at most), and a single tick without a fall began it anew; a body swung to and fro passes through "no fall" twice a swing.
+
+*On the floor, held softly and swung front to back for 5 s* (the law's attacker; the model before, the one with hands; 16 robots; hands of 2 Hz with a degree of
+play). Seconds until the motors are off, in the middle (at most):
+
+| Swung | set 7 | set 8 with the wait as first built | set 8 with the purse |
+|---|---|---|---|
+| 8° at 1 Hz | 0.95 (1.43), all by SF-21 | 5.75 (7.71); 5 of 16 still on after 8 s; none by SF-21 | **1.93 (2.46), all 16 by SF-21** |
+| 10° at 0.7 Hz | 1.59 (7.45) | 4.89 (7.24); 6 of 16 still on | **2.58 (4.75), all 16 by SF-21** |
+| 8° at 2 Hz | 0.91, 15 of 16 by SF-21 | 0.97: 12 end at the lean stop, tipped 17°; 3 still on after 8 s | the same as first built |
+
+*Lifted and swung* (the plan's attacker; the fault campaign's world, hands that give way; 32 robots):
+
+| Swung | set 7 (and set 8 without the wait: the same) | set 8 with the wait as first built | set 8 with the purse |
+|---|---|---|---|
+| 6° at 1 Hz | 0.22 (0.76) | 1.68 (6.11); 17 of 32 ended only by the reaction wheels' stop | **1.27 (1.71)** |
+| 6° at 1.5 Hz | 0.22 (0.77) | 0.79 (4.05) | 0.79 (3.57) |
+| 4° at 2.5 Hz, firm hands | 0.18 (0.73) | 0.74 (2.55) | 0.74 (2.55) |
+| on the floor, held by its top, rocked 6° at 1.5 Hz | 1.07 (3.68) | 2.32 (5.14) | 2.04 (3.87) |
+
+- **Mended: the wait is a purse** (SF-21's clause, `control.c`): a tick in which the body falls takes two from it, every second other tick gives one back, it
+  holds half a second of falling, and two seconds without a fall fill it. One catch has its half second as before (the shoves of section 13 are caught cell
+  for cell as before, on both drives, by both attackers' counts; flight 12's figures are the same); a body that keeps falling to and fro has spent it after
+  about a second. A host test flies a fall cut into pieces for ten seconds.
+- **Not mended, and the price of the catch: lifted and swung, set 8's motors stay on for a second or more where set 7's are off in 0.2 s.** While the rule
+  waits, a wheel in the air reaches its top speed, and the rule sees only a change of the wheel's speed (fading in 0.2 s): afterwards it has nothing left to
+  see. The wheel-speed stops and the lean stop, which wait for nothing, end it: of 1,200 simulated runs (75 swings of 3 to 8° at 0.7 to 3 Hz, 16 robots) every
+  one was stopped, the last after 5.4 s (6.6 as first built). A wait of 0.1 or 0.2 s is no better, so it is the wait or the catch: after shoves of 100, 140,
+  180, 220 and 260 °/s, 29, 30, 24, 12 and 2 of 32 robots still stand with the wait and 25, 7, 0, 0 and 0 without. **Kept** (decision 81): every such robot is
+  still switched off by a stop that waits for nothing, a robot lifted and held still is off as fast as ever, and nobody lifts a robot that balances: Space
+  first, which the plan now says. `67 01 07` is the rule as it was. For F29: tell a wheel in the air from a shove by how fast the wheel answers its command.
+- **Not mended: shaken at 2 Hz on the floor.** 12 of 16 are thrown past the lean stop within a second, and 3 of 16 balance on in the shaking hands, where
+  set 7 switched off in 15 of 16.
+
+**The plan's attacker proved: the spiral left the landing in more than one robot in ten.** The plan's table had 55 (64) cm to the left and 55 (67) to the
+right, from robots 7000 to 7031. On 64 other robots and flight 10's drive: 54 (66) left and 72 (85) right, the wheel's track beyond the wall's line (65 cm)
+in 8 of 54 whole runs, 7 of them to the right; the spiral by itself 83 (103) to the right, beyond the line in 15 of 55.
+- **Mended: a step of 21 cm to the left before the first spiral**, as the second one already had to the right (`day.py`, `TestPattern.cs`: three steps, frames
+  the app had). The attacker's trial of it: beyond the line in 4 of 58 (flight 10's drive) and 1 of 58 (flight 11's). Flown again here with the plan's own 32
+  robots: run A whole in 32 and 31 of 32 as before, 510 and 516 s (nine in ten within 555 and 581), the spiral 54 (60) cm to the left and 50 (75) to the right;
+  every other block's floor is the same to the centimetre, with the purse too.
+- **"Run A whole in 32 and 31 of 32" held only for those 32 robots.** On the 64 others it is 55 and 54 of 64; of all 96, 87 and 85: **about nine in ten**,
+  and the plan says so now. The 19 break-offs: the lean stop 10, the drive at its limit 7, a reaction wheel 1, stuck 1; in the circles 6, the spiral 3, tight
+  curves 3, the first block 3, the long lean 2, hard stops 2. Two of those robots stop in the first 17 s under set 7 as well. A run in blocks goes on at its
+  next block, so this costs the goal "run A whole", not the day.
+
+**What held.** The guard at twelve half swings against six, on robots 20 % off with one number moved further (the drive 25 % weaker, 40 % slower, the pendulum
+35 % quicker, three times the delay), 600 pairs of runs: whole 454 for 459, falls that only one of the two had 15 for 10 (the first 20 robots 7 to 2, the next
+30 8 to 8: chance), take-backs 25 for 189. How a catch is counted: the 72 largest shoves the map calls caught, played again and watched for 8 s, all still
+stand. Hands that stand still (a clamp, loose and firm hands, tipped slowly to 9 and 12° and held, the drive wheel held): set 8 is set 7 to the hundredth of a
+second. The wound circles: within 54 cm to either side and 10 cm behind in all 109 whole runs; the half turn 176 to 182° in 96 of 96; the circles' rungs whole
+in 16 of 16. The app's patterns against the simulated day, by reading: the same steps and signs. Twelve minutes: run A's whole runs within 586 s for nine in
+ten, the longest 657; run B 524 s if every rung is whole, 680 with every rung at its slowest.
+
+**Noted.** A standing catch front to back rolls 79 cm in the middle (110 at most) and turns 15°: a hard shove backwards at the rear centre ends in the wall
+behind; no run of flight 12 shoves the robot front to back. With the drive 40 % slower than fitted, set 8 ends at the lean stop in 40 of 150 runs under either
+guard (the first attack's finding, still there). In run C one ride of 32 reached 95 cm to the left. Not attacked: the linear program's bound itself.
+
 
 ## What is not done
 
 - The 0.2 ms; the command's jumps halved; steering under the fall as one law; 12° in a circle of 20 cm; a start wound to the far side by the firmware itself
   (the flight's plan does it, section 15); the flown price of a degree in the plan; 80 % of what physics allows (section 13). Each is above with its numbers.
-- Set 8 falls more often than set 7 in arcs with flight 10's drive.
+- Set 8 still falls in arcs where set 7 does not: once in 384 simulated runs here and twice on GitHub's Linux (12 for 4 as first built, 2 for 0 after the gate).
+- A rule that tells a wheel in the air from a shove: lifted and swung in the hands, set 8's motors go off after a second or more, by the wheel-speed
+  stops or the lean stop, where set 7's rule for a wheel without hold needs 0.2 s (section 16). Space before it is lifted.

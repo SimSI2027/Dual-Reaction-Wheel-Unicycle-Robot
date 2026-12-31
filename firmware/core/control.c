@@ -406,9 +406,16 @@ static float drive_top(void)
 /* 3.7.0 (F28, the catch map; the owner, F9: SF-21 is not sacred): a shove is no wheel in the air. Shoved front to back, the body tips one way while the wheel
    runs after it, and for the first tenths of a second the pitch rate shows the shove and not the wheel's answer: SF-21 took that for a wheel without hold and
    switched the motors off 0.13 s into a catch (simulated: every shove from 120 deg/s on, at 2 to 6 deg of lean, where the wheel can catch 258). Under set 8
-   it waits while the body falls off its plan by FALL_FROM or more (w times the lean plus the rate, against what the plan asks), for FALL_WAITS in a row at
-   most and SWEPT_TICKS after. A robot lifted or held does not fall; one that is swung in the air waits half a second longer, and SF-5's wheel speed and
-   SF-1's lean wait for nothing. */
+   it waits while the body falls off its plan by FALL_FROM or more (w times the lean plus the rate, against what the plan asks), for FALL_WAITS and
+   SWEPT_TICKS after. A robot lifted or held still does not fall and is stopped as before. One that is swung to and fro in the hands
+   is not: while the rule waits, a wheel in the air reaches its top speed, and then the rule, which sees only a change of the wheel's speed, has nothing left
+   to see. SF-5's wheel speed, SF-3's reaction wheels and SF-1's lean, which wait for nothing, end it then (simulated: lifted and swung, off after 1.3 s in the
+   middle and 3.6 at most, where set 7 needs 0.2 and 0.8; in 1,200 such runs every one was stopped, the last after 5.4 s).
+   The second attack (F28): the wait was counted as ticks in a row, and one tick without a fall began it anew. A robot held softly in the hands and swung
+   to and fro passes through "no fall" twice a swing: its motors stayed on for 5 to 8 s where they went off after 1 (simulated, 16 robots), and for some
+   not at all. So the wait is a purse: a falling tick takes two from it, every second tick without a fall gives one back (2 s fill it), and it holds
+   FALL_WAITS falling ticks; motors off, it is full. One catch has its half second as before; a body that keeps falling to and fro has spent the purse
+   after about a second (simulated, the same 16 robots, held on the floor and swung: off after 1.9 to 2.6 s, every one by this rule; set 7: 1 to 1.6). */
 #define FALL_FROM         40.0f       /* deg/s */
 #ifndef FALL_WAITS
 #define FALL_WAITS        100u        /* ticks: 0.5 s (0 on the PC: the rule as it was, for a comparison) */
@@ -721,7 +728,7 @@ static struct {
     int   catching;                /* 2.4.0: ticks of the catch that are left */
     uint8_t swept;                 /* ticks for which SF-21 still waits */
     uint16_t wall_ticks;           /* 2.5.0: ticks in a row a wall has been answered */
-    uint8_t fall_ticks;            /* 3.7.0, set 8: ticks in a row the body has been falling off its plan while the wheel runs after it (SF-21 waits, FALL_WAITS at most) */
+    uint8_t fall_ticks;            /* 3.7.0, set 8: the purse of SF-21's wait: two a tick in which the body falls off its plan, one back every second tick otherwise (2 x FALL_WAITS at most) */
     bool  falls_off;               /* ... and that it does so in this tick */
     uint16_t retreat_ticks;        /* 2.5.0: ticks this retreat has lasted */
     bool hard;                     /* 2.5.0: what it rolls back from threw the body back or took the motor's effort: a wall. Not so: the wheel was merely behind its plan */
@@ -3071,9 +3078,10 @@ void control_step(const control_in_t *in, control_out_t *out)
        there, or held, still gets its motors switched off */
     const bool at_wall = out->box.retreats || c.touch > 0u;
     c.wall_ticks = at_wall ? (uint16_t)(c.wall_ticks < 60000u ? c.wall_ticks + 1u : c.wall_ticks) : 0u;
-    c.fall_ticks = c.falls_off && v.running ? (uint8_t)(c.fall_ticks < 250u ? c.fall_ticks + 1u : c.fall_ticks) : 0u;
+    const bool fell_off = c.falls_off && v.running;
+    c.fall_ticks = fell_off ? (uint8_t)(c.fall_ticks < 250u ? c.fall_ticks + 2u : c.fall_ticks) : !v.running ? 0u : (uint8_t)(c.fall_ticks > 0u && grip.up ? c.fall_ticks - 1u : c.fall_ticks);
     c.falls_off = false;
-    if (out->box.phase == 6u || out->box.phase == 7u || (at_wall && c.wall_ticks < WALL_WAITS) || (c.fall_ticks > 0u && c.fall_ticks <= FALL_WAITS)) { c.swept = SWEPT_TICKS; } else if (c.swept > 0u) { c.swept--; } /* sweeping, easing, back from a wall */
+    if (out->box.phase == 6u || out->box.phase == 7u || (at_wall && c.wall_ticks < WALL_WAITS) || (fell_off && c.fall_ticks <= 2u * FALL_WAITS)) { c.swept = SWEPT_TICKS; } else if (c.swept > 0u) { c.swept--; } /* sweeping, easing, back from a wall */
     out->swept = c.swept > 0u;
     out->box.firm = c.firm > 0.5f;
     out->box.want_a = (int16_t)fw_round(clampf(c.want_a, 4000.0f));

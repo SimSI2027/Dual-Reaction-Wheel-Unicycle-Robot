@@ -781,7 +781,12 @@ until the map showed why:
 - **A shove is no wheel in the air.** From 120 °/s on, every catch ended after 0.13 s with the motors switched off at 2 to 6° of lean: SF-21, the rule for a
   drive wheel without hold. It expects the body to answer the wheel; in the first tenths of a second after a shove the pitch rate shows the shove and not the
   wheel's answer. Under set 8 the rule now waits while the body falls off its plan (`w` times the lean plus the rate, both against the plan, 40 °/s or more),
-  for half a second in a row at most ([SF-21](firmware-spec/04-safety.md)). 200 lifted and 200 grabbed simulated robots are stopped to the tick as before.
+  for half a second of falling in all: the wait is a purse that a falling tick takes two from and every second other tick gives one back, so that a body swung to and fro in the hands has spent it after about a second ([SF-21](firmware-spec/04-safety.md)). 200 lifted and 200 clamped simulated robots, which hands hold still, are stopped to the tick as before.
+  **One that is swung to and fro in the hands is stopped later**, and then by the wheel-speed stops or the lean stop: while the rule waits, a wheel in the air
+  reaches its top speed, and after that the rule, which sees only a change of the wheel's speed, has nothing left to see. Lifted and swung, the motors are
+  off after 0.8 to 1.3 s in the middle and 3.6 at most, where set 7 needs 0.2 and 0.8 (of 1,200 such runs every one was stopped, the last after 5.4 s); held
+  softly on the floor and swung, after 1.9 to 2.6 s, where set 7 needs 1 to 1.6. That is the price of the catch, found by the second attack
+  ([F28's log, section 16](firmware/F28-LOG.md#16-the-second-attack-e-and-what-was-mended)); set 7 has the rule as it was.
   That alone took the standing catch from 113 to 202 °/s. Flight 12's simulated runs are the same with and without it: no robot is shoved in them.
 - **What ends a catch now, front to back**: SF-5's hundred ticks for a wheel above 52 counts a tick. The program brakes the wheel in time by leaning the body
   back hard as soon as the fall is over; the law comes back gently, and the clock runs out with the robot upright. A hard shove against the roll is taken for

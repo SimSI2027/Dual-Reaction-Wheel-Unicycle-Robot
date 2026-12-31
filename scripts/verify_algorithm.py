@@ -526,8 +526,9 @@ def leans(full: bool) -> None:
     check("SIMULATED: in the slalom, the curves, the eight and the circles set 8 falls no more often than set 7, with the drive of flight 10 and of flight 11",
           all(falls[(kind, 8)] <= falls[(kind, 7)] for kind in worlds),
           f"{runs} runs a set and world: " + "; ".join(f"{kind}: set 7 fell {falls[(kind, 7)]} times, set 8 {falls[(kind, 8)]}" for kind in worlds)
-          + ". With flight 10's numbers the drive beyond its play answers in 146 ms: at a start the body falls into its lean before the wheel moves, the wheel overshoots to about twice its goal, "
-            "and a swing front to back follows, under both sets; set 8 starts harder. docs/ALGORITHM.md, chapter 9; docs/firmware/F28-LOG.md", known=True)
+          + ". (Before the guard waited for twelve half swings: 2 for 0 with flight 10's numbers, whose drive beyond its play answers in 146 ms: at a start the body falls into its lean before the "
+            "wheel moves, the wheel overshoots to about twice its goal, and a swing front to back follows, under both sets; set 8 starts harder. One fall in 192 is no more than chance, and "
+            "the claim is 'no more often'.) docs/ALGORITHM.md, chapter 9; docs/firmware/F28-LOG.md", known=True)
 
 
 def catches() -> None:
