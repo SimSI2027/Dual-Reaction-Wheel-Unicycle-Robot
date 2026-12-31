@@ -298,7 +298,7 @@ are about the bike; for the unicycle:
   eight, a circle each way), run B set 7 and set 5 (the slalom under sets 7, 5, 5, 7, then turns and curves), run C the free ride, flown again until the battery no longer arms; each begun "back,
   in the middle, 65 centimetres from either side wall, half a metre in front of the wall behind", every block said aloud and ended with "come home", as many turns left as right, under the rules
   of every flight pattern and of a run in blocks. Flight 11 is flown with 3.6.0 or later; flight 10's patterns stay in the list.
-- **Open firmware 3.7.0, lean, the limit run, and flight 12** (the owner's order F28, 2026-12-30; built in F28, not on the robot until flight 12 writes it; `docs/firmware/F28-LOG.md`).
+- **Open firmware 3.7.0, lean, the limit run, and flight 12** (the owner's order F28, 2026-12-30; built in F28, on the robot since flight 12, 2026-12-31; `docs/firmware/F28-LOG.md`, `docs/firmware/history/FLIGHT-12-LOG.md`).
   His approvals, word for word, "for 3.7.0 and flights 12 and 13": "LIMIT RUNS only, told by one new frame, RAM only, over at the end of the run: the robot's lean stop at 30 degrees front to back
   and 25 sideways, the app's stop behind it, planned drive command up to 7,000. Falls are the purpose there. In all other runs the stops stay, but planned lean may go to 12 degrees sideways and 12
   front to back." "One new frame that tells the robot its true place and heading: RAM only, bounded, blended in smoothly." "The drive's PWM at 20 kHz, and a frame that switches 10 and 20 for a
@@ -375,7 +375,7 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 3.6.0** (written on flight 11, 2026-12-30; before it 3.5.0, flight 10, 3.3.0, flight 9, 3.1.1, flight 8, 3.0.0, flight 7, 2.9.4, flight 6, 2.9.2, flight 5, 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
+- **The robot's firmware is the open 3.7.0** (written on flight 12, 2026-12-31; before it 3.6.0, flight 11, 3.5.0, flight 10, 3.3.0, flight 9, 3.1.1, flight 8, 3.0.0, flight 7, 2.9.4, flight 6, 2.9.2, flight 5, 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
   needs the owner's approval on the day: from F7 on the one typed sentence that approves the flight day and everything in its plan.
 - **Every run starts from the rear centre** (the owner after flight 11, 2026-12-30: "in the future, we will always start from the rear center. move will be made based on that starting point"): every flight plan and pattern is sized from there. And: "we need to lean, lean, and more leaning"; the motors' sound
   "sounds bad". The stops for the lean stay as they are until the owner names other numbers.

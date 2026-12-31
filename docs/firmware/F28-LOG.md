@@ -2,7 +2,7 @@
 
 Clean-room session of 2026-12-30 and 31, the owner asleep: "Don't ask: decide and write it down. No robot, no flashing." Everything here is SIMULATED unless it
 says FLOWN. The plan of the flight: [FLIGHT-12.md](FLIGHT-12.md); what the firmware does: [CONTROL.md](CONTROL.md#370-lean-as-the-way-to-move-f28); the derivation:
-[the algorithm, set 8](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-not-flown); the rules: CT-57 to CT-62, PR-33 to PR-36, SF-1
+[the algorithm, set 8](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12); the rules: CT-57 to CT-62, PR-33 to PR-36, SF-1
 ([the specification](../firmware-spec/03-control.md)).
 
 **The owner's words**: "lean, lean, and more leaning", "lean hard and counter with acceleration", "we need to know where the breaking point is before setting
@@ -332,7 +332,7 @@ Every take-back (note 25) of flight 12's simulated runs A and C was listed with 
 
 - **Turns on the spot arrive**: 224 simulated turns of 90, 180 and 360° under set 8, all within 7°. A full turn takes 7 to 9.5 s in the middle (27 at most): its
   wheels pay in sweeps, with let-downs between, each wheel up to 100 to 105.
-- **A full circle is decided before it begins** ([the purse, derived](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-not-flown)): to the left it takes
+- **A full circle is decided before it begins** ([the purse, derived](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12)): to the left it takes
   A + B down by 60 to 145 units, to the right up by 130 to 200, and the wheels have 160 to 170 either way. As flight 12's plan first had them (from wherever the
   move before left the wheels), **15 and 14 of 64 circles came round within 10°**; left and right in turns, 33; **begun with a half turn on the spot the other
   way, which winds the wheels about 100 units to the far side: 48 and 41 of 64**. The spiral: 613° of 720 to the left and 219 to the right as it was, 719 and 561
@@ -449,6 +449,8 @@ not the stop. Check again that rungs keep clear of the wall behind, and that a l
 - **Run B is 26 rungs and 688 s in the app's rehearsal** (720 allowed): the hard stop got its rung of 20°, the slow stop lost 26°, which told nothing 23° did not.
 
 ## 18. Rules as dials (for F29)
+
+**Ranked again by what was flown: [flight 12's log](history/FLIGHT-12-LOG.md#rules-as-dials-what-each-number-cost-today).** First is now the minute of gentle driving after a strike of the guard; SF-5, second here, cost nothing: this motor does not reach it.
 
 The owner: "RULES AS DIALS. List every number that can hold the robot back (stops, guard, plan reserves, wall rule, landing margins, app limits), with how often
 each one ended or softened something on flights 9 to 11 and in flight 12's simulations. Rank them by what they cost us. The first ten become dials: RAM only,

@@ -1,8 +1,10 @@
 # Flight 12: open firmware 3.7.0: the breaking point
 
+**Flown on 2026-12-31: [the log](history/FLIGHT-12-LOG.md).** What follows is the plan as it was before.
+
 The owner's order F28 (2026-12-30): "lean, lean, and more leaning", "lean hard and counter with acceleration", "we need to know where the breaking point is
 before setting limits". Made in [F28](F28-LOG.md); what the firmware does: [CONTROL.md](CONTROL.md#370-lean-as-the-way-to-move-f28) and
-[the algorithm, set 8](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-not-flown). One page; the evening is: write and fly. No Space test, no ritual, no
+[the algorithm, set 8](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12). One page; the evening is: write and fly. No Space test, no ritual, no
 video, no tape, nothing told by hand. The tension wheel stays. One sentence approves the day, the write of 3.7.0 and every run below; typed once to the session and
 once in the app:
 
@@ -150,7 +152,7 @@ From the simulations above, taken down by what flight 11 flew of what was simula
   be another. The firmware learns its drive again in flight, as after every switch-on; if the robot stands rougher at 20 than at 10 in run A's first two blocks,
   say so, and `6B 00 0A` (the app's second block does it) is 10 kHz again without a write.
 - **The lean in circles is 7 to 8°, not the 10 to 12 asked for**: at 20 cm and 0.5 m/s the wheel is near its speed stop. The owner's "steering under the fall" as
-  one coupled law is not in the chip ([the algorithm](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-not-flown)).
+  one coupled law is not in the chip ([the algorithm](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12)).
 - **The command's jumps are not halved**, only the switching frequency is doubled. What was tried and left out is in [F28's log](F28-LOG.md).
 - **A cut arc now shortens the next one** (so that a slalom keeps its line); simulated it left 3 drives of 553 more than 20° off for 10, with 8 falls for 5 in
   192 slaloms, which proves nothing either way.

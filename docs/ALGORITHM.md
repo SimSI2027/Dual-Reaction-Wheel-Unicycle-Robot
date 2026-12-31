@@ -19,7 +19,7 @@ repository. **The project's CI runs it on a fresh Linux machine at every push** 
 
 **Flown and simulated are never mixed.** FLOWN means read from recordings of the real robot (flights 6 to 8, in
 `docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm flew for
-the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): better than the old law in seven of the lab's eight pairs, no fall in eight runs. **On 2026-12-30 its later sets flew** ([flight 10](firmware/history/FLIGHT-10-LOG.md)): 26 minutes, two falls and two hits at the wall. **3.6.0 (F27, [chapter 9](#360-room-to-catch-itself-which-way-is-forward-the-law-in-every-arc-set-7-f27-flown-on-flight-11)) answers both: the planned speed follows the room the wheel needs to catch the body, and the robot keeps its direction. It flew the same evening ([flight 11](firmware/history/FLIGHT-11-LOG.md)): 43 minutes, no fall; its direction still moves.** The figures below are from before both unless a line says FLOWN. What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
+the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): better than the old law in seven of the lab's eight pairs, no fall in eight runs. **On 2026-12-30 its later sets flew** ([flight 10](firmware/history/FLIGHT-10-LOG.md)): 26 minutes, two falls and two hits at the wall. **3.6.0 (F27, [chapter 9](#360-room-to-catch-itself-which-way-is-forward-the-law-in-every-arc-set-7-f27-flown-on-flight-11)) answers both: the planned speed follows the room the wheel needs to catch the body, and the robot keeps its direction. It flew the same evening ([flight 11](firmware/history/FLIGHT-11-LOG.md)): 43 minutes, no fall; its direction still moves.** **3.7.0 leans to move ([its chapter](#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12)) and flew on 2026-12-31 ([flight 12](firmware/history/FLIGHT-12-LOG.md)): it came back from 15° front to back and 13.9° sideways; its motor, not its law, ends the lean.** The figures below are from before both unless a line says FLOWN. What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
 
 | | |
 |---|---|
@@ -625,11 +625,18 @@ robot to the old law for a second. Not mended.
 | Full circles, turns on the spot, the hold on a straight line, "come home", the purse and the hand-over, the guard | as in the table above |
 | Every stop | all of it; only SF-5's command clause follows the limit |
 
-### 3.7.0: lean as the way to move (set 8, F28; not flown)
+### 3.7.0: lean as the way to move (set 8, F28; flown on flight 12)
 
 **Set 8 is set 7 with another plan, another guard and three small things in its arcs, and it is the set after switch-on** ([CT-57 to CT-62](firmware-spec/03-control.md),
 [F28's log](firmware/F28-LOG.md), `python algorithm/lean_lp.py`, `python algorithm/live/lean.py`). Sets 5 and 7 are 3.6.0's tick for tick; sets 2, 3, 4 and 6 left the
-firmware to make room. SIMULATED throughout; flight 12 is its first flight.
+firmware to make room. SIMULATED unless a line says FLOWN.
+
+**FLOWN, [flight 12](firmware/history/FLIGHT-12-LOG.md), 2026-12-31, 17 minutes:**
+- A hard stop from 0.53 to 0.60 m/s stood after 0.76 s in the middle at 9.7° (foretold 0.9 s at 9°); the long lean after 1.18 s at 10.4° (1.5 s, 8°).
+- **The breaking point front to back is the motor.** At its full command the wheel runs 0.73 to 0.79 m/s; the model says 0.90. So a hard stop held at 12° and fell at 14 (foretold 16), a slow stop held at 17 and fell at 20.
+- Sideways it leant 13.9° in a circle and came back; the circle of 12 cm was cut at 236° because the reaction wheels were spent.
+- Ten of twelve arcs within 4° of their order (55 to 95 %).
+- **After a strike of the guard every drive is gentle for a minute**: none of 8 legs reached 0.5 m/s, 32 of 40 outside such minutes. On flight 11 that was 73 % of the time.
 
 **Flight 11's numbers** (FLOWN, `algorithm/params-flight11.json`): a fall grows at `w = 6.72 /s` (`w² = 45.2`); a count a tick per second of wheel acceleration tips the
 body at `c = 5.34 °/s²`; beyond the belt's play the drive follows its command with `τ = 148 ms`, inside the play (one count wide) with 15 ms.

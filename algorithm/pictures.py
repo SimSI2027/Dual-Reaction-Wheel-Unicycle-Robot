@@ -516,6 +516,7 @@ def stability(theme: str) -> None:
 # ---- how far it leans, and from which shove it can be caught (algorithm/catch.py) ---------------------------------------------------------------------------
 
 FLIGHT_11 = ROOT / "docs" / "research" / "data-pack" / "incoming" / "2026-12-30-b" / "recording.jsonl.gz"
+FLIGHT_12 = ROOT / "docs" / "research" / "data-pack" / "incoming" / "2026-12-31-a" / "recording.jsonl.gz"
 MPS_COUNT = 200 * 6.652e-5      # m/s for one count a tick of the drive wheel (lean_map.py)
 STYLE = {"flown": (None, 4.0, ""), "plan": (None, 1.8, "2 6"), "physics": ("yaw", 3.0, ""), "stop": ("ink", 1.8, "9 6"), "limit": ("ink", 1.8, "9 6")}   # colour (None: the axis's), width, dashes
 
@@ -530,11 +531,11 @@ def defined(name: str, file: str) -> float:
 
 
 def leans_flown() -> tuple[float, float]:
-    """Flight 11: the largest lean from which the robot stood on (no stop of its own in the two seconds after), front to back and sideways: deg (lean_map.py)."""
+    """Flight 12: the largest lean from which the robot stood on (no stop of its own in the two seconds after), front to back and sideways: deg (lean_map.py)."""
     sys.path[:0] = [str(ROOT / "firmware" / "scripts")]
     import lean_map
     front = side = 0.0
-    for _, lines in lean_map.flight_report.recordings_of([FLIGHT_11]):
+    for _, lines in lean_map.flight_report.recordings_of([FLIGHT_12]):
         rows, stops = lean_map.flown(lines)
         ends = sorted(at for at, reason in stops if reason)
         for t, a, b, _ in rows:
@@ -571,13 +572,13 @@ def limits(theme: str) -> None:
     s.text(34, 46, "How far can it lean?", 26, weight=600)
     s.text(34, 72, "Every angle is drawn as large as it is. Filled: flown. Shaded: not flown yet, and physics says it can be done.", 16, "soft")
     panels = (("Front to back", "pitch", front, 34, True,
-               [(front, "flown", f"{front:.1f}°", "FLOWN on flight 11; it stood on"),
+               [(front, "flown", f"{front:.1f}°", "FLOWN on flight 12; it stood on"),
                 (plan[0], "plan", f"{plan[0]:g}°", "planned by 3.7.0 in starts and stops"),
                 (stop, "stop", f"{stop:.0f}°", f"its own stop ({brake:.0f}° while it brakes)"),
                 (caught[0], "physics", f"{caught[0]:.0f}°", "let go still: a law can still catch it"),
                 (wide[0], "limit", f"{wide[0]:.0f}°", "its stop in a limit run (flight 12)")]),
               ("Sideways", "roll", side, 560, False,
-               [(side, "flown", f"{side:.1f}°", "FLOWN on flight 11; it stood on"),
+               [(side, "flown", f"{side:.1f}°", "FLOWN on flight 12; it stood on"),
                 (plan[1], "plan", f"{plan[1]:g}°", "planned by 3.7.0 into a curve"),
                 (caught[1], "physics", f"{caught[1]:.0f}°", "let go still: the two wheels catch it"),
                 (stop, "stop", f"{stop:.0f}°", "its own stop"),
@@ -598,9 +599,9 @@ def limits(theme: str) -> None:
             s.text(x + 40, y, number, 17, "ink", weight=600)
             s.text(x + 40, y + 18, words, 14, "soft")
     s.line(536, 100, 536, 540)
-    s.lines(34, 562, ["Flown: the app's recording of flight 11 (30 December 2026, firmware 3.6.0, 43 minutes on its wheel, no fall).",
-                      "Physics: a linear program on the model fitted to that flight, with the wheels' speed stops as bounds (algorithm/catch.py). A model is not the robot:",
-                      "flight 12 is flown to find the true breaking point."], 14, step=1.3)
+    s.lines(34, 562, ["Flown: the app's recording of flight 12 (31 December 2026, firmware 3.7.0): the largest leans from which it came upright again.",
+                      "Physics: a linear program on the model fitted to flight 11, with the wheels' speed stops as bounds (algorithm/catch.py). A model is not the robot:",
+                      "front to back it fell from 12 to 16° at speed, because the real motor tops out at 0.75 m/s and the model's at 0.9."], 14, step=1.3)
     s.save("limits", theme)
 
 

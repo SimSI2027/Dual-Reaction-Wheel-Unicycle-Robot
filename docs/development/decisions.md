@@ -1219,3 +1219,11 @@ His words: "If run A breaks off three blocks, go on to run B all the same: run B
 - **The drive's PWM of the rest of the flight** is one number in the app (`SafetyController.RestPwm`, 20 kHz). Every block after the comparison tells it as its own step,
   standing, only if the robot has not said that it has it already (note 32). The button "The rest at 10 kHz" changes it while a flight is on; the frames are the two of `6B` that were approved.
 - **Each sound block begins with ten seconds of standing**, so that there is something to compare.
+
+## 84. What flight 12 decided (2026-12-31, flight 12's session)
+
+- **The rest of the day was flown at 10 kHz**: at 20 the robot stood rougher (its rate front to back 3.5 for 2.5 °/s), over the bound of the owner's addition. One block each, the 20 first after the start: to be compared again, 10 first.
+- **"Held" in the app means only that nothing broke.** Two rungs of the slow stop and the circle of 12 cm counted as whole though the robot did not lean or did not come round. For F29: a rung counts if four fifths of the told lean, or the circle, was there. Not changed today; run C did not ride on it.
+- **Run C was not flown again** after the stairs. The owner asked for one minute instead: whole, no fault.
+- **The new fit is used by no law** (`algorithm/params-flight12.json`): it misses the motor's true top speed; first the battery goes into the model.
+- **The stairs are blocked with something heavy from now on**, before every flight, until the firmware watches the landing's edge itself.
