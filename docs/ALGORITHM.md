@@ -593,7 +593,7 @@ within 0.3 %. So:
 - **The command goes beyond 6,000 only to catch**: the bound opens towards 7,000 as `|ξ| × (1 + w τ)/c` passes 2 counts a tick, and SF-5's clause for a command at its limit counts the limit of that tick.
 
 SIMULATED with flight 10's numbers, 24 robots, 120 slaloms and curves a set: **set 5 falls 5 times, as on flight 10; set 7 not once.** Flight 11's three long runs, 32 robots on each of two judges:
-3 stops or falls under set 7 in 192 runs of seven to nine minutes.
+no fall under set 7 in 192 runs of seven to nine minutes (three before CT-56: a wheel that stood in the swing after a brisk start was taken for a wall, and the answer to a wall is gentle).
 
 **Which way is forward.** The yardstick is the owner's: he stands the robot up facing the same way at every start, and the heading runs on between the runs. FLOWN, flight 10: −19°, −4°, +41° and +6°
 from start to start; over flights 6 to 10, 31 gentle starts are 5° off in the middle and 11 after the robot lay on a side or hit something 76°. What the recording cannot say is where in the minute between

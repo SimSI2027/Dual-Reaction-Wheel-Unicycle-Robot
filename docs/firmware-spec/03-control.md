@@ -542,6 +542,13 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
   with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
   At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
+- **CT-56 A wheel that stands in a swing is no wall.** *(3.6.0, F27.)* Under the hold's **set 7** the rule that takes a wheel behind its plan for a wall by the body's
+  jolt (the pitch rate above 25 °/s for 0.15 s while the wheel stands) counts the jolt only while the motor's effort is towards what would hold the wheel: its calmed
+  torque the way it drives, less friction and less what its speed takes, is not below zero. The effort's own clause (800 PWM above), the touch by its jolt while the
+  wheel rolls, the touch from the side and the wheel far behind its plan are as they were, and so is every set from 0 to 6. *(Why: a brisk start and a catch throw the
+  body into the drive; it swings back, the wheel stands at the swing's turn while the body tips at 30 °/s, and the motor pulls the other way. That was taken for a
+  wall, the answer to a wall is gentle, and the body fell: all three falls of set 7 in 192 simulated long runs of flight 11. Into real walls, 192 simulated runs
+  under driving laws 1 and 3, soft walls and hard edges (`algorithm/live/walls.py`): felt as before, row for row.)*
 - **CT-55 The law in every arc.** *(3.6.0, F27; the owner's order of 2026-12-30: "Slalom arcs asked below 0.2 m/s are steered by the rules. Let the arc wait for its
   speed or start the law lower. An arc cut by the next order is made up.")* Under the hold's **set 7**, which has set 6's plan and law for an arc (CT-52):
   **An arc waits.** A turn asked while a drive by distance speeds up, with the wheel still below the law's 15 counts a tick, is held back until the wheel has that

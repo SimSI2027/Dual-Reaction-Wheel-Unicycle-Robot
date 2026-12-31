@@ -1112,5 +1112,5 @@ and may learn from it; nothing for me to do. After a hit it says so, stops the f
   every firmware, said aloud from 3.6.0 on. Not at the start itself: the owner's hands are still on the robot then and "let go" comes first. The app only reports; it tells the firmware nothing.
 - **A hit**: the firmware's note "a wall" (or "rolled back"), in a pattern made for 3.6.0, ends the block by the app's stop, the same way a fall does, and a run in blocks goes on at its next block.
   **Why a stop and not a stand**: the robot no longer knows its place, "come home" would drive on as if it did, and a robot that stands where it hit can only be moved by hand. The cost: it goes
-  down once more than it had to; and a "wall" that the firmware only believed (3 in 192 simulated runs on an open floor) ends a figure too.
+  down once more than it had to; and a "wall" that the firmware only believed (3 in 192 simulated runs on an open floor before the firmware's CT-56, none after) ends a figure too.
 - Tried in `Flight11RehearsalTests` (the day's list, every run flown whole on the app's simulated robot, a wall 1.5 m ahead in the slalom, no hit rule for flight 10's patterns). Not flown.

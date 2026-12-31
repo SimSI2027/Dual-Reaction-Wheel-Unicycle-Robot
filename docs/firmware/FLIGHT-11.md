@@ -30,9 +30,9 @@ flight as ever.
 
 | Run | Its blocks, in order | Simulated on two judges: minutes (9 in 10 within), score, whole |
 |---|---|---|
-| **A, arcs and room** | turns on the spot; the slalom (three times); tight curves (20 and 15 cm, to the left, then to the right); to and fro (twice two laps of 1.46 m, a push on each leg); hard stops (full speed for 1.4, 1.8 and 2.2 s, then the order back); the eight (15 cm); a circle of 20 cm each way | 7.1 and 7.3 (8.3 and 8.6); 88 and 86 of 100; 31 and 32 of 32 (one fall, in the circles) |
-| **B, set 7 and set 5** | the slalom twice under set 7, then 5, then 5, then 7, each block said with its set; turns on the spot; tight curves to both sides | 6.7 and 6.6 (7.2 and 7.1); 92 and 91; 29 and 32 of 32 (two falls under set 5, one stop under set 7, all in the slalom) |
-| **C, the free ride** | four times "the ride" (a leg there and back, the slalom, a full turn on the spot, a tight curve, a hard stop), to the left and to the right in turn, turns on the spot between; **flown again until the battery no longer arms** | 8.3 and 8.5 (9.9 and 9.6); 82 and 81; 31 and 32 of 32 (one fall) |
+| **A, arcs and room** | turns on the spot; the slalom (three times); tight curves (20 and 15 cm, to the left, then to the right); to and fro (twice two laps of 1.46 m, a push on each leg); hard stops (full speed for 1.4, 1.8 and 2.2 s, then the order back); the eight (15 cm); a circle of 20 cm each way | 7.1 and 7.3 (8.3 and 8.6); 88 and 86 of 100; 32 and 32 of 32 |
+| **B, set 7 and set 5** | the slalom twice under set 7, then 5, then 5, then 7, each block said with its set; turns on the spot; tight curves to both sides | 6.7 and 6.6 (7.2 and 7.1); 92 and 91; 30 and 32 of 32 (a fall and a stop, both under set 5 in the slalom) |
+| **C, the free ride** | four times "the ride" (a leg there and back, the slalom, a full turn on the spot, a tight curve, a hard stop), to the left and to the right in turn, turns on the spot between; **flown again until the battery no longer arms** | 8.4 and 8.5 (9.9 and 9.6); 82 and 81; 32 and 32 of 32 |
 
 Simulated with 3.6.0 on 32 robots on each of two judges: the model with flight 10's numbers (the drive at 146 ms) and the one before it. It rolls at up to 0.59 m/s
 when it catches itself; **the plan's top is 0.55 m/s** (3.5.0: 0.51 planned with 0.13 m/s of room; now 0.21 m/s of room is kept, which is what 4° of lean and 15°/s of
@@ -70,15 +70,20 @@ rolls out up to half a metre too far to a side. A wall ends such a figure now (b
 
 ## What is a gamble
 
-- **Set 7 has not flown.** Simulated with flight 10's numbers it fell in none of 120 slaloms and curves where set 5 fell in five; in the long runs it stopped or
-  fell 3 times in 192 (the circles, the slalom, the ride).
+- **Set 7 has not flown.** Simulated with flight 10's numbers it fell in none of 120 slaloms and curves where set 5 fell in five; in flight 11's 192
+  simulated long runs it fell in none (the one fall and the one stop are set 5's, in run B's slalom).
 - **Forward in the first run after switch-on is not mended.** The gyro's drift with warmth is learnt from the rests, lying still with the motors off; before the first
   run there is one rest. Simulated with a gyro that warms by 4° in the run: 43° off after the first run, 3.5° after the next. How much the real sensor warms is not
   known: the yardstick of the day says it.
-- **A wall that is not there**: in 192 simulated runs the firmware said "a wall" three times on an open floor. Such a figure is ended as if it had hit.
+- **A wall that is not there** was what set 7 still fell by, found and mended at the end of F27 (CT-56): in 192 simulated long runs the firmware said "a wall"
+  three times on an open floor, in the swing after a brisk start or a catch, and its gentle answer to a wall let the body fall each time. Now: not once in 192.
+  If it happens on the day, the app ends the figure as if it had hit.
+- **A real wall is not always said** (simulated under set 7, `python algorithm/live/walls.py`; the same before and after CT-56): of 156 touches "a wall" was said
+  after 65, 61 ended in a fall, and most of the rest by the robot's own stop for the drive wheel's speed. A hard edge that stops the wheel alone, met under driving
+  law 1, was felt in none of 32 and the robot fell over it. So a hit ends the figure by the note, by a fall or by a stop; the goal of the day is none.
 - **Circles and the eight are no better.** A full circle stays with the rules (under the law its wheels paid for 147° of 360°); a start wound to the far side is not built.
 - **Under set 5 the slalom of run B falls in about one simulated run of sixteen**, as on flight 10. That block breaks off and the run goes on.
-- **84 bytes are free in the slot, and the longest tick is at its limit** ([BUDGET.md](BUDGET.md)).
+- **52 bytes are free in the slot, and the longest tick is at its limit** ([BUDGET.md](BUDGET.md)).
 - **Motor heat is not modelled.** The drive is asked for about 1,700 PWM (root mean square) as on flight 10; commands above 6,000 last tenths of a second.
 - Jagged standing and the old law taking the robot back are not mended beyond what the room to catch itself gives ([F27's log](F27-LOG.md), part 4).
 

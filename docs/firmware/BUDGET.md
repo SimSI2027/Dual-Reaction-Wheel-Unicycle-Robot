@@ -12,11 +12,11 @@ chosen high; bench test B7 measures the real time. The longest tick found in eac
 | State | Instructions | Estimate |
 |---|---|---|
 | Motors off, standing ready | 42,554 | 1.18 ms |
-| Balancing | 82,571 | 2.29 ms |
-| Turning by 90° | 92,239 | 2.56 ms |
-| Balancing, 32 bytes of commands in every tick | 86,878 | 2.41 ms |
-| The same, with the fast data on at 50 frames a second (PR-19) | 89,820 | 2.49 ms |
-| Turning by 90° with the fast data on | 84,261 | 2.34 ms |
+| Balancing | 82,575 | 2.29 ms |
+| Turning by 90° | 92,241 | 2.56 ms |
+| Balancing, 32 bytes of commands in every tick | 86,875 | 2.41 ms |
+| The same, with the fast data on at 50 frames a second (PR-19) | 89,818 | 2.49 ms |
+| Turning by 90° with the fast data on | 84,267 | 2.34 ms |
 
 The longest tick of each set of the hold (command `67 01 SS`; the fast data on, the robot with its tension wheel, a sprint with an arc and a turn
 ordered in the middle of it):
@@ -35,7 +35,7 @@ tick goes:
 | Part | Instructions | Estimate |
 |---|---|---|
 | Soft-float arithmetic (attitude filter and control law) | 46,528 | 1.29 ms |
-| Everything else | 21,614 | 0.60 ms |
+| Everything else | 21,617 | 0.60 ms |
 | Reading the sensor over its two wires | 13,528 | 0.38 ms |
 
 Nearly all of the sensor's share is the bus itself: 156 bits at 360 kHz (400 is the most it may have, Q35) take 0.43 ms, whatever the program does. If the
@@ -57,7 +57,7 @@ The watchdog resets the chip after 2.0 s without a feed. The longest times witho
 
 | Program | Flash | Limit | Variables | Stack used |
 |---|---|---|---|---|
-| Firmware | 112,044 B | 112,128 B (one slot) | 41,664 B | 1,748 B |
+| Firmware | 112,076 B | 112,128 B (one slot) | 41,664 B | 1,748 B |
 | Bootloader | 19,760 B | 32,768 B | 1,064 B | not measured |
 
 The chip has 49,152 B of RAM.

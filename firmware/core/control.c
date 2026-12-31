@@ -1994,7 +1994,10 @@ static void feel_wall(const view_t *v, float friction, float lean)
     /* 3.3.0: a hard start rolls the wheel back a little first and a reversal has it rolling the other way for half a second: behind the plan, with the motor
        working, and no wall. At a wall the wheel stands. (F24: with 2.7.0's rule alone 20 of 100 simulated robots fell, each at a wall that was not there.) */
     if (control_answers() && !(way * v->drive_calm > -ANS_WALL_STANDS && way * v->drive_calm < fmaxf(ANS_WALL_STANDS, 0.25f * fabsf(c.speed)))) { c.bump_n = c.slow_n = 0; return; }
-    const bool felt = slow && (effort > BUMP_EFFORT || fabsf(v->att->pitch_rate) > BUMP_JOLT); /* a kerb tips the body the way it rolls, a wall at its front the other way */
+    /* 3.6.0 (CT-56, set 7): the jolt counts only while the motor works towards what holds the wheel. A brisk start and a catch throw the body into the
+       drive; it swings back, the wheel stands at the swing's turn and the body tips at 30 deg/s, with the motor pulling the other way: that was "a wall",
+       and the gentle answer let it fall (flight 11's long runs, simulated: 3 falls in 192, all three this). Into real walls, 192 runs: felt as before. */
+    const bool felt = slow && (effort > BUMP_EFFORT || (fabsf(v->att->pitch_rate) > BUMP_JOLT && !(control_seven() && effort < 0.0f))); /* a kerb tips the body the way it rolls, a wall at its front the other way */
     c.bump_n = felt ? c.bump_n + 1 : 0;
     if (c.bump_n < (control_answers() ? ANS_WALL_TICKS : BUMP_TICKS) && c.slow_n < (control_answers() ? ANS_WALL_TICKS : BUMP_SLOW_TICKS)) { return; }
     c.bumped = true;

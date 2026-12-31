@@ -35,7 +35,9 @@ run A, which turns as far left as right, 35° and 3.5°. **The first run after s
 end within 4° in 100, set 5 against set 7: with flight 10's numbers the slalom 92 against 96, with a push 70 against 94, quarter curves 93, 89 and 90 against 94, 96 and 96; on the model before 94, 72, 94, 93 and 97 against 99,
 98, 100, 97 and 97. The slalom asked early with every arc cut: its four arcs' sum is off by 57° under set 5 and 1.3° under set 7 (nine in ten within 10°: the goal of 4° is not met there). The eight and the circles are no better.
 
-**The build.** 112,044 bytes of 112,128: the table of sets lost the fields that were the same in every row, and the attitude filter is built small. The longest tick: [BUDGET.md](BUDGET.md). The numbers and what is not done: [F27's log](F27-LOG.md).
+**A wheel that stands in a swing is no wall** (CT-56). A brisk start and a catch throw the body into the drive; it swings back, the wheel stands at the swing's turn while the body tips at 30 °/s, and the rule for a wall (a wheel behind its plan and a jolt, for 0.15 s) fired although the motor pulled the other way. The gentle answer to a wall then let the body fall: all three falls of set 7 in flight 11's 192 simulated long runs. Under set 7 the jolt counts only while the motor works towards what holds the wheel. Real walls, 192 simulated runs: felt as before, run for run.
+
+**The build.** 112,076 bytes of 112,128: the table of sets lost the fields that were the same in every row, and the attitude filter is built small. The longest tick: [BUDGET.md](BUDGET.md). The numbers and what is not done: [F27's log](F27-LOG.md).
 
 ## 3.5.0: arcs under the law (F26)
 

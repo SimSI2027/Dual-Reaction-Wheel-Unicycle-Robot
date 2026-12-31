@@ -54,6 +54,16 @@ below 6,000, and lets the command beyond 6,000 only while the body falls. **The 
 **Both falls again**: 24 robots, 120 slaloms and curves a set with flight 10's numbers: **set 5 falls 5 times, set 7 not once** (48 robots: the two traced robots
 fly the slalom whole).
 
+**A wall that is not there** (CT-56; found in flight 11's long runs and mended at the end of the session). 192 simulated long runs had 3 falls under set 7, all with
+flight 10's numbers, none with the drive at its limit. Traced, the three are one: a brisk start (twice) or a catch (once; the command went to 6,250 and the catch
+held) throws the body 5 to 7° into the drive, it swings back, **the wheel stands at the swing's turn while the body tips at about 30 °/s, and the firmware took that
+for a wall** (note 2, on an open floor: a wheel behind its plan and a jolt, for 0.15 s). The answer to a wall is gentle, about 2,000 PWM back, and nothing caught
+the body: down within a second. In all three the motor pulled against the drive at that moment; at a wall it pushes into it. So under set 7 the jolt counts only
+while the motor works towards what holds the wheel: one line, 32 bytes. **After it the three robots fly their runs whole, and in 192 long runs set 7 falls in none
+and "a wall" is said not once** (the one fall and the one stop left are set 5's, in run B's slalom). **Real walls** (`python algorithm/live/walls.py`: 192 runs
+under set 7 into a soft wall and into a hard edge 0.3, 0.6 and 1.0 m ahead, driving laws 3 and 1): hit, felt, fallen and stopped the same before and after, row
+for row. What those rows say is in "What is not done".
+
 ## 3. The law in every arc
 
 An arc asked while the drive still speeds up waits for the law's 0.2 m/s (at most 1.5 s); an arc cut by the next order is made up in that order; a turn of 180° or
@@ -87,14 +97,19 @@ of the landing's width, so there is as much room on either side (the two judges 
 
 ## 6. The build and the proof
 
-- **3.6.0: the sum and the size are in the [ledger](../development/LEDGER.md).** The slot holds 112,128 bytes and the firmware has 112,044: the table of sets lost
-  the fields that were the same in every row, and the attitude filter is built small. **84 bytes are free.** The longest tick is 2.59 ms of the 2.6 allowed
+- **3.6.0: the sum and the size are in the [ledger](../development/LEDGER.md).** The slot holds 112,128 bytes and the firmware has 112,076: the table of sets lost
+  the fields that were the same in every row, and the attitude filter is built small. **52 bytes are free.** The longest tick is 2.59 ms of the 2.6 allowed
   ([BUDGET.md](BUDGET.md)); it was 2.56.
 - Host tests pass; the app's 1,473 tests and the toolkit's 623 pass; `python scripts/verify_algorithm.py` has a chapter for 3.6.0 with eight checks, two of them
   known fails that say so; the quick suite ran once. The delay proof was made again for the new sources.
 
 ## What is not done
 
+0. **A real wall is not always said** (`python algorithm/live/walls.py`, simulated under set 7 with flight 10's numbers; the same before and after CT-56, and not
+   measured under set 5): of 156 touches "a wall" was said after 65 and 61 ended in a fall; at full speed into a soft wall 1 m ahead the stop for the drive wheel's
+   speed ended 14 of 16 runs and "a wall" was said in one; a hard edge that stops the wheel alone, met under driving law 1 at 0.3 and 0.6 m, was felt in none of 32
+   and the robot fell over it. The exact next step: fly `walls.py` with `{"hold": 5}` in its two patterns to see whether this is set 7's or older, then look at what
+   the wall's rule sees in the 0.2 s after a touch at speed (`BUMP_FROM`, `ANS_WALL_STANDS` in `firmware/core/control.c`).
 1. **Forward in the first run after switch-on** (43° simulated). The exact next step: take a point of the line bias against temperature every 30 s of lying still,
    not one a rest, so that the warming after switch-on teaches the slope before the first start; it needs about 40 bytes and a scenario with a lying warm-up in
    `algorithm/forward.py`.
