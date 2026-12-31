@@ -101,7 +101,9 @@ of the landing's width, so there is as much room on either side (the two judges 
   the fields that were the same in every row, and the attitude filter is built small. **52 bytes are free.** The longest tick is 2.59 ms of the 2.6 allowed
   ([BUDGET.md](BUDGET.md)); it was 2.56.
 - Host tests pass; the app's 1,473 tests and the toolkit's 623 pass; `python scripts/verify_algorithm.py` has a chapter for 3.6.0 with eight checks, two of them
-  known fails that say so; the quick suite ran once. The delay proof was made again for the new sources.
+  known fails that say so; the quick suite passed (10.3 minutes; it ran a second time after CT-56). The delay proof was made again for the new sources.
+- **The proof in CI runs in three parts side by side** (`--part 1`, `2`, `3`: the chapters up to set 4, sets 5 and 6, set 7): on CI's machine the whole of it took
+  over 40 minutes with 3.6.0's chapter, 15 before.
 
 ## What is not done
 

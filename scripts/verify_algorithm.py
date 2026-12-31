@@ -677,38 +677,42 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--quick", action="store_true", help="without the fit and the simulated flights")
     ap.add_argument("--full", action="store_true", help="also the simulated lab and the jagged seconds of three old versions")
+    ap.add_argument("--part", choices=["1", "2", "3"], help="one part alone, as CI runs the three side by side: 1 the model, the law, the observer, the C code and the sets up to 4; 2 sets 5 and 6; 3 set 7")
     args = ap.parse_args()
     began = time.time()
-    print("THE MODEL (flown data)")
-    if not args.quick:
-        the_fit()
-    unseen()
-    if not args.quick:
-        played()
-    print("THE LAW (mathematics)")
-    D = gains()
-    stability(D)
-    reach()
-    print("THE OBSERVER (flown data)")
-    observer()
-    print("THE FIRMWARE (C code on this PC)")
-    c_against_mathematics(D)
-    if not args.quick:
-        print("THE ROBOT (simulated, never to be mistaken for flown)")
-        simulated(args.full)
-        print("THE SET THAT ALWAYS ANSWERS (mathematics, the chip, and simulated)")
-        the_edge()
-        the_chip()
-        answers(args.full)
+    if args.part in (None, "1"):
+        print("THE MODEL (flown data)")
+        if not args.quick:
+            the_fit()
+        unseen()
+        if not args.quick:
+            played()
+        print("THE LAW (mathematics)")
+        D = gains()
+        stability(D)
+        reach()
+        print("THE OBSERVER (flown data)")
+        observer()
+        print("THE FIRMWARE (C code on this PC)")
+        c_against_mathematics(D)
+        if not args.quick:
+            print("THE ROBOT (simulated, never to be mistaken for flown)")
+            simulated(args.full)
+            print("THE SET THAT ALWAYS ANSWERS (mathematics, the chip, and simulated)")
+            the_edge()
+            the_chip()
+            answers(args.full)
+    if args.part in (None, "2") and not args.quick:
         print("THE SET THAT RIDES (3.4.0: simulated; flown on flight 10, see its log)")
         rides(args.full)
         print("ARCS UNDER THE LAW (3.5.0, set 6: simulated; flown on flight 10, see its log)")
         laws(args.full)
+    if args.part in (None, "3") and not args.quick:
         print("ROOM TO CATCH ITSELF, FORWARD, THE LAW IN EVERY ARC (3.6.0, set 7: mathematics and simulated; not flown)")
         room(args.full)
     failed = [r for r in RESULTS if r[0] == "FAIL"]
     known = [r for r in RESULTS if r[0] == "KNOWN FAIL"]
-    print(f"\n{sum(r[0] == 'PASS' for r in RESULTS)} PASS, {len(failed)} FAIL, {len(known)} KNOWN FAIL (written down in docs/ALGORITHM.md); {time.time() - began:.0f} s")
+    print(f"\n{sum(r[0] == 'PASS' for r in RESULTS)} PASS, {len(failed)} FAIL, {len(known)} KNOWN FAIL (written down in docs/ALGORITHM.md){f', part {args.part} of 3' if args.part else ''}; {time.time() - began:.0f} s")
     return 1 if failed else 0
 
 

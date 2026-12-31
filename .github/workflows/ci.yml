@@ -137,7 +137,11 @@ jobs:
   algorithm:
     name: The algorithm's proof (docs/ALGORITHM.md)
     runs-on: ubuntu-latest
-    timeout-minutes: 45   # 15 minutes here until 3.5.0; 3.6.0's chapter flies two more sets and four long runs (F27)
+    timeout-minutes: 50   # in three parts side by side (F27): here they take about 10, 10 and 27 minutes; the whole took 15 until 3.5.0 and over 45 with 3.6.0's chapter
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,4 +152,4 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: -r firmware/requirements-tools.txt
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Fit, prediction of unseen flights, gains, margins, C against the mathematics, simulated flights (F23)
-        run: python3 scripts/verify_algorithm.py
+        run: python3 scripts/verify_algorithm.py --part ${{ matrix.part }}

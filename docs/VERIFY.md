@@ -25,7 +25,7 @@ python -m venv .venv
 | `.venv\Scripts\python scripts/verify_algorithm.py` | `.venv/bin/python scripts/verify_algorithm.py` |
 
 On a fresh copy (Windows 11, a desktop PC): about a minute to install, then **about 3 minutes** for the whole proof on a fast desktop PC with many cores; **a slow computer needs over 10 minutes** (the simulated flights use every core), 17 s with `--quick` (no new fit, no simulated flights). `--full` adds the simulated lab and takes some minutes more. A slower machine takes longer; CI's limit is 25 minutes.
-The last line should read `50 PASS, 0 FAIL, 8 KNOWN FAIL`, and the exit status is 0. (Since 3.6.0 the whole proof takes about ten minutes on that PC: it also flies sets 4, 5, 6 and 7 on simulated robots, and four long runs for the direction.)
+The last line should read `50 PASS, 0 FAIL, 8 KNOWN FAIL`, and the exit status is 0. (Since 3.6.0 the whole proof takes about ten minutes on that PC: it also flies sets 4, 5, 6 and 7 on simulated robots, and four long runs for the direction. `--part 1`, `--part 2` or `--part 3` runs one third of it alone, as the project's CI does side by side: the chapters up to set 4, sets 5 and 6, set 7.)
 
 ## What each part proves
 

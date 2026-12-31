@@ -15,7 +15,7 @@ python scripts/verify_algorithm.py --full   # some minutes more: also the simula
 ```
 
 It needs Python with the packages of `firmware/requirements-tools.txt` (numpy, scipy, a C compiler) and nothing else: the recordings are in this
-repository. **The project's CI runs it on a fresh Linux machine at every push** (the job "The algorithm's proof"), so "anyone" has been tried.
+repository. **The project's CI runs it on a fresh Linux machine at every push** (the job "The algorithm's proof", in three parts side by side: `--part 1`, `2` and `3`), so "anyone" has been tried.
 
 **Flown and simulated are never mixed.** FLOWN means read from recordings of the real robot (flights 6 to 8, in
 `docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm flew for
@@ -31,7 +31,7 @@ the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): b
 | The planner's arithmetic | [`algorithm/planner.py`](../algorithm/planner.py) |
 | Arcs under the law: the feedback without the tie, its plan, its check (F26) | [`algorithm/turn.py`](../algorithm/turn.py); set 5 against set 6 on the firmware: [`algorithm/live/turns.py`](../algorithm/live/turns.py) |
 | The fastest leg and stop the model allows, the sensitivity peaks (F26) | [`algorithm/limit.py`](../algorithm/limit.py) |
-| Room to catch itself: the law against the model's own equations; which way is forward, flown and simulated (F27) | [`algorithm/room.py`](../algorithm/room.py), [`algorithm/forward.py`](../algorithm/forward.py) |
+| Room to catch itself: the law against the model's own equations; which way is forward, flown and simulated; real walls under set 7, simulated (F27) | [`algorithm/room.py`](../algorithm/room.py), [`algorithm/forward.py`](../algorithm/forward.py), [`algorithm/live/walls.py`](../algorithm/live/walls.py) |
 | The firmware's numbers, generated | [`firmware/core/control_alg_gains.h`](../firmware/core/control_alg_gains.h), by [`algorithm/generate.py`](../algorithm/generate.py) |
 | The firmware's code | [`firmware/core/control_alg.c`](../firmware/core/control_alg.c); the lab: [`firmware/core/control_lab.c`](../firmware/core/control_lab.c) |
 | Random orders, shoves, every rule on trial, the edge of falling, flight 9's day with its score (F24) | [`algorithm/live`](../algorithm/live) |
@@ -558,7 +558,7 @@ lean buys little on the leg and much on the stop. F25's "0.60 s" was the time un
 
 ### 3.6.0: room to catch itself, which way is forward, the law in every arc (set 7, F27; not flown)
 
-**Set 7 is set 6 with three differences, and it is the set after switch-on** ([CT-53, CT-54, CT-55](firmware-spec/03-control.md), [F27's log](firmware/F27-LOG.md), `python algorithm/room.py`,
+**Set 7 is set 6 with three differences, and it is the set after switch-on** ([CT-53, CT-54, CT-55, and CT-56 for a wall that is not there](firmware-spec/03-control.md), [F27's log](firmware/F27-LOG.md), `python algorithm/room.py`,
 `python algorithm/forward.py`). Sets 0 to 6 are 3.5.0's tick for tick. SIMULATED throughout; flight 11 is its first flight.
 
 **Flight 10's true numbers** (FLOWN, `algorithm/params-flight10.json`): a fall grows at `w = 6.6 /s` (`w2 = 44.5`); one count a tick per second of wheel acceleration tips the body at `c = 5.24 °/s²`
