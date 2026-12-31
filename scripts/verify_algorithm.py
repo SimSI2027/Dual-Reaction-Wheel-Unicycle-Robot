@@ -8,7 +8,7 @@
 
 Each line is one claim of docs/ALGORITHM.md and says PASS or FAIL with the numbers it was judged by. What counts as a pass stands in this file, next to
 the check, and was written before the check was run. Some checks are expected to fail and say so (KNOWN FAIL): the model does not give the size of the
-jagged seconds of the flown versions (docs/ALGORITHM.md, objection 3), and some of the owner's bounds for 3.3.0 and 3.4.0 are not met to the letter (chapters 9 and 11; docs/firmware/F25-LOG.md). The exit status is 0 if nothing else failed.
+jagged seconds of the flown versions (docs/ALGORITHM.md, objection 3), and some of the owner's bounds for 3.3.0 and 3.4.0 are not met to the letter (chapters 9 and 11; docs/firmware/history/F25-LOG.md). The exit status is 0 if nothing else failed.
 
 Needs the tools of requirements-tools.txt (numpy, scipy, ziglang or another C compiler).
 """
@@ -67,7 +67,7 @@ def the_fit() -> None:
 
 def unseen() -> None:
     """Claim: the model predicts stretches of runs that no fit saw better than the model the project had (the data pack's), on every axis, 0.2 s and 0.5 s ahead.
-    Pass: the median error is smaller on each of the six axes at both horizons (the owner's criterion, written down before the fit: docs/firmware/F23-LOG.md)."""
+    Pass: the median error is smaller on each of the six axes at both horizons (the owner's criterion, written down before the fit: docs/firmware/history/F23-LOG.md)."""
     import predict
     r = quiet(predict.table, "test", None, lambda *a, **k: None)
     better = r["better"]
@@ -647,7 +647,7 @@ def main() -> int:
             the_edge()
             the_chip()
             print("(Sets 2, 3, 4 and 6 left the firmware with 3.7.0. What this script proved of them until 3.6.0, the set that always answers, the set that rides against it and the arcs")
-            print(" under the law, is in docs/firmware/F24-LOG.md, F25-LOG.md and F26-LOG.md; sets 5 and 7 are 3.6.0's tick for tick: algorithm/live/same.py)")
+            print(" under the law, is in docs/firmware/history/F24-LOG.md, F25-LOG.md and F26-LOG.md; sets 5 and 7 are 3.6.0's tick for tick: algorithm/live/same.py)")
     if args.part in (None, "2") and not args.quick:
         print("ROOM TO CATCH ITSELF, FORWARD, THE LAW IN EVERY ARC (3.6.0, set 7 against set 5: mathematics and simulated; flown on flight 11, see its log)")
         room(args.full)

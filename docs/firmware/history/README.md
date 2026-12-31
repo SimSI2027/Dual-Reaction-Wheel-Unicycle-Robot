@@ -49,6 +49,30 @@ Finished bench days, session logs, reviews and plans, as they were written. **No
 - [S21-LOG](S21-LOG.md): S21 log: as little measuring as possible before 2.0.0
 - [S23-LOG](S23-LOG.md): S23 log: the model's two gaps, the sequencer, bench day 6 ready
 - [S25-LOG](S25-LOG.md): S25 log: the model after bench day 6, firmware 2.0.3, bench day 7 ready
+- [F5-LOG](F5-LOG.md): Session F5: the review of 2.1.0, and a data day
+- [F6-LOG](F6-LOG.md): F6: a stop that always arrives, and a start that is easy: log
+- [F7-LOG](F7-LOG.md): F7: the bold one, 2.3.0: log
+- [F8-LOG](F8-LOG.md): F8: 2.4.0 from flight 1, and a flight that runs itself
+- [F9-LOG](F9-LOG.md): F9: 2.5.0 from flight 2: a course, a home, and smooth as silk
+- [F10-LOG](F10-LOG.md): F10: the model's tyre fitted to the flights, and a turn that begins at once
+- [F11-LOG](F11-LOG.md): F11: the wheels' room before a turn
+- [F12-LOG](F12-LOG.md): F12: why the robot is restless
+- [F13-LOG](F13-LOG.md): F13: what is upright, cheaper turns, hands like his
+- [F14-LOG](F14-LOG.md): F14: the list, the model's faults, the mends, the virtual flights
+- [F16-LOG](F16-LOG.md): F16: the wheels' room, the catch taken apart, and open firmware 2.9.2
+- [F17-LOG](F17-LOG.md): F17: the line, the waits, exact turns, and open firmware 2.9.3
+- [F18-LOG](F18-LOG.md): F18: smooth turns, open firmware 2.9.4, and the app, the tools and the pages for flight 6
+- [F19-LOG](F19-LOG.md): F19: open firmware 3.0.0: it adapts by itself, holds its place, drives faster, and the shows
+- [F20-LOG](F20-LOG.md): F20: open firmware 3.1.0: the quiet stand, the lab, arcs, the sprint
+- [F21-LOG](F21-LOG.md): F21: the simple laws in the lab, and flight 8 cut to the landing
+- [F22-LOG](F22-LOG.md): F22: quiet turns, a straight sprint, curves that roll, and a weight
+- [F23-LOG](F23-LOG.md): F23: the algorithm
+- [F24-LOG](F24-LOG.md): F24: the robot always answers
+- [F25-LOG](F25-LOG.md): F25: open firmware 3.4.0: the robot rides, and flight 10's long runs
+- [F26-LOG](F26-LOG.md): F26: open firmware 3.5.0: arcs under the law, the physical limit, flight 10's run B
+- [F27-LOG](F27-LOG.md): F27: open firmware 3.6.0: room to catch itself, which way is forward, the law in every arc, flight 11
+- [S30-LOG](S30-LOG.md): S30 log: smooth motion
+- [S30-FINDINGS](S30-FINDINGS.md): S30 findings: smooth motion (open firmware 2.1.0)
 
 ## Reviews, plans and acceptance
 
@@ -64,6 +88,23 @@ Finished bench days, session logs, reviews and plans, as they were written. **No
 - [STATUS](STATUS.md): Open firmware 2.0.0 for the Dual-Reaction-Wheel Unicycle Robot: status
 
 Also: [review F1's studies](review-f1/README.md) (scripts and results), [the values of bench day 2](bench-day-2-values.toml) (bench day 3's replaced them).
+- [FLIGHT-1](FLIGHT-1.md): Flight 1: open firmware 2.3.0, everything in one flight
+- [FLIGHT-2](FLIGHT-2.md): Flight 2: open firmware 2.4.0, a flight that runs itself
+- [FLIGHT-3](FLIGHT-3.md): Flight 3: open firmware 2.6.1: a course, a home, a turn that begins at once
+- [FLIGHT-4](FLIGHT-4.md): Flight 4: open firmware 2.9.0: one thing a run, many times over
+- [FLIGHT-5](FLIGHT-5.md): Flight 5: open firmware 2.9.2: half turns either way, a quieter stand, and a robot that stands without a link
+- [FLIGHT-6](FLIGHT-6.md): Flight 6: open firmware 2.9.4: the gyro measured at a wall, drives that set out at once, half turns in one soft movement
+- [FLIGHT-7](FLIGHT-7.md): Flight 7: open firmware 3.0.0: it learns by itself, holds its place in a turn, drives faster, and gives a show
+- [FLIGHT-8](FLIGHT-8.md): Flight 8: open firmware 3.1.1: the lab first, then speed, curves, circles and spins
+- [FLIGHT-9](FLIGHT-9.md): Flight 9: open firmware 3.3.0: both algorithms on one short day, then fast
+- [FLIGHT-10](FLIGHT-10.md): Flight 10: open firmware 3.5.0: three long runs, one start each
+- [FLIGHT-11](FLIGHT-11.md): Flight 11: open firmware 3.6.0: three long runs under set 7
+- [BENCH-DAY-8](BENCH-DAY-8.md): Bench day 8: the data day
+- [APPROVALS-DAY-8](APPROVALS-DAY-8.md): Bench day 8: everything the owner approves, on one page
+- [DATA-DAY](DATA-DAY.md): The data day: what the model assumes and no recording shows
+- [BENCH-DAY-9](BENCH-DAY-9.md): Bench day 9: the stop that arrives, and ten easy starts
+- [APPROVALS-DAY-9](APPROVALS-DAY-9.md): Bench day 9: everything the owner approves, on one page
+- [TRIG-STUDY](TRIG-STUDY.md): Sines and cosines: what they would change, what they cost, what was adopted
 
 ## Moved paths
 
@@ -122,3 +163,8 @@ Moved on 2026-12-22 (session S29), for tools and notes outside this repository t
 | `docs/firmware/review-f1/` (the whole folder) | `docs/firmware/history/review-f1/` |
 | `push.ps1` | `scripts/push.ps1` |
 | the ledger's sections 2 and 4a to 4w | `docs/development/history/LEDGER-2026-12-22.md` |
+
+Moved on 2026-12-31 (session F28, the owner's order: "old logs together, few files at the top"), from `docs/firmware/` to `docs/firmware/history/`, each under
+its own name: the session logs `F5-LOG.md` to `F27-LOG.md`; the plans `FLIGHT-1.md` to `FLIGHT-11.md`; `APPROVALS-DAY-8.md`, `APPROVALS-DAY-9.md`,
+`BENCH-DAY-8.md`, `BENCH-DAY-9.md`, `DATA-DAY.md`, `S30-FINDINGS.md`, `S30-LOG.md` and `TRIG-STUDY.md`. In `docs/firmware/` stay the documents of the firmware
+that is next (the newest log and flight plan) and those that are kept current. [The index](../README.md) names every one with what it is for.

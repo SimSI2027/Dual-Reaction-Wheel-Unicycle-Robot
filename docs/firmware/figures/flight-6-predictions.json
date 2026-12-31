@@ -1,5 +1,5 @@
 {
- "made_by": "firmware/scripts/campaign17.py 2.9.2 now --robots 32 --first 131000 --gyro 3 --known 0.1, ten classes, --patterns laps,turns,half,eighths, session F18: 1,280 simulated flights of each version (docs/firmware/FLIGHT-6.md, \"What is foretold\"); by hand from its output",
+ "made_by": "firmware/scripts/campaign17.py 2.9.2 now --robots 32 --first 131000 --gyro 3 --known 0.1, ten classes, --patterns laps,turns,half,eighths, session F18: 1,280 simulated flights of each version (docs/firmware/history/FLIGHT-6.md, \"What is foretold\"); by hand from its output",
  "forecast": {
   "note": "FLIGHT-6.md's table. The simulated turns are judged by the truth; the flown ones by the gyro's own count, which is the truth only as far as the calibration at the wall is (note 13 says what each run flew with).",
   "columns": [

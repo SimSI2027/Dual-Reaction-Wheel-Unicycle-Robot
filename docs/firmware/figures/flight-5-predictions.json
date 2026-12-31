@@ -1,5 +1,5 @@
 {
- "made_by": "firmware/scripts/campaign14.py, session F16: 2,640 simulated flights of each version on robots no choice was made on (docs/firmware/F16-LOG.md, parts 6 and 7; docs/research/data-pack/results/campaign16.json); by hand from docs/firmware/FLIGHT-5.md",
+ "made_by": "firmware/scripts/campaign14.py, session F16: 2,640 simulated flights of each version on robots no choice was made on (docs/firmware/history/F16-LOG.md, parts 6 and 7; docs/research/data-pack/results/campaign16.json); by hand from docs/firmware/history/FLIGHT-5.md",
  "forecast": {
   "note": "FLIGHT-5.md's table: what 2.9.2 was foretold on simulated robots that no choice was made on, beside flight 4 as flown and 2.9.1 on the same robots. A half turn of 2.9.2 may go round the other way: it counts by the side that was asked for.",
   "columns": ["Flown, flight 4 (2.9.0)", "2.9.1, simulated", "2.9.2, simulated"],

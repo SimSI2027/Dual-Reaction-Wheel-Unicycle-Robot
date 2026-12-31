@@ -1,6 +1,6 @@
 # Bench day 8, the data day: log
 
-2026-12-23, midday: [BENCH-DAY-8](../BENCH-DAY-8.md), [its approvals](../APPROVALS-DAY-8.md), [what it measures](../DATA-DAY.md). Bench mode, the owner alone at the robot. Nothing under `firmware/` is changed.
+2026-12-23, midday: [BENCH-DAY-8](BENCH-DAY-8.md), [its approvals](APPROVALS-DAY-8.md), [what it measures](DATA-DAY.md). Bench mode, the owner alone at the robot. Nothing under `firmware/` is changed.
 The full record, with the owner's words and times, is in the owner's private folder.
 
 **The outcome: 2.1.1 is on the robot and stays (the owner's word). One turn and two whole data day's patterns, a third broken off after 78 s: the PC's stop did not reach the robot, which stopped itself. By the day's rule that ended the runs; the old pattern was not made.**
@@ -58,7 +58,7 @@ the turning over 20 ms from `data_day.py`. **2.0.3's runs with a heading had the
 | Fastest turning over 20 ms, °/s | 141 to 143 (first turn 147) | 149 | not measured |
 
 - **The model's turns are the robot's in time and starts.** The robot goes less far past, needs less of the wheels and swings less in a drive than the model says.
-- **The floor is a slippery one in the firmware's eyes**: grip 0.42 to 0.59, below every floor of [F5-LOG](../F5-LOG.md)'s table; nearest are "holds a third" (0.60) and "no viscous part" (0.62). The learned creep falls through the day (1.00 to 0.17), the body still creeps 1 to 27° the wrong way.
+- **The floor is a slippery one in the firmware's eyes**: grip 0.42 to 0.59, below every floor of [F5-LOG](F5-LOG.md)'s table; nearest are "holds a third" (0.60) and "no viscous part" (0.62). The learned creep falls through the day (1.00 to 0.17), the body still creeps 1 to 27° the wrong way.
 - **Standing** (`compare_firmware.py`, last minute, without the cable: one run against two): rocking the same, 0.05° and 0.18°; the wheel peak 11 with 2.0.3, 8 and 37 with 2.1.1. Too few to say more.
 - The peak rate stayed under SF-8's 150 (Q64) in every run; no stop for the sensor.
 

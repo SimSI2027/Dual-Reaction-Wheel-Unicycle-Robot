@@ -136,7 +136,7 @@ public sealed partial class RunViewModel : ObservableObject
 
     // ---- the patterns of a flight day (owner's order F7, 2026-12-23; open firmware 2.3.0) ----
 
-    /// <summary>The runs of docs/firmware/FLIGHT-1.md that play themselves, in its order.</summary>
+    /// <summary>The runs of docs/firmware/history/FLIGHT-1.md that play themselves, in its order.</summary>
     public IReadOnlyList<string> FlightPatterns { get; } = [.. TestPattern.Flight.Select(p => p.Name)];
 
     /// <summary>Which of them the switch below plays.</summary>

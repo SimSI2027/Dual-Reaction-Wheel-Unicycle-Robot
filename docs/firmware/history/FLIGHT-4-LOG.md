@@ -1,6 +1,6 @@
 # Flight 4: log
 
-2026-12-26, afternoon: [its plan](../FLIGHT-4.md). Bench mode, the owner alone at the robot, one typed sentence for the day. The day's record, with times and the owner's words, is in the owner's private folder.
+2026-12-26, afternoon: [its plan](FLIGHT-4.md). Bench mode, the owner alone at the robot, one typed sentence for the day. The day's record, with times and the owner's words, is in the owner's private folder.
 Figures first, then what they point to; what to do about it is for the next clean-room session (F14). Nothing under `firmware/` is changed.
 
 **The outcome: 2.9.0 is on the robot and stays. 6 starts, 6 taken, 6 whole runs, 14.6 minutes on its wheels; no fall, no stop, home every time (1 to 5 cm by its own count). Quarter turns are clean 27 times in 32, the second one the same way 24 times in 28 (flight 3: 1 in 13).

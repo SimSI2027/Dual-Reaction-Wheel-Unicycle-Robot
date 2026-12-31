@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""The data day's pattern (the app's TestPattern.DataDay, docs/firmware/BENCH-DAY-8.md), in simulation: does it fit the run length, and what will be seen? No robot.
+"""The data day's pattern (the app's TestPattern.DataDay, docs/firmware/history/BENCH-DAY-8.md), in simulation: does it fit the run length, and what will be seen? No robot.
 
     python firmware/scripts/data_day.py                # 24 bench robots without a cable (a minute)
     python firmware/scripts/data_day.py --runs 96

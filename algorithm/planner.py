@@ -94,7 +94,7 @@ def ten_spins(per_deg: float, pull: float, swing: float = 4 * SWING_EACH) -> lis
     return out
 
 
-# Flight 9's rolling arcs (docs/firmware/FLIGHT-9.md; the app's TestPattern.Flight9Day): the run, then each arc of one drive as (degrees, left positive; radius in cm).
+# Flight 9's rolling arcs (docs/firmware/history/FLIGHT-9.md; the app's TestPattern.Flight9Day): the run, then each arc of one drive as (degrees, left positive; radius in cm).
 # The speed is what the simulated flights rolled round them at: 0.30 m/s under driving law 1, 0.36 under law 3.
 DAY_ARCS = (
     ("curves, 45 cm", 0.30, ((90, 45),)), ("curves, 30 cm", 0.30, ((90, 30),)), ("curves, 15 cm", 0.30, ((90, 15),)),

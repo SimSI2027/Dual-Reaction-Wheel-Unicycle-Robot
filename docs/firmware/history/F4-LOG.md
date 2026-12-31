@@ -314,7 +314,7 @@ nothing is released.
 
 ## Step 5: the plan for bench day 8
 
-[BENCH-DAY-8](../BENCH-DAY-8.md): one write over USB (the owner's approval on the day), the plug out with the switch off, then the link read lying down, then the test
+[BENCH-DAY-8](BENCH-DAY-8.md): one write over USB (the owner's approval on the day), the plug out with the switch off, then the link read lying down, then the test
 pattern three times without the cable, recorded over Bluetooth. No balance-point holds, drives of 1 s only, no new frame. What is new and the owner's to decide on
 the day is the switch "Fast data without the cable" (Q62). The page's table of what is good has, beside 1.0.0 and bench day 7's cable-free run, what 40 simulated
 bench robots without a cable do; their heading swings by 4.6° in the forward drive (8.9° at 95 %) and moves 1.1° in the last 60 s (2.8° at 95 %).

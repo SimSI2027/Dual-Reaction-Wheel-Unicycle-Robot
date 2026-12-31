@@ -65,7 +65,7 @@ end within 4° in 100, set 5 against set 7: with flight 10's numbers the slalom 
 
 **A wheel that stands in a swing is no wall** (CT-56). A brisk start and a catch throw the body into the drive; it swings back, the wheel stands at the swing's turn while the body tips at 30 °/s, and the rule for a wall (a wheel behind its plan and a jolt, for 0.15 s) fired although the motor pulled the other way. The gentle answer to a wall then let the body fall: all three falls of set 7 in flight 11's 192 simulated long runs. Under set 7 the jolt counts only while the motor works towards what holds the wheel. Real walls, 192 simulated runs: felt as before, run for run.
 
-**The build.** 112,076 bytes of 112,128: the table of sets lost the fields that were the same in every row, and the attitude filter is built small. The longest tick: [BUDGET.md](BUDGET.md). The numbers and what is not done: [F27's log](F27-LOG.md).
+**The build.** 112,076 bytes of 112,128: the table of sets lost the fields that were the same in every row, and the attitude filter is built small. The longest tick: [BUDGET.md](BUDGET.md). The numbers and what is not done: [F27's log](history/F27-LOG.md).
 
 ## 3.5.0: arcs under the law (F26)
 
@@ -81,7 +81,7 @@ against 99 and 94; quarter curves of 20 cm 96 and 94 against 100 and 99, of 15 c
 eight scores 72 and 70 against 74 and 76. **Worse: falls in the fast eight** on the second judge, 5 of 48 against 1, which is why set 6 is a choice and not the set after switch-on. Not flown.
 
 **The build.** Set 6 did not fit: 114,460 bytes for a slot of 112,128. The parts of the firmware that a balancing tick spends little time in are now built without copies of functions (`build_target.py`, `QUICK`): 110 kB,
-and the longest tick is estimated at 2.56 ms for 2.48 (the budget is 2.6 ms now, [05-timing](../firmware-spec/05-timing.md); SF-9 is not changed). Sets 0, 2 and 3 are still there. The numbers and what is not done: [F26's log](F26-LOG.md).
+and the longest tick is estimated at 2.56 ms for 2.48 (the budget is 2.6 ms now, [05-timing](../firmware-spec/05-timing.md); SF-9 is not changed). Sets 0, 2 and 3 are still there. The numbers and what is not done: [F26's log](history/F26-LOG.md).
 
 ## 3.4.0: the robot rides (F25)
 
@@ -95,14 +95,14 @@ tilt stop is 20° front to back while it brakes, 15° otherwise ([SF-1](../firmw
 **Turning is still under the old rules**, three of them mended in set 5: an arc's course ends 0.08 s of its rate early, so that the rate that is left carries the body onto its heading and not past it; the asked radius
 is taken at once; and a drive brakes hard once its arc is over. Simulated, 32 robots on each judge, set 4 against set 5: arcs of the slalom that end within 4° 47 and 41 in 100 against 97 and 92, the slalom's score
 78 and 78 against 94 and 89, curves 88 and 86 against 96 and 94, an asked 20 cm driven at 28 to 33 cm against 15 to 21. Not better: the eight (77 and 80 against 70 and 69) and full circles, which the wheels still
-cut short. The numbers and what is not done: [F25's log](F25-LOG.md).
+cut short. The numbers and what is not done: [F25's log](history/F25-LOG.md).
 
 ## 3.3.0: the robot always answers (F24)
 
 3.2.0 and one more set of the hold, **4: the same algorithm, but every order is taken in its tick** ([CT-50](../firmware-spec/03-control.md), [PR-29](../firmware-spec/02-protocol.md)); sets 0 to 3 are unchanged, and set 1 is still the one after switch-on.
 Where the other sets wait for a course, for calm wheels or for a sticking wheel, set 4 moves: it leans into the start, steers onto its course as it rolls, turns with what the wheels have and makes the rest as they allow. The newest order wins, also in the
 middle of another. Forward held keeps its speed (the leash is gone); how fast it may go is what the motors have left, from the calculated edge of falling ([ALGORITHM.md](../ALGORITHM.md), chapter 6). What an arc's wheels cannot pay for is made on the spot after the drive.
-The guard hands the robot to the old law when it swings to and fro, not at a shove. Simulated: 96 of 100 random orders done right for 60, and rougher while it drives. Every rule with its trial: [F24-LOG](F24-LOG.md).
+The guard hands the robot to the old law when it swings to and fro, not at a shove. Simulated: 96 of 100 random orders done right for 60, and rougher while it drives. Every rule with its trial: [F24-LOG](history/F24-LOG.md).
 
 **The black box** has 24 bytes a tick now: the three gyro rates and the accelerations asked of both reaction wheels in every one; fast drives, arcs, hard stops and pushes go first. **The longest tick** is 2.47 ms, every set measured ([BUDGET](BUDGET.md)).
 
@@ -113,7 +113,7 @@ The guard hands the robot to the old law when it swings to and fro, not at a sho
 set 1 is still the one after switch-on. The lab decides between them in flight, in pairs, and then tunes the winner ([CT-48](../firmware-spec/03-control.md),
 [PR-28](../firmware-spec/02-protocol.md)). The law is computed for a drive halfway (in ratio) between the two that were identified, 80 and 15 ms, and is stable on
 both. Simulated on the new model the algorithm stands with a sixth of the old law's jagged seconds, with the fitted drive, with play in it (on which the old law stands as roughly as it flew) and with a
-quick one; on the model the project had before it is as rough as the old law, and its guard hands the robot back in half the runs. Which model is right is the flight's question ([F23-LOG](F23-LOG.md)). The longest step is 2.49 ms ([BUDGET](BUDGET.md)).
+quick one; on the model the project had before it is as rough as the old law, and its guard hands the robot back in half the runs. Which model is right is the flight's question ([F23-LOG](history/F23-LOG.md)). The longest step is 2.49 ms ([BUDGET](BUDGET.md)).
 
 Two things changed for the old law too. **A drive in which an arc is expected sets out wound for it** ([CT-49](../firmware-spec/03-control.md)): A + B up before a left
 arc and down before a right one, because a degree of turning has a price in A + B that no command changes (ALGORITHM.md, chapters 6 and 8); simulated, a circle then
@@ -122,7 +122,7 @@ turns 350 to 356° of 360 where 3.1.2's turned 286. And **the lab's sets are fou
 
 ## 3.1.2: what it does differently (F22)
 
-3.1.1 after flight 8 ([F22-LOG](F22-LOG.md); the plan it flies: [FLIGHT-9](FLIGHT-9.md)). **Quiet in a turn's quiet phases**: the firm hold only while the body
+3.1.1 after flight 8 ([F22-LOG](history/F22-LOG.md); the plan it flies: [FLIGHT-9](history/FLIGHT-9.md)). **Quiet in a turn's quiet phases**: the firm hold only while the body
 sweeps, and set 1, the hum, after switch-on. **It knows that it pulls to the left** ([CT-45](../firmware-spec/03-control.md)): fed forward, learned in each drive, told by note 24; a drive sets out
 with its wheels wound to the other side and stops before they are full, so the sprint no longer swerves. **It finds a balance point up to 4.5° away by itself**
 (CT-46), for a weight on one side. **Curves** (CT-42): they begin when it rolls, keep the speed they began with (0.41 m/s at most), slow down when the motor's command nears
@@ -130,15 +130,15 @@ its limit, and end at the angle asked for. Simulated only; the numbers are in th
 
 ## 3.1.1: what it does differently (F21)
 
-3.1.0 with two simple laws for a wheel that stands, as sets of the lab ([F21-LOG](F21-LOG.md), [CT-40](../firmware-spec/03-control.md)): **the hum** (+400 and
+3.1.0 with two simple laws for a wheel that stands, as sets of the lab ([F21-LOG](history/F21-LOG.md), [CT-40](../firmware-spec/03-control.md)): **the hum** (+400 and
 -400 PWM in turn, so that the wheel never quite sticks) and **simple** (the law's push plus at most 300 PWM more the same way; no kick, no growing push, no
 belt take-up). Set 0 after switch-on is 3.1.0's. Chief of staff's test, 20 robots, laps and turns, seconds that shake while standing: 46 % for set 0, 36 with
 the hum, 31 simple, 32 both; quarter turns clean 80, 83, 75, 78 %; whole 38 or 39 of 40 each. The robot decides in the lab. An arc of 45 cm is taken with none before it.
 
 ## 3.1.0: what it does differently (F20)
 
-3.0.0 after flight 7 ("jagged front to back, too slow, it must stop to turn, the spins were terrible"; [F20-LOG](F20-LOG.md); the plan it flies:
-[FLIGHT-8](FLIGHT-8.md)). The simulation was wrong about the shake, so none of its numbers was polished there: it showed only that each thing
+3.0.0 after flight 7 ("jagged front to back, too slow, it must stop to turn, the spins were terrible"; [F20-LOG](history/F20-LOG.md); the plan it flies:
+[FLIGHT-8](history/FLIGHT-8.md)). The simulation was wrong about the shake, so none of its numbers was polished there: it showed only that each thing
 works at all (`python firmware/scripts/f20.py`), and the robot decides in flight. The rules: [CT-40 to CT-44](../firmware-spec/03-control.md),
 [PR-27](../firmware-spec/02-protocol.md), [SF-5](../firmware-spec/04-safety.md).
 
@@ -155,7 +155,7 @@ works at all (`python firmware/scripts/f20.py`), and the robot decides in flight
 
 ## 3.0.0: what it does differently (F19)
 
-2.9.4 made for the belt with its tension wheel, which is the robot since flight 6 ([F19-LOG](F19-LOG.md); the plan it flies: [FLIGHT-7](FLIGHT-7.md)). The
+2.9.4 made for the belt with its tension wheel, which is the robot since flight 6 ([F19-LOG](history/F19-LOG.md); the plan it flies: [FLIGHT-7](history/FLIGHT-7.md)). The
 numbers are simulated on the model's tight belt (`motion.TIGHT`, the second fit of F19: the floor holds the standing wheel, as flight 6's fast data shows
 it), 64 robots no choice was made on, the same for both versions, 2.9.4 told a slack of 1.0 count as on flight 6 and 3.0.0 told nothing. **3.0.0 has not
 run on the robot.** The rules: [CT-38 and CT-39](../firmware-spec/03-control.md), [SF-5](../firmware-spec/04-safety.md).
@@ -184,7 +184,7 @@ is still several movements (ten spins take 155 s). **The model is not to be beli
 
 ## 2.9.4: what it does differently (F18)
 
-2.9.3 with soft turns ([F18-LOG](F18-LOG.md)). The numbers are simulated (`campaign17.py`: 1,920 flights a version on robots no choice was made
+2.9.3 with soft turns ([F18-LOG](history/F18-LOG.md)). The numbers are simulated (`campaign17.py`: 1,920 flights a version on robots no choice was made
 on, **every version with the same perfect gyro**). **2.9.4 has not run on the robot.** The rules: [CT-35 and CT-36](../firmware-spec/03-control.md).
 
 - **A half turn is one soft movement** (CT-35). Its wheels come down inside it only as far as the drive after it sets out with: 55 of A + B on the
@@ -204,7 +204,7 @@ on, **every version with the same perfect gyro**). **2.9.4 has not run on the ro
 **Built, never flown; 2.9.4 contains it.** Corrected in F18: the numbers for exact turns below compare 2.9.2 with a gyro that is off against 2.9.3
 with a calibrated one, so they are the calibration's above all. With the same gyro 2.9.3's turns are hardly more exact than 2.9.2's and rougher.
 
-Made from flight 5 ([F17-LOG](F17-LOG.md)); the base is 2.9.2, and the balance, the start, home, the wall and every stop are 2.9.2's. The numbers
+Made from flight 5 ([F17-LOG](history/F17-LOG.md)); the base is 2.9.2, and the balance, the start, home, the wall and every stop are 2.9.2's. The numbers
 are simulated (`campaign17.py`: 2,560 flights a version on robots no choice was made on, each with a gyro whose scale is off by up to 3 %).
 **2.9.3 has not run on the robot.** The rules: [CT-33 to CT-37](../firmware-spec/03-control.md), [PR-26](../firmware-spec/02-protocol.md) and
 [SF-6](../firmware-spec/04-safety.md).
@@ -235,7 +235,7 @@ simulated, 11.8 flown), and a wall run is 3 in 100 worse.
 
 ## 2.9.2: what it does differently (F16)
 
-Made for the owner's decision of 2026-12-27 that the reaction wheels' stops go up by 20 ([F16-LOG](F16-LOG.md)); the base is 2.9.1, and the shake's
+Made for the owner's decision of 2026-12-27 that the reaction wheels' stops go up by 20 ([F16-LOG](history/F16-LOG.md)); the base is 2.9.1, and the shake's
 mend, the lost link, home, the wall and every stop but SF-3 are 2.9.1's, line for line. The numbers are simulated (`campaign14.py`: 2,640 flights
 on robots no choice was made on). 2.9.2 has not run on the robot. The rules: [CT-30 to CT-32](../firmware-spec/03-control.md) and
 [SF-3](../firmware-spec/04-safety.md).
@@ -265,7 +265,7 @@ gain with both. Why the robot balances behind after a raise is not known.
 
 ## 2.9.1: what it does differently (F14)
 
-Made from flight 4's data ([F14-LOG](F14-LOG.md)); the base is 2.9.0, and the turning law, the catch, home, the wall and every stop but SF-6 are
+Made from flight 4's data ([F14-LOG](history/F14-LOG.md)); the base is 2.9.0, and the turning law, the catch, home, the wall and every stop but SF-6 are
 2.9.0's, line for line. The numbers are simulated (`campaign14.py`: 4,320 flights on robots no choice was made on). 2.9.1 has not run on the robot.
 The rules: [CT-29](../firmware-spec/03-control.md) and [SF-6](../firmware-spec/04-safety.md).
 
@@ -284,11 +284,11 @@ The rules: [CT-29](../firmware-spec/03-control.md) and [SF-6](../firmware-spec/0
   stop pressed in the gap) is row 18 of [APP-CHANGES](APP-CHANGES.md).
 
 **Not proven**: all of it on the robot; that the robot's shake is this relay; the falls in a wall run (7 in 100 where 2.9.0 has 6: within chance,
-on the worse side). **Not changed, and not good**: half turns, the waits off the course after them, the catch ([the table](F14-LOG.md#7-ready-to-show-flown-290-new-target)).
+on the worse side). **Not changed, and not good**: half turns, the waits off the course after them, the catch ([the table](history/F14-LOG.md#7-ready-to-show-flown-290-new-target)).
 
 ## 2.9.0: what it does differently (F13)
 
-Made from the black boxes and fast data of flights 1 to 3 ([F13-LOG](F13-LOG.md)); the base is F12's candidate 2.8.0. The numbers are simulated
+Made from the black boxes and fast data of flights 1 to 3 ([F13-LOG](history/F13-LOG.md)); the base is F12's candidate 2.8.0. The numbers are simulated
 (`rule13.py`, `flight4.py`, the acceptance tests) on a model that now has hands like the owner's and a tyre that slides in a sweep as flown. 2.9.0
 has not run on the robot. The soft turning law (0), the start's checks, the wall and every stop are 2.8.0's, and those are 2.7.0's. The rules:
 [CT-26, CT-27 and CT-28](../firmware-spec/03-control.md).
@@ -315,9 +315,9 @@ has not run on the robot. The soft turning law (0), the start's checks, the wall
 
 *F12 (2026-12-25) played 2.7.0 on a better model, whose sensor has the misfit that flights 1 to 3 show: after a turn 2.7.0 believes a roll that
 is not there and creeps off its place. A candidate 2.8.0 that knows and learns it was built and not chosen then; F13 built 2.9.0 on it (above).
-[F12's log](F12-LOG.md) has the figures side by side.*
+[F12's log](history/F12-LOG.md) has the figures side by side.*
 
-Made from flight 3 ([its log](history/FLIGHT-3-LOG.md)) and the owner's orders of 2026-12-25 ([F11-LOG](F11-LOG.md)); the numbers are simulated
+Made from flight 3 ([its log](history/FLIGHT-3-LOG.md)) and the owner's orders of 2026-12-25 ([F11-LOG](history/F11-LOG.md)); the numbers are simulated
 (`turn_room.py`, `flight4.py`, `decide.py`, the acceptance tests), on a model whose jolt was too low twice and whose bad turns are shorter than the
 robot's. 2.7.0 has not run on the robot. The start, the wall straight on, every stop and the soft turning law (0) are 2.6.1's. The rules:
 [CT-11 and CT-12 for 2.7.0, CT-23, CT-24, CT-25](../firmware-spec/03-control.md) and [PR-25](../firmware-spec/02-protocol.md).
@@ -351,7 +351,7 @@ clean turns, no worse in starts, drives, home, wall and whole runs. 24 robots: c
 
 ## 2.6.1: what it does differently (F10)
 
-Made from the model fitted to flights 1 and 2 ([F10-LOG](F10-LOG.md), [the fit](../research/data-pack/results/flights-1-2-fit.md)); the numbers are
+Made from the model fitted to flights 1 and 2 ([F10-LOG](history/F10-LOG.md), [the fit](../research/data-pack/results/flights-1-2-fit.md)); the numbers are
 from `python firmware/scripts/decide.py` (flight 3's four runs in the owner's room and on the open floor, 48 robots, 2.5.0 beside it with the same
 robots and random numbers). 2.6.1 has not run on the robot. (2.6.0, built an hour before it in the same session, is the same but for the dash's
 readying, which it did as fast as a turn winds; it was never written either.) Home, the wall, the start and every stop are 2.5.0's, untouched. The
@@ -393,7 +393,7 @@ not.
 
 ## 2.5.0: what it does differently (F9)
 
-Made from [flight 2](history/FLIGHT-2-LOG.md), the first flight of 2.4.0 ([F9-LOG](F9-LOG.md)); the numbers are from `python firmware/scripts/room.py --robots 48`
+Made from [flight 2](history/FLIGHT-2-LOG.md), the first flight of 2.4.0 ([F9-LOG](history/F9-LOG.md)); the numbers are from `python firmware/scripts/room.py --robots 48`
 (the owner's room rebuilt, starts crooked by up to 20°), `motion.py --flight` and `silk.py`. 2.5.0 has not run on the robot.
 
 - **A course** ([CT-11](../firmware-spec/03-control.md)). The heading a second before the release was noticed is the run's course. A turn by angle moves it by
@@ -419,13 +419,13 @@ Made from [flight 2](history/FLIGHT-2-LOG.md), the first flight of 2.4.0 ([F9-LO
 - **In the owner's room** (3 m of hard floor, walls, a carpet's edge; crooked starts): 191 of 192 runs whole (2.4.0: 140). Reaction wheels: 71 in the middle,
   85 at most.
 
-**Not proven**: all of it on the robot. The direction can only be judged from outside (the tape of [FLIGHT-3](FLIGHT-3.md)). The model's tyre creeps more
+**Not proven**: all of it on the robot. The direction can only be judged from outside (the tape of [FLIGHT-3](history/FLIGHT-3.md)). The model's tyre creeps more
 than the real one while wheels wind (it said 3 to 4° the wrong way of 2.4.0's turns, the robot did 0.1°), so the wait before a turn may be longer than
 the real floor needs; and it underrates the heading's wander while standing (2.4° against 9.0° flown for 2.4.0).
 
 ## 2.4.0: what it does differently (F8)
 
-Made from [flight 1](history/FLIGHT-1-LOG.md), the first flight of 2.3.0 ([F8-LOG](F8-LOG.md)); the numbers are from `python firmware/scripts/motion.py --flight --runs 48`
+Made from [flight 1](history/FLIGHT-1-LOG.md), the first flight of 2.3.0 ([F8-LOG](history/F8-LOG.md)); the numbers are from `python firmware/scripts/motion.py --flight --runs 48`
 and `python firmware/scripts/easy_start.py`, on the model as flight 1 corrected it.
 
 - **The start waits** ([SF-13](../firmware-spec/04-safety.md)). Asked to start, the robot is no longer refused for being moved: for up to 10 s it waits, and it takes the
@@ -470,9 +470,9 @@ simulated turns are slower than the real ones (2.1 s against 1.2 s): it is pessi
 Laws to choose from ([CT-22, CT-23](../firmware-spec/03-control.md#laws-to-choose-from-curves-a-wall), command `63`): four for turning and four for driving, chosen while
 it stands between two moves, so that one run compares them on the real robot. **Law 0 of each is 2.2.0's**: with 0 and 0, on 32 simulated robots over 75 s with
 four turns and three drives, every motor command of 2.3.0 is 2.2.0's, tick for tick. Every stop and limit is as it was, but SF-21's first clause, which waits
-during a sweep and a retreat ([F7-LOG](F7-LOG.md)). The numbers are from `python firmware/scripts/motion.py --flight --runs 96`: 96 robots fitted to the flight
+during a sweep and a retreat ([F7-LOG](history/F7-LOG.md)). The numbers are from `python firmware/scripts/motion.py --flight --runs 96`: 96 robots fitted to the flight
 of 2026-12-23 (no cable, the hard smooth floor; [how well](../research/data-pack/results/flight-1223.md)) play the app's five flight patterns; they are the
-predictions of [FLIGHT-1](FLIGHT-1.md).
+predictions of [FLIGHT-1](history/FLIGHT-1.md).
 
 | Turning law | The idea | A quarter turn, simulated: seconds, wrong way first, beyond, sweeps |
 |---|---|---|
@@ -519,7 +519,7 @@ learns but the roam's "left" does not know. With the wheels kept at 55 each a pu
 
 ## 2.1.1: what it does differently (F5)
 
-The review of 2.1.0 ([F5-LOG](F5-LOG.md)). The law is 2.1.0's; three things in it changed, and the firmware now tells what the law learned and wants. Every stop, limit and frame is as it was.
+The review of 2.1.0 ([F5-LOG](history/F5-LOG.md)). The law is 2.1.0's; three things in it changed, and the firmware now tells what the law learned and wants. Every stop, limit and frame is as it was.
 
 | | 2.1.0 | 2.1.1 |
 |---|---|---|
@@ -529,7 +529,7 @@ The review of 2.1.0 ([F5-LOG](F5-LOG.md)). The law is 2.1.0's; three things in i
 
 **What the firmware tells** (PR-19, the law frame): once in two seconds, in every other state frame's place and so without one byte more on the link: the phase of a turn, what is asked,
 the heading still to go, the common wheel speed and the drive speed its plans ask for, and what it has learned: grip, creep, the cost of a stop, how gentle a sweep is, the drive motor's
-strength, the steering, the tyre. A recording shows them beside what the robot did ([DATA-DAY](DATA-DAY.md)).
+strength, the steering, the tyre. A recording shows them beside what the robot did ([DATA-DAY](history/DATA-DAY.md)).
 On the emulated chip the tick in which a law frame is made takes 1.93 ms (the longest of 2.1.0: 1.87; allowed: 2.0, [BUDGET](BUDGET.md)).
 
 **What stays**: on a floor that holds the body three times as hard as the model's, or drags at it four times as hard, a quarter turn is 5 to 8 sweeps and 11 to 14 s; on one that slides
@@ -539,7 +539,7 @@ turn both wheels are below 40 at once (`odd_floors.py`). The turning peaks at 14
 ## 2.1.0: what it does differently (S30)
 
 Smooth motion. New are the turns by angle, the drives, and a softer front-to-back law while it stands calmly. The gains on the settings pages are 2.0.3's, and so is the law sideways. Every stop, limit and frame is as it was. All of it is simulated; what was tried, with the
-numbers, is in the [S30 log](S30-LOG.md).
+numbers, is in the [S30 log](history/S30-LOG.md).
 
 | Cause of the jerk | What 2.0.3 and 2.0.4 do | 2.1.0 |
 |---|---|---|
@@ -642,7 +642,7 @@ the control law knows that the floor holds the body (`attitude_heading_held`), a
 creeps round. Its thermometer does: each degree away from the temperature at rest allows 0.3 °/s more. *(S7)* The wheel rolls to and fro
 even then and takes the heading along a slight arc; a line followed through those seconds, turn against way rolled, tells the two apart (*S11:* a Kalman filter with two states, so that it keeps up with a warming sensor). The
 heading drifts 0.25° in two minutes of turning instead of 1.0° (standard deviation, 20 simulated runs). *(S9)* The heading is the direction the body
-faces, not the sum of its turn about the vertical: the two drift apart when it sways ([TRIG-STUDY.md](TRIG-STUDY.md)).
+faces, not the sum of its turn about the vertical: the two drift apart when it sways ([TRIG-STUDY.md](history/TRIG-STUDY.md)).
 
 ## The three loops
 

@@ -1,6 +1,6 @@
 # Flight 8: log
 
-2026-12-28, 19:06 to 19:39: [its plan](../FLIGHT-8.md). Bench mode, the owner at the robot, one typed sentence for the day. A short log by the owner's order: the analysis is the next session's (clean room, Fable).
+2026-12-28, 19:06 to 19:39: [its plan](FLIGHT-8.md). Bench mode, the owner at the robot, one typed sentence for the day. A short log by the owner's order: the analysis is the next session's (clean room, Fable).
 
 **The outcome: 3.1.1 is on the robot and clearly smoother than 3.0.0 was, but not yet as smooth as flight 6 (7 of 802 seconds shake; flight 7: 59 of 1,138; flight 6: 2 of 1,547). The owner: "it seemed awesome". The lab kept set 1, the quiet stand with the hum, a hair before set 0. The sprint reached 0.51 m/s. Curves of 45 and
 30 cm and one full circle of 45 cm were driven without a stop. Seven of ten runs whole, three falls, all at 0.4 m/s and more. "Ten spins in a tiny circle" did not happen: it turned once, on the spot.**

@@ -23,7 +23,7 @@ The jolt (silk.py) is the angular acceleration over 40 ms, all three axes. By fr
 - **Nothing lies above 20 Hz**, in any moment of any flight: 0 % of the jolt's square, with wheels at 10 to 80 turns a second. (The box could not show
   a vibration below about 2.5 °/s at 40 Hz; anything of the size of the jolt it would.)
 - **Flight 4 moves the body no harder; it shakes more.** Below 8 Hz its drives are flights 2 and 3's (109 for 104 and 99); what is new lies between 10
-  and 20 Hz (56 % of a drive's jolt, 6 and 12 % before): the shake through the crossing of the belt's slack ([F14-LOG](../../../firmware/F14-LOG.md)).
+  and 20 Hz (56 % of a drive's jolt, 6 and 12 % before): the shake through the crossing of the belt's slack ([F14-LOG](../../../firmware/history/F14-LOG.md)).
 - **A turn's jolt is the turn**: 88 % of it is heading, the sweep's own start and stop. The model says 322 to 347 for the flown 351.
 - **One line is there always: the pitch at 10 to 17 Hz**, 20 to 50 thousandths of a degree while standing, the drive train's own (belt and pitch law).
   It is twice as large while a reaction wheel turns at 12 to 16 turns a second, but its frequency does not go with the wheels' (correlation 0.26). The

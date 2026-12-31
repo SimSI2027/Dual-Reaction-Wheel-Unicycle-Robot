@@ -1,6 +1,6 @@
 # Flight 10: log
 
-2026-12-30, 13:48 to 14:22: [its plan](../FLIGHT-10.md). Bench mode, the owner at the robot, one typed sentence for the day.
+2026-12-30, 13:48 to 14:22: [its plan](FLIGHT-10.md). Bench mode, the owner at the robot, one typed sentence for the day.
 
 **The outcome: 26 minutes on its wheels with 3.5.0, in seven stretches; run A flew eleven minutes whole. Four ended early: two falls with the drive at its limit, two collisions on its right side. The law (set 6) does not yet beat the rules (set 5):
 its quarter curves end almost exactly on their heading (0.3° off in the middle, set 5 5°), its slalom is no better, and its full circles are worse. The eight never fell.**

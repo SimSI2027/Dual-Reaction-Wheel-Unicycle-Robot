@@ -1,6 +1,6 @@
 # Flight 9: log
 
-2026-12-29, 17:18 to 17:42: [its plan](../FLIGHT-9.md). Bench mode, the owner at the robot, one typed sentence for the day.
+2026-12-29, 17:18 to 17:42: [its plan](FLIGHT-9.md). Bench mode, the owner at the robot, one typed sentence for the day.
 
 **The outcome: the algorithm flew for the first time and beat the old law on the real robot. Eight runs with 3.3.0, seven whole, no fall. The eighth was switched off by the app's own 8° rule while the robot was already coming back. Smoother than any flight before: no second of 895 shakes, 3 % of the
 standing seconds are jagged (flight 8: 25). The same fourteen orders: 10 done right with set 2 (score 71), all with set 4 (score 100). The owner preferred set 4.**

@@ -1,6 +1,6 @@
 # Flight 2: log
 
-2026-12-24, midday: [its plan](../FLIGHT-2.md). Bench mode, the owner alone at the robot, one typed sentence for the day. The day's record, with times and the owner's words, is in the owner's private folder.
+2026-12-24, midday: [its plan](FLIGHT-2.md). Bench mode, the owner alone at the robot, one typed sentence for the day. The day's record, with times and the owner's words, is in the owner's private folder.
 Figures first, then what they point to; what to do about it is for the next clean-room session. Nothing under `firmware/` is changed.
 
 **The outcome: 2.4.0 is on the robot and stays. 7 starts asked, 7 taken. 12.6 minutes on its wheels. Every turning law lands a quarter turn within about 1°, every driving law holds its course within about 2° over 12 s.

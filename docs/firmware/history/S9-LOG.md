@@ -86,7 +86,7 @@ without any lockout. The guessing now reaches all 90, and the same loop must sta
 
 ## Step 1, end: the sines
 
-- [TRIG-STUDY.md](../TRIG-STUDY.md). Eight variants, six sets of 10,000 robots each. Only the heading is worth it: it summed the turn about the vertical, which a swaying body has without ever turning.
+- [TRIG-STUDY.md](TRIG-STUDY.md). Eight variants, six sets of 10,000 robots each. Only the heading is worth it: it summed the turn about the vertical, which a swaying body has without ever turning.
   Adopted in `attitude.c`; test `test_circling`, failed before. Repeated on the new law with robots 30000 to 31999: within 5° of the turn 1907 instead of 1860 (older drive), 1913 instead of 1893 (belt).
 - All host tests, 84 checks on the emulated chip and the budget pass: worst step still 1.43 ms.
 

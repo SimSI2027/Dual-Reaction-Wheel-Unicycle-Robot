@@ -11,7 +11,7 @@ namespace BalanceControl.Core.Tests;
 
 /// <summary>
 /// Bench day 8, run 3 (docs/firmware/history/BD8-LOG.md): one write was not answered, and no later frame arrived, the stop among them. Reproduced on
-/// the simulated link, which follows Bluetooth's rule of one write with response at a time, and then mended (docs/firmware/F6-LOG.md, part A): the
+/// the simulated link, which follows Bluetooth's rule of one write with response at a time, and then mended (docs/firmware/history/F6-LOG.md, part A): the
 /// whole Core against the simulated unicycle, as the app wires them.
 /// </summary>
 public sealed class LostAnswerTests

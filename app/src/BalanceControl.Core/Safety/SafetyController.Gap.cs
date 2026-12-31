@@ -137,7 +137,7 @@ public sealed partial class SafetyController
     private long? _dropFrom; // the robot was seen on its way since then
 
     /// <summary>
-    /// Flight 5's run "The link" (docs/firmware/FLIGHT-5.md): the app closes its own Bluetooth link, once in a step that says so, and stays away for the
+    /// Flight 5's run "The link" (docs/firmware/history/FLIGHT-5.md): the app closes its own Bluetooth link, once in a step that says so, and stays away for the
     /// step's time. Only in a pattern of a flight day whose sentence was typed today, only while the run is on and the robot has said that it is a
     /// firmware which holds its place. What follows is what follows any lost link; a stop pressed meanwhile is kept and ends the waiting at once.
     /// </summary>

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace BalanceControl.Core.Tests;
 
-/// <summary>What flight 4 added (docs/firmware/FLIGHT-4.md): the drive by distance, half and full turns, five patterns, three notes, and lost data that ends no run.</summary>
+/// <summary>What flight 4 added (docs/firmware/history/FLIGHT-4.md): the drive by distance, half and full turns, five patterns, three notes, and lost data that ends no run.</summary>
 public sealed class Flight4Tests
 {
     private const string Sentence = "I approve the flight day for 2026-12-13"; // the rig's day

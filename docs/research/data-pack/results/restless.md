@@ -92,5 +92,5 @@ less than the real one.**
 
 ## What a firmware can do with it
 
-A candidate, 2.8.0, was written and tested; [F12's log](../../../firmware/F12-LOG.md) has what it does, the decision by the owner's rule and its figures
+A candidate, 2.8.0, was written and tested; [F12's log](../../../firmware/history/F12-LOG.md) has what it does, the decision by the owner's rule and its figures
 beside 2.6.1 and 2.7.0. 2.9.0, which flew on flight 4, contains it.

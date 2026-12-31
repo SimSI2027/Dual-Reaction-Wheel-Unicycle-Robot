@@ -57,7 +57,7 @@ From the data pack and its model; each point shapes a requirement below.
   *(default)*. Derivative action works on measured rates, never on a change of target (no kick). Every integrator is limited, stops
   integrating while its output is at a limit, and starts from zero at each start. *(S7, approval Q24: now checked for every integrator.
   "At a limit" = the command is at its largest value, in the soft start the share allowed then. The change per tick is not meant, Q25.)*
-- *(2.1.0, CD-44, [S30-LOG](../firmware/S30-LOG.md) C3)* **Standing calmly, the front-to-back law is softer**: gain 5 times 1.2, gain 6 times 0.9, gain 7 times 0.93, and a gentler way through the belt's slack. The full law is
+- *(2.1.0, CD-44, [S30-LOG](../firmware/history/S30-LOG.md) C3)* **Standing calmly, the front-to-back law is softer**: gain 5 times 1.2, gain 6 times 0.9, gain 7 times 0.93, and a gentler way through the belt's slack. The full law is
   back in the same tick at 2° of lean or 20 °/s of tipping, in part below that (the squares added), and is let go over 0.2 s. A turn by angle always has the full law. Both laws keep the same margins (`design_control.py --check`).
 
 ## Drive
@@ -67,7 +67,7 @@ From the data pack and its model; each point shapes a requirement below.
   release the wheel is at rest within 3 s with at most two swings of the pitch above 2°. At rest means: the average drive speed
   over any 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15: was |speed| ≤ 1, which the wheel that also balances the body
   cannot keep in every tick)*.
-  *(2.1.0, CD-42, [S30-LOG](../firmware/S30-LOG.md) C2; the numbers above hold)* The target follows a plan with limited jerk (20 drive units/s³), and the lean for speeding up and for the tyre's
+  *(2.1.0, CD-42, [S30-LOG](../firmware/history/S30-LOG.md) C2; the numbers above hold)* The target follows a plan with limited jerk (20 drive units/s³), and the lean for speeding up and for the tyre's
   resistance is asked for ahead of it. While it rolls the firmware learns the drive motor's strength (0.6 to 1.1 of the model's; the command is divided by it, but raised to 4700 at most, so that SF-5's third clause never counts for it), what the tyre resists, and how much
   rolling turns the body (0 to 11 units/s² a count). It keeps all three until power-off. If the heading strays more than 6° while the wheels steer, the speed asked for falls slowly, by 0.2 of itself a second at most.
 - **CT-10** Standing, the wheel's position is held: over a 30 s run without keys the wheel ends within 2000 encoder counts of where it
@@ -138,12 +138,12 @@ From the data pack and its model; each point shapes a requirement below.
   twisted at 100 to 120 °/s² for that second: a drive's beginning was rougher than 2.5.0's): from more than 10 of A + B on the side rolling will wind them further down to 10 on the other side, and from
   more than 55 on the other side up to 40. The side is the flights' (forward winds A + B up) until the run has learned its own. Steering holds
   against a rolling wheel up to a wheel speed of **66** (62 until now), so a dash ends for spent wheels 4 units later.
-  Simulated on the fitted model, 48 robots, flight 3's four runs in the owner's room, 2.6.1 ([F10-LOG](../firmware/F10-LOG.md), part 4): the wait
+  Simulated on the fitted model, 48 robots, flight 3's four runs in the owner's room, 2.6.1 ([F10-LOG](../firmware/history/F10-LOG.md), part 4): the wait
   before a turn moves is 0.21, 1.10, 0.68 and 1.35 s by run (2.5.0: 1.06, 2.18, 2.32, 2.95); 30 of 432 dashes end early for spent wheels (93); 192 of
   192 runs whole (187); a soft quarter turn goes 4.6° beyond and comes back (1.3°); a dash waits 0.72, 0.55 and 0.75 s before it rolls (0.55, 0.53,
   0.54).
 - **CT-11 and CT-12, 2.7.0 (F11, from flight 3): the wheels' room before a turn.** *Where this differs from what is above, this holds.* Flight 3
-  ([log](../firmware/history/FLIGHT-3-LOG.md), [F11-LOG](../firmware/F11-LOG.md)): a quarter turn was one clean movement in 29 of 31 with the wheels
+  ([log](../firmware/history/FLIGHT-3-LOG.md), [F11-LOG](../firmware/history/F11-LOG.md)): a quarter turn was one clean movement in 29 of 31 with the wheels
   fresh and in 4 of 22 after a drive or as the second the same way; a sweep costs 117 units of A + B (brisk) or about 150 (soft), and the turn stopped
   using its wheels at 66 each. **Turning law 0 (soft) turns as 2.6.1 does**: what follows is for the turning laws 1 to 3 and a turn that was asked for.
   *More room*: a wheel is wound up to 70 (A + B 140; 62), a sweep is planned so that no wheel passes 76 (70) and pushes no harder from 80 (76); the
@@ -159,9 +159,9 @@ From the data pack and its model; each point shapes a requirement below.
   is more than 2° off its course waits, for 2.5 s at most, with the stick taken as released; meanwhile the law's own sweep is made from 1.6° off after
   0.15 s of calm (otherwise from 3° after 0.5 s). In flight 3 the drives that began within 2° with fresh wheels went 2.0° off at most in the middle
   (worst 5.1), those that began further off 7.0° (18.8), those that began with spent wheels 6.7° (20.8).
-- **CT-12 Turns.** *(2.1.0, CD-41, [S30-LOG](../firmware/S30-LOG.md) C1)* **A turn by angle is one sweep, or the fewest equal ones the wheels can pay for.** First both wheels are run up slowly the other way
+- **CT-12 Turns.** *(2.1.0, CD-41, [S30-LOG](../firmware/history/S30-LOG.md) C1)* **A turn by angle is one sweep, or the fewest equal ones the wheels can pay for.** First both wheels are run up slowly the other way
   while the tyre holds (at most 124 of common speed, 62 each, less what the balance needs apart, and they make way when it needs more); then one S-shaped sweep takes them through zero to the other side: 0.24 s up to 120 to 132 °/s, 0.36 s down (0.28 until 2.8.0),
-  a small one quicker; then they are let down gently, to where the heading comes right; if the body comes back 1° past that and still moves, the let-down ends there. In every phase: near 76 *(2.1.1, [F5-LOG](../firmware/F5-LOG.md); was 70)* no wheel is driven further, to
+  a small one quicker; then they are let down gently, to where the heading comes right; if the body comes back 1° past that and still moves, the let-down ends there. In every phase: near 76 *(2.1.1, [F5-LOG](../firmware/history/F5-LOG.md); was 70)* no wheel is driven further, to
   either side, and beyond it the pair makes way for the balance; and turning faster than 30 °/s that no sweep asked for is braked. No more than 132 °/s is asked for; about 145 is seen, 151 at most in simulation (over 20 ms: 149, 155 at most). Passing 150 is no fault in itself: [SF-8](04-safety.md) looks at the step from one reading to the next, so what counts is a body stopped dead from there (Q64).
   A sweep stops in time for no wheel to pass 70 *(2.1.1; was 64)*, and from 76 on a wheel is not pushed further *(was 70)*. **After a sweep that stopped short, the next wind-up goes the way the turn goes** *(2.1.1: 2.1.0 took the way from where the body stood in that tick, and one wind-up in six went backwards)*. What the floor takes, what the body creeps and what a stop costs are learned while it turns and kept until power-off. The last degrees: a slow change of the common speed
   (at most 30 a wheel), or on a floor where that moves nothing a burst like the hold's. Arrival, time limits, what ends a turn and what is reported are unchanged.
@@ -186,7 +186,7 @@ From the data pack and its model; each point shapes a requirement below.
 ## Laws to choose from, curves, a wall
 
 *(F7, 2026-12-23; from version 2.3.0. The owner's order: move like it means it, and carry several clearly different laws aboard so that one run compares
-them on the real robot. What each is for, and what is predicted of it, is in [CONTROL.md](../firmware/CONTROL.md) and [FLIGHT-1.md](../firmware/FLIGHT-1.md).)*
+them on the real robot. What each is for, and what is predicted of it, is in [CONTROL.md](../firmware/CONTROL.md) and [FLIGHT-1.md](../firmware/history/FLIGHT-1.md).)*
 
 - **CT-22 The laws aboard.** Command `63` chooses one of four turning laws and one of four driving laws (PR-23): in RAM, 0 and 0 after power-on, and only
   while the robot stands between two moves (no turn, no drive plan, not rolling for a turn, not at a wall) or with the motors off. *(Until 2.3.0:)* Law 0 of each is
@@ -261,7 +261,7 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   at less than 0.3 of what the plan turns at (40 °/s or more), with the fastest wheel under 74, for 40 ms: the sweep lets go, the body turns 4° back,
   and that is its course; the turn is over. Note 10 tells either. On the way home the next try turns the other way round. **Not proven**: there is no
   flown touch from the side that was recorded as one, and in the flown data a heading that jolts (up to 58 °/s in free drives) is no sign of one;
-  the model's contact is a guess, and with it a touch ends most runs before either rule can answer ([F11-LOG](../firmware/F11-LOG.md)). In the open
+  the model's contact is a guess, and with it a touch ends most runs before either rule can answer ([F11-LOG](../firmware/history/F11-LOG.md)). In the open
   room neither rule was told once in 60 simulated runs.
 - **CT-24 Home.** *(2.5.0, F9; the owner's order.)* The tick the hands let go, the robot is at home: that place and that direction are kept for the
   whole run. The direction is the one it had a second before the release was noticed, while the hands held it calm (the release is seen 0.5 to 2.6 s
@@ -334,14 +334,14 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   run begins with (the angle from the zero, at most 1°) is taken in full only from a body that is held still (tipping front to back no faster than 5 °/s), less the faster it tips, and
   none of it from 15 °/s on. A trim that began with the passing angle sent the drive wheel 7 cm to and fro after the hands.
 
-- **CT-29 A crossing of the belt's slack that goes to and fro comes on gently.** *(2.9.1, F14; `docs/firmware/F14-LOG.md`, part 2.)* The crossing of
+- **CT-29 A crossing of the belt's slack that goes to and fro comes on gently.** *(2.9.1, F14; `docs/firmware/history/F14-LOG.md`, part 2.)* The crossing of
   the slack (CT-13) is commanded with 528 PWM and more whatever the law asked for, and that command comes on at the belt setting's pace (H, 380 PWM a
   tick): at once. The body feels the motor start, tips the other way, the law asks the other way 6 to 10 ticks later, and the motor is sent back as
   hard: the to and fro at 11 to 16 Hz of flights 1 to 4 (16 % of flight 4's seconds). The law counts its crossings to and fro, each forgotten with a
   time constant of 0.5 s; above six, and for 3 s after, the crossing's command rises by 120 PWM a tick, never faster than H. Not within 20 s of a
   wall that was felt (flag 4096): there the hard crossing catches the body. Simulated on robots no choice was made on (4,320 flights): 11.0 % of
   the seconds shook, now 2.2 %; 82 quarter turns in a hundred are clean where 85 were.
-- **CT-30 Turns and drives use the wheels' higher stops.** *(2.9.2, F16; `docs/firmware/F16-LOG.md`; data pack `results/wheels-high.md`.)* The
+- **CT-30 Turns and drives use the wheels' higher stops.** *(2.9.2, F16; `docs/firmware/history/F16-LOG.md`; data pack `results/wheels-high.md`.)* The
   reaction wheels' stops are 20 higher (SF-3: 110 for 1 s, 120 for 0.5 s, 130 at once). *Where this differs from CT-11, CT-12 and CT-27, this
   holds*, under the turning laws 1 to 3: a wheel is wound up to 90 (A + B 180; 70), a sweep is planned so that no wheel passes 96 (76) and pushes no
   harder from 100 (80), a turn that keeps its wheels may leave 78 in each (58), and standing wheels are let down beyond 115 of A + B (75). Under the
@@ -644,7 +644,7 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   motors can reach. Check it, then build it ... Sets 1, 4 and 5 stay tick for tick ... No stop changes.")* The hold's **set 6**: set 5 (CT-51) with one difference: an arc
   (a turn asked for while a drive rolls at 15 counts a tick, 0.20 m/s, or more) is steered by a plan and a law, not by the rules of CT-41. Sets 0 to 5 are 3.4.0's, tick for
   tick (`algorithm/live/same.py`). **Set 5 stays the set after switch-on**: set 6 is a choice (`67 01 06`, PR-31), because simulated it falls more often than set 5 in
-  the fast eight on one of the two judges ([F26's log](../firmware/F26-LOG.md)). The design is `algorithm/turn.py` and [ALGORITHM.md, chapter 6](../ALGORITHM.md).
+  the fast eight on one of the two judges ([F26's log](../firmware/history/F26-LOG.md)). The design is `algorithm/turn.py` and [ALGORITHM.md, chapter 6](../ALGORITHM.md).
   **The law.** Sideways the model has nine states (roll, its rate, A − B, its acceleration, heading, its rate, A + B, its acceleration, the tyre's twist) and two
   inputs (the two accelerations asked of the reaction wheels, felt 4 ticks late). At a fixed speed one combination of them, the tie `l`, cannot be moved by any
   command. The feedback is the regulator of everything that is not the tie: with `Z` a basis of the states in which the tie is nothing, the gains are those of the

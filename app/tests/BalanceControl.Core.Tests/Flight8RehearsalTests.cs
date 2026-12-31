@@ -5,7 +5,7 @@ using BalanceControl.Core.Safety;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 8 on the screen (docs/firmware/FLIGHT-8.md; the owner's order F20, 2026-12-28): open firmware 3.1.1, the lab first, then the sprint, curves,
+/// Flight 8 on the screen (docs/firmware/history/FLIGHT-8.md; the owner's order F20, 2026-12-28): open firmware 3.1.1, the lab first, then the sprint, curves,
 /// circles that get tighter, fast turns, the slalom, the eight, ten spins in a tiny circle and the lab's pushes (his order F21: all of it on his landing).
 /// </summary>
 public sealed class Flight8RehearsalTests(ITestOutputHelper output)

@@ -1,7 +1,7 @@
 # The algorithm
 
 How the unicycle robot balances, drives and leans into curves by **one law computed from a model of the robot**, written for a student who knows
-Newton's laws and a little linear algebra. Built in session F23 (2026-12-28; [the log](firmware/F23-LOG.md)); in the firmware from 3.2.0 on. **3.3.0 (F24, [log](firmware/F24-LOG.md)) keeps the law and
+Newton's laws and a little linear algebra. Built in session F23 (2026-12-28; [the log](firmware/history/F23-LOG.md)); in the firmware from 3.2.0 on. **3.3.0 (F24, [log](firmware/history/F24-LOG.md)) keeps the law and
 changes the rules around it, as a set of its own: every order is taken at once** (chapters 6 and 9).
 
 **[Push the simulated robot and look inside the law, in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/).** For outside testers: [check it yourself](VERIFY.md).
@@ -150,7 +150,7 @@ fit sees it.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/algorithm/predicted-dark.svg"><img src="assets/algorithm/predicted-light.svg" width="830" alt="Median error of the forecast up to half a second ahead for six quantities: this model, the model before it, and no model at all"></picture>
 
-**What counted as good was written down before any fit was looked at** ([F23-LOG](firmware/F23-LOG.md)):
+**What counted as good was written down before any fit was looked at** ([F23-LOG](firmware/history/F23-LOG.md)):
 
 1. *It predicts runs it was not fitted to better than the model the project had, on every axis, 0.2 s and 0.5 s ahead.* **PASS (FLOWN data).**
    170 held-out stretches, median error, model before → new:
@@ -449,7 +449,7 @@ an arc whose wheels are spent); it was not rebuilt. Ten spins stay out of reach,
 **3.3.0 adds set 4, the algorithm that always answers** ([CT-50](firmware-spec/03-control.md)). The law, its observer and its numbers are those of set 2; what is different is what stands between an order and the law: nothing waits, the newest order wins, the
 plan starts hard so that the lean comes first and gravity does the pushing, limits come from what the motors have left (chapter 6), and the guard goes by swinging to and fro instead of by one hard shove. SIMULATED (play, 100 robots, ten
 random orders each): 96 of 100 orders done right where set 2 has 60, the motors act within 0.1 s in 98 % (81), 0.08 m/s within 1.0 s in 96 % (52), no fall (1). **Not met**: the motors act within 0.1 s not always, and a robot that rolls the other way needs 0.8 s in the middle, up to 2.1 (the proof's second KNOWN FAIL; the third is the day on the model before, chapter 11). It drives rougher: 11.8 °/s of tipping for 5.0. The table of every rule, with what it protects
-against and what happens without it, is in [the log](firmware/F24-LOG.md). The lab's duel compares sets 2 and 4 with set 1.
+against and what happens without it, is in [the log](firmware/history/F24-LOG.md). The lab's duel compares sets 2 and 4 with set 1.
 
 **Who answers a shove** (SIMULATED, play, 100 robots shoved to both sides over 0.1 s; `python algorithm/live/shoves.py 100 --worlds play --sets 1,7,8`; of 100: fell / the guard gave the robot to the old law for a second):
 
@@ -493,7 +493,7 @@ The rest of this chapter is 3.2.0's:
 
 ### 3.4.0: the set that rides (F25; flown inside 3.5.0 on flight 10)
 
-**Set 5, on after switch-on** ([CT-51](firmware-spec/03-control.md), [the log](firmware/F25-LOG.md)). The law, its observer and its gains are those of 3.2.0, untouched; sets 0 to 4 are 3.3.0's tick for tick
+**Set 5, on after switch-on** ([CT-51](firmware-spec/03-control.md), [the log](firmware/history/F25-LOG.md)). The law, its observer and its gains are those of 3.2.0, untouched; sets 0 to 4 are 3.3.0's tick for tick
 (`python algorithm/live/same.py`). New is what the law is given, front to back:
 
 - **The plan brakes as hard as a robot that rolls one way and leans the other can be caught**: 80 counts a tick a second, 8.9° of lean, from the distance that brake needs. Until 3.3.0 a drive by distance
@@ -519,7 +519,7 @@ full circles whole 2 of 4 against none of 4. All arcs but the circles 8 of 15 ag
 the same rules. The eight did not fall under either set. One circle that began with its wheels wound to the far side (A + B at −124) was whole.
 
 **Set 6 is set 5 with its arcs under chapter 6's feedback.** An arc is a turn asked for while a drive rolls at 0.2 m/s or more. ([CT-52](firmware-spec/03-control.md),
-[F26's log](firmware/F26-LOG.md).) **Set 5 is still the set after switch-on; set 6 is a choice** (`67 01 06`).
+[F26's log](firmware/history/F26-LOG.md).) **Set 5 is still the set after switch-on; set 6 is a choice** (`67 01 06`).
 
 - **The plan**: a turn rate that comes on and goes off as a quintic, cruises at the rate of the asked circle at the speed the wheel has, four ticks ahead of the course
   (the commands are felt four ticks late); from it the lean, its rate, A − B, A + B's acceleration with the pull, and both commands fed forward.
@@ -560,7 +560,7 @@ lean buys little on the leg and much on the stop. F25's "0.60 s" was the time un
 
 ### 3.6.0: room to catch itself, which way is forward, the law in every arc (set 7, F27; flown on flight 11)
 
-**Set 7 is set 6 with three differences, and it is the set after switch-on** ([CT-53, CT-54, CT-55, and CT-56 for a wall that is not there](firmware-spec/03-control.md), [F27's log](firmware/F27-LOG.md), `python algorithm/room.py`,
+**Set 7 is set 6 with three differences, and it is the set after switch-on** ([CT-53, CT-54, CT-55, and CT-56 for a wall that is not there](firmware-spec/03-control.md), [F27's log](firmware/history/F27-LOG.md), `python algorithm/room.py`,
 `python algorithm/forward.py`). Sets 0 to 6 are 3.5.0's tick for tick. SIMULATED throughout; flight 11 is its first flight.
 
 **Flight 10's true numbers** (FLOWN, `algorithm/params-flight10.json`): a fall grows at `w = 6.6 /s` (`w2 = 44.5`); one count a tick per second of wheel acceleration tips the body at `c = 5.24 °/s²`

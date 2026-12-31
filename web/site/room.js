@@ -61,7 +61,7 @@ export function wander(roam, robot, t) {
 }
 
 /**
- * Flight 4's first run (docs/firmware/FLIGHT-4.md, "out and back"): stand, six laps of 83 cm out and back with a half turn at each end, the two of
+ * Flight 4's first run (docs/firmware/history/FLIGHT-4.md, "out and back"): stand, six laps of 83 cm out and back with a half turn at each end, the two of
  * a lap opposite ways and the laps taking turns, then "come home" and five seconds of standing. As the app's pattern plays it (firmware/scripts/motion.py).
  */
 export const LAPS = { laps: 6, quarters: 16, metres: 16 * ROLLS / 4, stand: 6, rest: 2, end: 5 };

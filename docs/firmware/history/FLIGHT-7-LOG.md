@@ -1,6 +1,6 @@
 # Flight 7: log
 
-2026-12-28, 10:57 to 11:42: [its plan](../FLIGHT-7.md). Bench mode, the owner at the robot, one typed sentence for the day. A short log by the owner's order: the analysis is the next session's (clean room).
+2026-12-28, 10:57 to 11:42: [its plan](FLIGHT-7.md). Bench mode, the owner at the robot, one typed sentence for the day. A short log by the owner's order: the analysis is the next session's (clean room).
 
 **The outcome: 3.0.0 flew with nothing told and fell in no run, turns cleanly and keeps its place in a turn; and it balances front to back more jaggedly than 2.9.4 did. The owner: "last time was smoother", "poor performance
 generally". The flight's last condition, as smooth as flight 6, is not met. 3.0.0 is on the robot; the jaggedness is the first thing to mend.**

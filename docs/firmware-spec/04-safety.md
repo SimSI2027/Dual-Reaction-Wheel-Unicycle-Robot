@@ -50,7 +50,7 @@ times ±0.02 s, and no trip in any other run.
 - *(S10, Q27; S12, Q33: also lifted)* **A robot held calmly at its balance point, on the floor or in the air, is not stopped while its wheels are idle** (M15 says what idle is). Nothing tells it from a robot that stands calmly, and it is no more dangerous than one:
   let go, it stands on. Its wheels may start to run at any moment, and then go from rest to 80 and more in about half a second; SF-3 stops them within 2 s of that. So whoever holds it keeps clear of the wheels and switches it off.
   *(3.2.0, F23: with the algorithm as the hold's set, 2 or 3, a grabbed or lifted robot is seen later. Simulated with the final law, 778 robots on the campaign's two drives: the motors went off in every one, grabbed in the middle after 1.2 to 1.7 s (set 1: 1.0 to 1.1 s), and in 15 after
-  more than 3.0 s, 4.5 s at the longest (set 1: none, 2.9 s). The old law's command runs away when the body does not answer and a wheel's stop sees it; the algorithm's does not, and SF-3 ends it later. Not mended: [F23-LOG](../firmware/F23-LOG.md).)*
+  more than 3.0 s, 4.5 s at the longest (set 1: none, 2.9 s). The old law's command runs away when the body does not answer and a wheel's stop sees it; the algorithm's does not, and SF-3 ends it later. Not mended: [F23-LOG](../firmware/history/F23-LOG.md).)*
 - *(Owner's decision Q32, 2026-12-16)* **A robot held loosely between the hands may go on balancing**, with its wheels running, for as long as it is held. That is accepted. It is stopped with the app's Space key or by
   saying "stop" to whoever sits at the PC, never by grabbing it.
 - The firmware cannot see hands: it notices them only by a body that does not answer a push (SF-14, SF-21). From 2.2.0 a robot held upright

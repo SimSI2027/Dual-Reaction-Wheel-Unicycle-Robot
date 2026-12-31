@@ -1,6 +1,6 @@
 # Flight 3: log
 
-2026-12-25, morning: [its plan](../FLIGHT-3.md). Bench mode, the owner alone at the robot, one typed sentence for the day. The day's record, with times and the owner's words, is in the owner's private folder.
+2026-12-25, morning: [its plan](FLIGHT-3.md). Bench mode, the owner alone at the robot, one typed sentence for the day. The day's record, with times and the owner's words, is in the owner's private folder.
 Figures first, then what they point to; what to do about it is for the next clean-room session. Nothing under `firmware/` is changed.
 
 **The outcome: 2.6.1 is on the robot and stays. 8 starts, 8 taken, 5 whole runs, 11.6 minutes on its wheels. For the first time runs were whole, the flight went on from run to run by itself, and the robot came home (2 and 8 cm by its own count).

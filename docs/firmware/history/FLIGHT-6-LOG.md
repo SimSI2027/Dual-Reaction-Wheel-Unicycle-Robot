@@ -1,6 +1,6 @@
 # Flight 6: log
 
-2026-12-27, 22:06 to 23:38: [its plan](../FLIGHT-6.md). Bench mode, the owner at the robot, one typed sentence for the day. A short log by the owner's order: every run's result, the calibrations, the owner's words.
+2026-12-27, 22:06 to 23:38: [its plan](FLIGHT-6.md). Bench mode, the owner at the robot, one typed sentence for the day. A short log by the owner's order: every run's result, the calibrations, the owner's words.
 **The analysis is the next session's** (clean room). The day's record with its times is in the owner's private folder. Nothing under `firmware/` is changed.
 
 **The outcome: a tight belt takes the shake away, 2 of 1,547 seconds (flight 5's same runs: 21 of 519). But the firmware must be told that the belt is tight: with the built-in 8.5 counts of slack it fell twice in two

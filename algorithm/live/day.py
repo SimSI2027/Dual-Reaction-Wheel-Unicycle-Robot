@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Flight 9's day with firmware 3.3.0 (docs/firmware/FLIGHT-9.md), flown on simulated robots, and its score. SIMULATED; nothing here talks to a robot.
+"""Flight 9's day with firmware 3.3.0 (docs/firmware/history/FLIGHT-9.md), flown on simulated robots, and its score. SIMULATED; nothing here talks to a robot.
 
     python algorithm/live/day.py                       # 16 robots up to 20 % off, the model with play
     python algorithm/live/day.py --world quick,old --robots 24 --only curves --only circles
@@ -55,7 +55,7 @@ DAY = {
 }
 
 
-# ---- Flight 10 (F25, firmware 3.4.0; F26: 3.5.0's; docs/firmware/FLIGHT-10.md): three long runs, one start each, in blocks. The app's are TestPattern.cs, Flight10Day. ----
+# ---- Flight 10 (F25, firmware 3.4.0; F26: 3.5.0's; docs/firmware/history/FLIGHT-10.md): three long runs, one start each, in blocks. The app's are TestPattern.cs, Flight10Day. ----
 # A block is said aloud, stands 2 s, tells its laws and its set, makes its moves and comes home: the place is put right before the next one begins.
 # In the app a run that a fall or a stop ended goes on at the next block once the robot is stood up; here a robot that falls is counted and its run ends.
 
@@ -66,7 +66,7 @@ def block(name: str, turns: int, drives: int, hold: int, *moves: dict) -> list[d
 
 HOME = [{"rolled": 1}, {"home": 1}]
 STOPS = [x for t in (1.4, 1.8, 2.2, 2.6) for x in (roll(40, t), roll(-10, 1.0), PUSH, *HOME)]                     # full speed, then the order to go back: the wheel turns round as hard as it can
-# The floor is 3.3 m ahead and 1.0 m to the left of "back right", a foot from the wall on the right (simulated, 9 in 10; the numbers are in docs/firmware/FLIGHT-10.md):
+# The floor is 3.3 m ahead and 1.0 m to the left of "back right", a foot from the wall on the right (simulated, 9 in 10; the numbers are in docs/firmware/history/FLIGHT-10.md):
 # three laps and home, twice, each begun a step to the left (three laps drift 40 to 50 cm to the right); no push between two arcs (it twists the body, and the arc after it is
 # measured from there); the slalom comes home by "come home", not 2 m backwards along a heading that an arc cut short has left tens of degrees off (1.0 to 1.4 m to the side);
 # a curve after 42 cm, not 62 (it ended 1.0 to 1.2 m to the left); the eight and the circles begin a step to the left (a circle that its wheels cut short rolls out to the right).
@@ -97,7 +97,7 @@ FLIGHT10 = {
 }
 
 
-# ---- Flight 11 (F27, firmware 3.6.0; docs/firmware/FLIGHT-11.md): three long runs under set 7; the slalom also under set 5, in pairs. The app's: TestPattern.cs, Flight11Day. ----
+# ---- Flight 11 (F27, firmware 3.6.0; docs/firmware/history/FLIGHT-11.md): three long runs under set 7; the slalom also under set 5, in pairs. The app's: TestPattern.cs, Flight11Day. ----
 # Begun "back, in the middle": 65 cm from either side wall, half a metre in front of the wall behind (3.15 m ahead). Every figure is flown to the left and to the right
 # (as many turns one way as the other in each block: a gyro whose scale is off then adds nothing up); no push between two arcs; the long legs are 1.66 m, not 2.08.
 def mirror(steps: list[dict]) -> list[dict]:

@@ -20,7 +20,7 @@ collects what is known and what it would need. Until now a session reads a fligh
 - **What pushes it**: sideways 0.75 °/s² for each unit/s² of A − B; front to back −5.1 °/s² for each count a tick a second of the drive.
 - **The drive**: 0.0109 counts a tick for each PWM; its torque goes 29 % of the way in a tick; 912 to 984 PWM to start a standing wheel, 726 to 775 to keep it rolling (flight 6); at most 6,048.
 - **Delay of the sensor**: 4.3 ms expected, 6.0 at worst. The law is proven up to 8.1.
-- **Rolling pulls it to the left** by a steady 8 units/s² of A + B at any speed ([F22](../firmware/F22-LOG.md)).
+- **Rolling pulls it to the left** by a steady 8 units/s² of A + B at any speed ([F22](../firmware/history/F22-LOG.md)).
 - **Limits**: reaction wheels 110 for 1 s, 120 for 0.5 s, 130 at once; drive 52 for 0.5 s, 70 for 50 ms; lean 15°.
 - **The chip**: 72 MHz, no floating-point unit. Longest control step last measured: 2.14 ms of the 2.5 allowed (2.4.0; not measured for 3.1.2). Free: 17 KB of program, about 8 KB of RAM less the stack. A big network does not fit; the PC can compute, the link cannot close the loop.
 

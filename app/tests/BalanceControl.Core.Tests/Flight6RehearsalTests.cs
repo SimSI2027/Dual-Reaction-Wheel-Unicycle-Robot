@@ -8,7 +8,7 @@ using BalanceControl.Simulator;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 6 rehearsed (docs/firmware/FLIGHT-6.md): the day's sentence, "Fly the day", the gyro's calibration at a wall, the four runs by themselves, the
+/// Flight 6 rehearsed (docs/firmware/history/FLIGHT-6.md): the day's sentence, "Fly the day", the gyro's calibration at a wall, the four runs by themselves, the
 /// calibration again; then the same day with what can go wrong. The whole Core against the app's simulated robot, whose gyro misses 1.4 % of a turn.
 /// </summary>
 public sealed class Flight6RehearsalTests(ITestOutputHelper output)

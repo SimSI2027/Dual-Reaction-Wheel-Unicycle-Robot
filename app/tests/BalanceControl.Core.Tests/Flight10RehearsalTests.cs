@@ -4,7 +4,7 @@ using BalanceControl.Core.Safety;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 10 on the screen (docs/firmware/FLIGHT-10.md; the owner's order F25, 2026-12-29): open firmware 3.4.0, three runs of about ten minutes, one start
+/// Flight 10 on the screen (docs/firmware/history/FLIGHT-10.md; the owner's order F25, 2026-12-29): open firmware 3.4.0, three runs of about ten minutes, one start
 /// each, in blocks that are said aloud; a run that a fall ended goes on at its next block once the robot is stood up again.
 /// </summary>
 public sealed class Flight10RehearsalTests(ITestOutputHelper output)

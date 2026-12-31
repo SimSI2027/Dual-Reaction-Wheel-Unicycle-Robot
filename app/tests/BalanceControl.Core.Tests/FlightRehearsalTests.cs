@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// The whole flight day as it is flown (docs/firmware/FLIGHT-4.md): the five real patterns, the whole Core and the app's simulated robot with
+/// The whole flight day as it is flown (docs/firmware/history/FLIGHT-4.md): the five real patterns, the whole Core and the app's simulated robot with
 /// firmware 2.9.0, from the first arming to "The flight is flown.", with a run that breaks off, a slot that breaks off, a link that drops and one
 /// that does not carry 50 readings a second.
 /// </summary>

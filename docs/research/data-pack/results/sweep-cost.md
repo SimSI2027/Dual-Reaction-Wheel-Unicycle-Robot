@@ -37,7 +37,7 @@ Three things follow from flights 1 to 3; the fourth is flight 4's.
 4. **A sweep from a standing wheel costs 96, not 77.** Flight 4 turned from standing: 26 of its 28 sweeps rolled less than one count a tick, and cost 96
    (flight 3 in the same column: 89, four sweeps). The 77 was the middle of sweeps that mostly rolled. So **2.9.0 plans a quarter turn 19 of A + B too
    cheap where the robot stands**, a half turn twice that: the wheels are full before the body is round, and that is part of why half turns to the right are
-   never clean ([F14-LOG](../../../firmware/F14-LOG.md), part 4). The firmware learns the cost from every whole sweep, but begins at 77.
+   never clean ([F14-LOG](../../../firmware/history/F14-LOG.md), part 4). The firmware learns the cost from every whole sweep, but begins at 77.
 
 ## What was done with it
 

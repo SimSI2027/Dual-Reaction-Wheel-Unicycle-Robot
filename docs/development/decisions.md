@@ -802,7 +802,7 @@ and "another pattern needs a new approval". The work order asked for it built, o
 The owner's order F6: the start must be fun, not a chore. He bends over the robot, cannot see the screen, and had to hold it within 1° for 1.5 s.
 
 - **The window follows the firmware.** Open firmware 2.2.0 takes the start in his hands and catches the robot when he lets go
-  ([F6-LOG](../firmware/F6-LOG.md), part B). For it the app asks only for 3.5° sideways and 4.5° front to back over two status lines, half a
+  ([F6-LOG](../firmware/history/F6-LOG.md), part B). For it the app asks only for 3.5° sideways and 4.5° front to back over two status lines, half a
   degree inside the firmware's own window, because the app's angles are up to 0.2 s older. Whether it moves too much is the firmware's call.
   Every other firmware keeps its narrow window: its law begins where it is held.
 - **"Let go" must be true.** The firmware may still refuse a start. So the cue waits until a wheel is seen to turn, one or two status lines
@@ -992,7 +992,7 @@ The owner's order F21. The robot scores its holds by numbers; the owner sees whi
 
 ## 69. After flight 8's ten: the lab once more, then the wild ones until the battery is low (2026-12-28)
 
-The owner's order of the day, in [FLIGHT-8](../firmware/FLIGHT-8.md) before the sentence. `TestPattern.Flight8DayAgain` is the lab once more, then the circles, the fast eight, the ten spins and the sprint, round after round.
+The owner's order of the day, in [FLIGHT-8](../firmware/history/FLIGHT-8.md) before the sentence. `TestPattern.Flight8DayAgain` is the lab once more, then the circles, the fast eight, the ten spins and the sprint, round after round.
 
 - **The lab only above 23.6 V at rest**; below it is left out and the wild ones follow. They ask only for a battery that arms, as flight 7's shows did (`TestPattern.AgainAbove`).
 - **A run that broke off twice in a flight is left out of the later rounds**, whichever it is; "the eight" of flight 7's shows after once, as before.
@@ -1091,7 +1091,7 @@ eight." Built in F26 for firmware 3.5.0 (row 31 of [APP-CHANGES](../firmware/APP
 
 ## 77. A block that falls twice is left out, and the free ride goes round (2026-12-30)
 
-The owner's additions to flight 10, made before the day's sentence was typed (row 32 of [APP-CHANGES](../firmware/APP-CHANGES.md); [the plan](../firmware/FLIGHT-10.md)): "Falls are
+The owner's additions to flight 10, made before the day's sentence was typed (row 32 of [APP-CHANGES](../firmware/APP-CHANGES.md); [the plan](../firmware/history/FLIGHT-10.md)): "Falls are
 data. After a fall the run goes on at the next block. A block that falls twice is left out of that run." "Run C goes round until the app no longer arms or I say stop."
 
 - `SafetyController` counts, for each block of a run in blocks, how often a fall or a stop ended it; a block that broke twice is passed over when the run goes on. A lost link and a refused
@@ -1102,7 +1102,7 @@ data. After a fall the run goes on at the next block. A block that falls twice i
 
 ## 78. Set 7, flight 11, the yardstick, and a hit that ends the figure (2026-12-30)
 
-The owner's order F27 (row 33 of [APP-CHANGES](../firmware/APP-CHANGES.md); [the log](../firmware/F27-LOG.md), [the plan](../firmware/FLIGHT-11.md)): "The app reports the yardstick at every start
+The owner's order F27 (row 33 of [APP-CHANGES](../firmware/APP-CHANGES.md); [the log](../firmware/history/F27-LOG.md), [the plan](../firmware/history/FLIGHT-11.md)): "The app reports the yardstick at every start
 and may learn from it; nothing for me to do. After a hit it says so, stops the figure and does not drive on as if it knew its place."
 
 - `67 01 07` is one more of the hold's frames, sent only to a 3.6.0 or later (`UnicycleFirmware.FirstWithRoom`); the shared test vectors have it, and set 8 is the forbidden one now.

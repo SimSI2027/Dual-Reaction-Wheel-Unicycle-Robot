@@ -1,6 +1,6 @@
 # Flight 1: log
 
-2026-12-24, morning: [its plan](../FLIGHT-1.md). Bench mode, the owner alone at the robot, one typed sentence for the day. Written afterwards from the recordings, because the session was closed before it saved its work.
+2026-12-24, morning: [its plan](FLIGHT-1.md). Bench mode, the owner alone at the robot, one typed sentence for the day. Written afterwards from the recordings, because the session was closed before it saved its work.
 The day's record, with times and the owner's words, is in the owner's private folder. Figures only; what they mean is for the next clean-room session. Nothing under `firmware/` is changed.
 
 **The outcome: 2.3.0 is on the robot and stays. 13 starts, 9 taken, 4 refused; 7.2 minutes on its wheels; none of the 9 fell by itself. One whole turns pattern, and all four driving laws once forward and once back.

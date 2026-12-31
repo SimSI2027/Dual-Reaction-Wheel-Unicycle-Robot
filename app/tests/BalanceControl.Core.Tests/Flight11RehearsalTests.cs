@@ -4,7 +4,7 @@ using BalanceControl.Core.Safety;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 11 on the screen (docs/firmware/FLIGHT-11.md; the owner's order F27, 2026-12-30): open firmware 3.6.0, three long runs under its set 7, the slalom
+/// Flight 11 on the screen (docs/firmware/history/FLIGHT-11.md; the owner's order F27, 2026-12-30): open firmware 3.6.0, three long runs under its set 7, the slalom
 /// also under set 5 in pairs; as many turns to the left as to the right; the yardstick for "forward" at every start; a hit ends the figure.
 /// </summary>
 public sealed class Flight11RehearsalTests(ITestOutputHelper output)

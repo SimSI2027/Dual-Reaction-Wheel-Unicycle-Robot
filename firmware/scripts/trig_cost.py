@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""What does a sine cost on the chip, by table and by polynomial? Counted on the emulated chip; figures for docs/firmware/TRIG-STUDY.md.
+"""What does a sine cost on the chip, by table and by polynomial? Counted on the emulated chip; figures for docs/firmware/history/TRIG-STUDY.md.
 
     python firmware/scripts/trig_cost.py
 

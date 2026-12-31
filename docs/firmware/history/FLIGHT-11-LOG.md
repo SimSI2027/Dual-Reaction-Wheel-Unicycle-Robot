@@ -1,6 +1,6 @@
 # Flight 11: log
 
-2026-12-30, 21:39 to 22:44: [its plan](../FLIGHT-11.md). Bench mode, the owner at the robot, one typed sentence for the day.
+2026-12-30, 21:39 to 22:44: [its plan](FLIGHT-11.md). Bench mode, the owner at the robot, one typed sentence for the day.
 
 **The outcome: 43 minutes on its wheel with 3.6.0, all five runs whole, no fall. Goals: no speed fall, met; no hit, missed (two); forward within 10° after each run, missed (one of four whole runs). The owner: "this was the best flight".**
 **Set 7 turns better than set 5, now proven for a single order. The guard takes hard leaning for shaking and hands the robot to the old law: that is why it hardly leans.**

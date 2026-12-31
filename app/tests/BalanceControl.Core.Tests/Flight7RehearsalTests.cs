@@ -5,7 +5,7 @@ using BalanceControl.Core.Safety;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 7 on the screen (docs/firmware/FLIGHT-7.md; the owner's order F19, 2026-12-28): open firmware 3.0.0, no calibration at a wall, ten spins each
+/// Flight 7 on the screen (docs/firmware/history/FLIGHT-7.md; the owner's order F19, 2026-12-28): open firmware 3.0.0, no calibration at a wall, ten spins each
 /// way with the arrow keys after them, out and back faster, the turns, three shows.
 /// </summary>
 public sealed class Flight7RehearsalTests(ITestOutputHelper output)

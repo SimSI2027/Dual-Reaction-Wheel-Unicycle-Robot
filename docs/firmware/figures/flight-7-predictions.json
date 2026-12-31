@@ -1,5 +1,5 @@
 {
- "made_by": "firmware/scripts/campaign17.py on the model's tight belt (MODEL_BELT=tight: motion.TIGHT, the second fit of F19, in which the floor holds the standing wheel), 64 robots from 99600 no choice was made on, flight 4's four patterns (256 simulated flights a version; 2.9.4 told a slack of 1.0 count, 3.0.0 told nothing), session F19 (docs/firmware/FLIGHT-7.md, \"What is foretold\"); by hand from its output",
+ "made_by": "firmware/scripts/campaign17.py on the model's tight belt (MODEL_BELT=tight: motion.TIGHT, the second fit of F19, in which the floor holds the standing wheel), 64 robots from 99600 no choice was made on, flight 4's four patterns (256 simulated flights a version; 2.9.4 told a slack of 1.0 count, 3.0.0 told nothing), session F19 (docs/firmware/history/FLIGHT-7.md, \"What is foretold\"); by hand from its output",
  "forecast": {
   "note": "FLIGHT-7.md's table. The model is not to be believed about turns yet: it has 2.9.4's quarter turns clean 85 times in 100, and 14 of 32 flew; the two simulated columns can be compared with each other. The flown turns are judged by the gyro's own count.",
   "columns": [

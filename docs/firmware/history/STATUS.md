@@ -56,7 +56,7 @@ Details: [S11-LOG](S11-LOG.md).
 
 ## New in S9: every simulation harder, and what broke
 
-Details: [S9-LOG](S9-LOG.md), [TRIG-STUDY](../TRIG-STUDY.md).
+Details: [S9-LOG](S9-LOG.md), [TRIG-STUDY](TRIG-STUDY.md).
 
 - **The simulation uses the full motion of the body now**, no small angles, and leaning, pitching and turning act on each other as they do in the recordings.
 - **Of eight changes with exact sines only one was worth it**: the heading. It used to count the swaying of the body as turning.

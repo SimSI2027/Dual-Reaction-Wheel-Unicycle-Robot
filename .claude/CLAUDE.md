@@ -171,7 +171,7 @@ are about the bike; for the unicycle:
   order (drive by distance), add it"). Behind the same experimental setting and after a version 2.7.0 or later was read in the same connection, the app may also send the frames
   `79 78 65 hi lo` (**drive by distance**: the argument is signed quarter turns of the drive wheel, 1 to 40 forward or back, 5.2 cm each; flight 4 uses `79 78 65 00 10`, forward 83 cm):
   only as a step of a flight pattern, in a supervised run, with the stick released, while the robot stands between moves; the firmware drives and stops by itself, every stop holds, and
-  a direction key ends it. In a flight pattern a turn may also be by ±180° and ±360° (command `10`, as the ±15/45/90° it has). **Flight 4's patterns** (`docs/firmware/FLIGHT-4.md`): out and
+  a direction key ends it. In a flight pattern a turn may also be by ±180° and ±360° (command `10`, as the ±15/45/90° it has). **Flight 4's patterns** (`docs/firmware/history/FLIGHT-4.md`): out and
   back (6 laps), turns the same way, out and back fast (6 laps), half and full turns, the wall; each ends with "come home" and five seconds of standing, under the rules of every flight
   pattern (the day's sentence, one hand release, up to 420 s, every stop ends it). Never `65` with 0 or beyond ±40.
   **The owner's decisions for flight 4 (2026-12-26)**: run 3 has 6 laps; a run that breaks off is not flown again; run 2 is flown once more if the battery is above 23.8 V after the five; the flight that runs itself is no longer
@@ -224,7 +224,7 @@ are about the bike; for the unicycle:
   at 14° of lean, at 8° otherwise. **SF-5**: 3.1.0 has 52 and 70 and sprints at 0.5 m/s (driving law 3); more only within 60 and 80. **In the lab** the robot gives itself pushes of at
   most 1,200 PWM for 80 ms on the drive and 900 and 800 units/s² on the reaction wheels, and orders of at most 0.5° of lean, 5 counts a tick and 25 °/s; a direction key, "come home",
   a lost link and every stop end it.
-  **Flight 8's patterns** (`docs/firmware/FLIGHT-8.md`, `TestPattern.Flight8Day`): the lab (which hold), the sprint (legs of 156 cm), curves, fast curves, circles tighter
+  **Flight 8's patterns** (`docs/firmware/history/FLIGHT-8.md`, `TestPattern.Flight8Day`): the lab (which hold), the sprint (legs of 156 cm), curves, fast curves, circles tighter
   and tighter, fast turns on the spot (260 °/s), the slalom, the fast eight, ten spins in a tiny circle, the lab (pushes and random orders); each ends with "come home", under the rules of every
   flight pattern (the day's sentence, one hand release, up to 420 s, every stop ends it; a run that breaks off is not flown again and does not end the day).
 - **Open firmware 3.1.1** (the owner's order F21, 2026-12-28; built in F21, not on the robot until flight 8 writes it): "THE LAB GETS THE SIMPLE LAWS", seven sets, each twice, and "the frame
@@ -235,7 +235,7 @@ are about the bike; for the unicycle:
   and on the screen: 'middle', or 'back right' against the right-hand wall when the run needs more room on the left." "A run waits until I stand it up. Also: 'End the flight' must take the session's click."
   **How F22 read them** (until the owner says otherwise): no new frame. With 3.1.2 or later read in the same connection the app's lean limits (8°, 14°) count from where the robot balances, at most 4.5° from the stored zero; the robot's own
   15° likewise. The pull is said in units/s² of A + B ("Pull left 8.1"). **The weight goes on only with the robot switched off**, after the app asked for it. "End the flight" also disarms a run that has not started.
-  **Flight 9's patterns** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the sprint without and with the weight, curves, fast curves, circles from 45 cm, the slalom, the fast eight (15 cm), fast turns on the spot, spins in a tiny circle,
+  **Flight 9's patterns** (`docs/firmware/history/FLIGHT-9.md`, `TestPattern.Flight9Day`): the sprint without and with the weight, curves, fast curves, circles from 45 cm, the slalom, the fast eight (15 cm), fast turns on the spot, spins in a tiny circle,
   the lab; under the rules of every flight pattern.
 - **Open firmware 3.2.0, the algorithm** (the owner's order F23, 2026-12-28; built in F23, not on the robot until flight 9 writes it; `docs/ALGORITHM.md`, proof: `python scripts/verify_algorithm.py`).
   His approval, word for word: "the robot may change its own numbers in flight, RAM only, each within 30 % of the computed value, in lab runs, and keeps what won until power-off. One new frame may send
@@ -246,9 +246,9 @@ are about the bike; for the unicycle:
   **The one new frame is `79 78 68 NN VV`** (**one of the algorithm's numbers**: NN 0 to 3, VV 70 to 130 per cent of the computed value; RAM only; the firmware holds the bound itself): behind the same experimental setting
   and after a version 3.2.0 or later was read in the same connection, only as a step of a flight pattern that has the lab or follows it, in a supervised run, with the stick released, while the robot stands between moves, to tell
   again after a switch-on what a tuning kept. **The app sends it** (built in F23, row 27 of `docs/firmware/APP-CHANGES.md`): at the beginning of a run, after the set a lab kept, one frame for each number that the robot itself said a tuning kept (note 28). Never `68` with another argument.
-  **Flight 9's patterns are now** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the lab in pairs, the lab's tuning of the winner, then with the winner the sprint without and with the weight, curves, circles, the slalom,
+  **Flight 9's patterns are now** (`docs/firmware/history/FLIGHT-9.md`, `TestPattern.Flight9Day`): the lab in pairs, the lab's tuning of the winner, then with the winner the sprint without and with the weight, curves, circles, the slalom,
   the fast eight, spins in a tiny circle; each with its starting place, under the rules of every flight pattern. (F24: flight 9 is flown with 3.3.0 or later, and with the patterns named there.)
-- **Open firmware 3.3.0, the robot always answers** (the owner's order F24, 2026-12-29; built in F24, on the robot since flight 9; `docs/firmware/F24-LOG.md`).
+- **Open firmware 3.3.0, the robot always answers** (the owner's order F24, 2026-12-29; built in F24, on the robot since flight 9; `docs/firmware/history/F24-LOG.md`).
   His words: "The robot must never ignore a command because it is busy balancing. ... Loosen the rules. I approve lower restrictions until a limit is proven. A limit stays only if it is a proven physical maximum ... and it must change with
   speed and momentum. ... Kept as they are: Space stops it, a lost link holds then stops, a fallen robot's motors go off, the wheel-speed stops and the battery stop. If your evidence says the 15 deg tilt stop or a wheel-speed stop is too strict,
   do not change it: give me the number and the proof, and I decide." "Build it as the next firmware version, as a new set of its own, so that it can be compared with the algorithm of 3.2.0." "In flight 9's plan, put most of the time into speeds above
@@ -258,9 +258,9 @@ are about the bike; for the unicycle:
   another (`65`, the newest wins). **With 3.3.0 the app asks for a turn without a look at the reaction wheels.** The app's stops stay: 8° of lean, 14° with an arc or the lab, a reaction wheel above 120. The score only counts, no rule hangs on it.
   **After flight 9** (the owner, 2026-12-29: "make algo adjustments as required. less rules to stop us from tilting more"; decision 74): in every pattern made for 3.3.0 or later the app's stop for the lean is at 14°, not only with an arc or the lab; by hand and in older patterns 8°.
   The robot's own 15° stay ("The 15 degree stop stays as it is: that is my decision", the same day) until the owner says otherwise.
-  **Flight 9's patterns are now** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the lab in pairs, the same orders with set 2 and with set 4, to and fro at full speed, hard stops, the slalom, curves and the eight at speed; then the fast ones round after
+  **Flight 9's patterns are now** (`docs/firmware/history/FLIGHT-9.md`, `TestPattern.Flight9Day`): the lab in pairs, the same orders with set 2 and with set 4, to and fro at full speed, hard stops, the slalom, curves and the eight at speed; then the fast ones round after
   round until the battery no longer arms; each with its starting place and "come home", under the rules of every flight pattern. Flight 9 is flown with 3.3.0 or later; F23's nine stay in the list, the weight and the tuning are not in the day.
-- **Open firmware 3.4.0, the set that rides, and flight 10's long runs** (the owner's order F25, 2026-12-29; built in F25, flown inside 3.5.0 on flight 10; `docs/firmware/F25-LOG.md`).
+- **Open firmware 3.4.0, the set that rides, and flight 10's long runs** (the owner's order F25, 2026-12-29; built in F25, flown inside 3.5.0 on flight 10; `docs/firmware/history/F25-LOG.md`).
   His approvals, word for word: "The robot's own lean stop: 20 degrees front to back ONLY while it brakes (rolling one way, leaning the other); 15 degrees everywhere else and always sideways."
   "The app's lean stop no longer cuts in before the robot's own front to back while it brakes." "One run may last up to 12 minutes." "All other stops stay as they are."
   And: "The new behaviour is a set of its own, on after switch-on; sets 0 to 4 stay tick for tick, so that we can go back without writing." "After a fall or a stop the run goes on at the NEXT block: the owner only stands the robot up."
@@ -270,19 +270,19 @@ are about the bike; for the unicycle:
   7° further out (21°), so that the robot's own stop comes first. **Twelve minutes** (720 s) are the limit of a flight pattern made of blocks only (`TestPattern.LongRunLimit`); by hand and in every other pattern the longest run stays 420 s.
   **A run in blocks goes on**: after a fall or a stop inside such a run the flight that runs itself arms again by itself, as between two runs (the checklist confirmed at the flight's first arming, every readiness check), and the run begins at
   its next block once the robot is stood up, with five seconds of standing first; Space, Esc, STOP and a spoken "stop" end the flight as ever.
-  **Flight 10's patterns** (`docs/firmware/FLIGHT-10.md`, `TestPattern.Flight10Day`): run A at speed (hard stops, to and fro, the slalom, tight curves, the eight, circles, turns on the spot in between), run B old and new (sets 5, 4, 4, 5,
+  **Flight 10's patterns** (`docs/firmware/history/FLIGHT-10.md`, `TestPattern.Flight10Day`): run A at speed (hard stops, to and fro, the slalom, tight curves, the eight, circles, turns on the spot in between), run B old and new (sets 5, 4, 4, 5,
   the same orders and the same turning), run C the free ride, flown again until the battery no longer arms; each begun "back right, 40 centimetres from the wall, half a metre in front of the wall behind", every block said aloud and ended with "come home",
   under the rules of every flight pattern. Flight 10 is flown with 3.4.0 or later; flight 9's patterns stay in the list.
-- **Open firmware 3.5.0, arcs under the law, and flight 10's run B** (the owner's order F26, 2026-12-30; built in F26, on the robot since flight 10; `docs/firmware/F26-LOG.md`).
+- **Open firmware 3.5.0, arcs under the law, and flight 10's run B** (the owner's order F26, 2026-12-30; built in F26, on the robot since flight 10; `docs/firmware/history/F26-LOG.md`).
   His words: "TURNING UNDER THE LAW: firmware 3.5.0, a new set 6." "Set 6 is on after switch-on only if it beats set 5; otherwise ship it as a choice and say so. Sets 1, 4 and 5 stay tick for
   tick. Sets 0, 2 and 3 may go ... No stop changes." "FLIGHT 10 becomes 3.5.0's: the same three long runs, but run B flies set 5 and set 6 in pairs (5, 6, 6, 5) on the slalom, tight curves and
   the eight. Every block within the landing for 9 in 10."
   **How F26 read them** (until the owner says otherwise). **No new frame.** The hold's **set 6** is set 5 with its arcs (a turn asked while a drive rolls at 0.2 m/s or more) steered by a plan
   and a law; `67 01 SS` takes 0 to 6 with 3.5.0, and the app sends `67 01 06` only after a 3.5.0 or later was read in the same connection. **Set 5 is still the set after switch-on**: simulated,
   set 6 beats it in the slalom and the curves and falls more often in the fast eight. Sets 0 to 5 are 3.4.0's tick for tick; none was removed. Every stop is as it was; the app's limits are 3.4.0's.
-  **Flight 10's patterns are made for 3.5.0** (`docs/firmware/FLIGHT-10.md`, `TestPattern.Flight10Day`): runs A and C as in F25, under set 5; run B with set 5, 6, 6 and 5 the slalom, tight
+  **Flight 10's patterns are made for 3.5.0** (`docs/firmware/history/FLIGHT-10.md`, `TestPattern.Flight10Day`): runs A and C as in F25, under set 5; run B with set 5, 6, 6 and 5 the slalom, tight
   curves and the eight, each block said with its set; under the rules of every flight pattern and of a run in blocks. Flight 10 is flown with 3.5.0 or later.
-- **Open firmware 3.6.0, room to catch itself, and flight 11** (the owner's order F27, 2026-12-30; built in F27, on the robot since flight 11; `docs/firmware/F27-LOG.md`).
+- **Open firmware 3.6.0, room to catch itself, and flight 11** (the owner's order F27, 2026-12-30; built in F27, on the robot since flight 11; `docs/firmware/history/F27-LOG.md`).
   His approval, word for word: "the drive's command may go up to 7,000 of 7,200, ONLY to catch a fall, never for a planned speed. All stops keep their meaning and their times; the stop for a
   drive at its limit follows the new limit." "New behaviour is a new set 7; sets 1, 4, 5 and 6 stay tick for tick. Sets 0, 2 and 3 may go for room." And of the heading: "The app reports the
   yardstick at every start and may learn from it; nothing for me to do. After a hit it says so, stops the figure and does not drive on as if it knew its place."
@@ -294,7 +294,7 @@ are about the bike; for the unicycle:
   **The yardstick**: at every start the app holds the robot's heading against the first start of the connection, writes it down, and from 3.6.0 on says it; it sends nothing for it.
   **A hit**: in a pattern made for 3.6.0, with 3.6.0 or later read in the same connection, once the robot says that it felt a wall the app says so and ends the figure with its stop, as after a
   fall; in a run in blocks the run goes on at its next block once the owner has stood the robot up at the start.
-  **Flight 11's patterns** (`docs/firmware/FLIGHT-11.md`, `TestPattern.Flight11Day`): run A arcs and room (turns on the spot, the slalom, tight curves to both sides, to and fro, hard stops, the
+  **Flight 11's patterns** (`docs/firmware/history/FLIGHT-11.md`, `TestPattern.Flight11Day`): run A arcs and room (turns on the spot, the slalom, tight curves to both sides, to and fro, hard stops, the
   eight, a circle each way), run B set 7 and set 5 (the slalom under sets 7, 5, 5, 7, then turns and curves), run C the free ride, flown again until the battery no longer arms; each begun "back,
   in the middle, 65 centimetres from either side wall, half a metre in front of the wall behind", every block said aloud and ended with "come home", as many turns left as right, under the rules
   of every flight pattern and of a run in blocks. Flight 11 is flown with 3.6.0 or later; flight 10's patterns stay in the list.

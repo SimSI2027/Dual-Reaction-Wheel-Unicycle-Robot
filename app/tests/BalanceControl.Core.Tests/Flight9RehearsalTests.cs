@@ -5,7 +5,7 @@ using BalanceControl.Core.Telemetry;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 9 on the screen (docs/firmware/FLIGHT-9.md; the owner's order F22, 2026-12-28): open firmware 3.1.2, the sprint without and with a weight on the
+/// Flight 9 on the screen (docs/firmware/history/FLIGHT-9.md; the owner's order F22, 2026-12-28): open firmware 3.1.2, the sprint without and with a weight on the
 /// left side, then curves that roll, circles, turns, and the lab at the end; the app says where each run starts and how the robot pulls.
 /// </summary>
 public sealed class Flight9RehearsalTests(ITestOutputHelper output)

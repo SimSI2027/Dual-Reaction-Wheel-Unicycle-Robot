@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// The easy start (owner's order F6, 2026-12-23; docs/firmware/F6-LOG.md, part B): with the open firmware 2.2.0 the app's start window is wide,
+/// The easy start (owner's order F6, 2026-12-23; docs/firmware/history/F6-LOG.md, part B): with the open firmware 2.2.0 the app's start window is wide,
 /// "let go" is said once the robot has the start, a tone leads his hands, and Enter arms again right after a run. The whole Core against the
 /// simulated unicycle, as the app wires them.
 /// </summary>

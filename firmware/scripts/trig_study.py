@@ -8,7 +8,7 @@ The same simulated robots, with the body's full motion, under several versions o
 
 The committed figures are from before the heading was corrected: there "today" is today's "turn", and "heading" is what was adopted.
 Each variant is today's source with a few lines exchanged (VARIANTS), so a line that has changed since stops this script instead of
-measuring something else. Verdict and tables: docs/firmware/TRIG-STUDY.md. Nothing here touches a robot.
+measuring something else. Verdict and tables: docs/firmware/history/TRIG-STUDY.md. Nothing here touches a robot.
 """
 
 from __future__ import annotations
