@@ -1166,7 +1166,9 @@ Decided here, his to take back; the numbers are in [F28's log](../firmware/F28-L
   3.6 at most in 32 robots and 5.4 in 1,200 runs, where set 7 needs 0.2 and 0.8; held softly on the floor 2 to 2.6 s for 1 to 1.6). No shorter wait bought
   it back (0.1 and 0.2 s: the same), so it is the wait or the catch. Taken, because every such robot is still switched off by a stop that waits for
   nothing, the catch is the order ("lean hard and counter with acceleration"), and nobody lifts a robot that balances: Space comes first. `67 01 07` is the
-  rule as it was, without a write. For F29: tell a wheel in the air from a shove by how fast the wheel answers its command. SF-21 is not sacred (the owner, F9). The other sets have
+  rule as it was, without a write. For F29, measured (`python algorithm/live/air.py`): the wheel's own speed tells nothing (it changes alike on the floor and in the air), the body's answer
+  does: over 0.1 to 0.2 s that begin 60 ms after a shove, the pitch rate changes by 52 to 109 % of what the wheel must have done to it on the floor, and by
+  -41 to +47 % in the hands. SF-21 judged by the change of the rate, not by the rate, would need no wait. SF-21 is not sacred (the owner, F9). The other sets have
   the rule as it was.
 - **The guard hands the robot to the old law after twelve half swings, not six.** Of 58 take-backs in 128 simulated runs of flight 12 none was needed (123 runs
   whole without any guard for 122 with it), and three were followed by a fall that did not happen without them. With twelve, 6 take-backs are left, each in a curve

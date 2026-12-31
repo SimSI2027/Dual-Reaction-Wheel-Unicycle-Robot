@@ -380,7 +380,14 @@ play). Seconds until the motors are off, in the middle (at most):
   one was stopped, the last after 5.4 s (6.6 as first built). A wait of 0.1 or 0.2 s is no better, so it is the wait or the catch: after shoves of 100, 140,
   180, 220 and 260 °/s, 29, 30, 24, 12 and 2 of 32 robots still stand with the wait and 25, 7, 0, 0 and 0 without. **Kept** (decision 81): every such robot is
   still switched off by a stop that waits for nothing, a robot lifted and held still is off as fast as ever, and nobody lifts a robot that balances: Space
-  first, which the plan now says. `67 01 07` is the rule as it was. For F29: tell a wheel in the air from a shove by how fast the wheel answers its command.
+  first, which the plan now says. `67 01 07` is the rule as it was. For F29: below.
+- **For F29, measured after the attack** (`python algorithm/live/air.py`; 16 robots of the fault campaign, set 8): what tells a wheel in the air from a
+  shove? **Not how fast the wheel answers**: its speed changes by 10 to 26 counts a tick in 40 ms on the floor and by 10 to 26 in the air (the motor and the
+  belt's play decide). **Whether the body answers the wheel does**: over a window that begins 60 ms after the event (a shove is over by then), the pitch rate
+  less gravity's part changes by **52 to 109 %** of what the wheel's change of speed must have done to it after a shove of 120 to 200 °/s on the floor
+  (the middle 65 to 96 %), and by **-41 to +47 %** lifted and swung, tipped or shaken in the hands (the middle -15 to +31 %; a hand on its top on the floor
+  -21 to +44 %). These are the rule's own numbers, taken from the change of the rate and not from the rate: SF-21 judged so would need no wait, and a lifted
+  robot would be off as fast as under set 7. Not built: the two ranges meet at 47 and 52 %, and that is one model's word.
 - **Not mended: shaken at 2 Hz on the floor.** 12 of 16 are thrown past the lean stop within a second, and 3 of 16 balance on in the shaking hands, where
   set 7 switched off in 15 of 16.
 
