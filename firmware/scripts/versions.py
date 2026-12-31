@@ -51,7 +51,7 @@ VERSIONS = {
     "3.4.0": ("0bc85df", "0ff6b6cef588dcec1391247e5c0b7e926df75235211f49ac486ca4b18feb9b53", None),   # F25: the hold's set 5, on after switch-on: it brakes hard, reads its own lean, ends an arc on its heading; SF-1 is 20 deg front to back while it brakes
     "3.5.0": ("b69804a", "45cd2f9618a6ebb766afb7b26ab286feca298aa0d7c650f4257cf8e60b6b4e1b", "30 December 2026"),   # F26: the hold's set 6, a choice: an arc of a drive follows a plan under a feedback computed from the model, with the tie taken out of it; sets 0 to 5 are 3.4.0's tick for tick
     "3.6.0": ("fcd2609", "0ac8156190f09a38548df341b8f43361b909b6ec1a47cf3a2d8a09fb004b187a", "30 December 2026"),   # F27: the hold's set 7, on after switch-on: the planned speed follows the room the wheel needs to catch the body (the command up to 7,000 only for a catch), the direction kept through a warming gyro and the hands, an arc waits for the law's speed and a cut one is made up
-    "3.7.0": ("550da98", "e2ff5fba446ccde2015363d3967373e22638d8c14e917454bdc49d6ffd485737", None),   # F28: the hold's set 8, on after switch-on: lean as the way to move, a guard that judges the body against the plan; the limit run (69), the true place (6A), the drive at 20 kHz (6B); sets 2, 3, 4 and 6 left for room
+    "3.7.0": ("3317823", "a1cbfc1be562b1975491c13e8235dd7c373e019c125b6100d027170581b28b6a", None),   # F28: the hold's set 8, on after switch-on: lean as the way to move, a guard that judges the body against the plan; the limit run (69), the true place (6A), the drive at 20 kHz (6B); sets 2, 3, 4 and 6 left for room
 }
 # What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
 LAWS = {
