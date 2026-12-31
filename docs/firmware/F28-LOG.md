@@ -490,7 +490,8 @@ A follower steers by the distance beside the path and the heading error ... Plan
 
 **What was built.** A path is a row of curvature bumps, each a raised cosine (a turn by an angle whose tightest point has a radius; it is 2 x angle x radius long),
 with straight pieces between: curvature and its change are continuous. The slalom is four bumps (45, 90, 90, 45°, tightest 20 cm, 2.29 m). The eight is a heading
-that swings as a cosine with an amplitude of 2.405 rad: that curve closes and its turning sums to nothing (2.42 m, tightest 15 cm, 70 cm wide). The ride is one
+that swings as a cosine with an amplitude of 2.405 rad: that curve closes and its turning sums to nothing (2.42 m, tightest 15 cm, 70 cm wide; both eights begin
+7 cm to the left of the middle, so that they lie in the middle of the landing). The ride is one
 path of 8.9 m: out in the slalom, round in a teardrop, straight back on its own line, round the other way. Speed and lean follow from
 `tan(lean) = v² k (1 − k h sin(lean)) / g` with h = 22.5 cm: planned at up to 0.6 m/s and 12°, the slalom takes 4.7 s and leans beyond 6° in 28 % of it (8.6° at
 most), the eight 5.0 s and 52 % (10.0°). **The follower** asks every 0.4 s for the turn that brings the course to the path's heading 0.6 s ahead, less
@@ -498,30 +499,31 @@ most), the eight 5.0 s and 52 % (10.0°). **The follower** asks every 0.4 s for 
 
 **It is an outer loop over the frozen firmware, and that bounds what it shows.** The firmware takes turns and drives, no speed and no rate of turning: every
 order becomes one of its own arcs, at its own speed. Measured on the way: turn orders add up; a new drive by distance ends the arc under way (the turn rolls on by
-15 to 50°, and the next turn counts from the heading then); two frames in one tick lose the first; an arc keeps the wheel rolling until it is made; asked every
-0.1 s instead of 0.4 the heading follows worse (19° rms for 5).
+15 to 50°, and the next turn counts from the heading then); two frames in one tick lose the first; an arc keeps the wheel rolling until it is made,
+so a path ends with "come home".
 
 | 64 robots, the middle (nine in ten within) | the slalom, today's arcs | the slalom, one path | the eight, today's arcs | the eight, one path | the ride, one path |
 |---|---|---|---|---|---|
 | beside its line, cm rms | 10.9 (11.8) | **8.7** (12.5) | 18.3 (42.1) | **13.3 (16.3)** | 41 (152) |
 | ... at most, cm | 20.6 (25.0) | 20.8 (30.8) | 37.2 (67.8) | **29.7 (34.9)** | 131 (294) |
 | reached the end of its line | 64 | 64 | **13** | **63** | 26 |
-| crossed a wall's line | 0 | 0 | 1 | **20**, most by a few cm to the right | 61 |
+| crossed a wall's line | 0 | 0 | 2 | **6** | 61 |
 | fell | 0 | 0 | 0 | 0 | **25** |
 | time leaning beyond 6° | 0 % (2) | 0 % (1) | **29 %** (35) | 14 % (17) | 1 % (3) |
 | seconds standing still | 0.7 (1.0) | 1.0 (1.5) | 0.7 (4.4) | 1.0 (1.6) | 1.0 (2.6) |
 | seconds in all | 8.0 | 8.8 | 8.5 | 11.3 | 24 |
 | A + B at most | 68 (109) | 69 (108) | 139 (169) | **101 (141)** | 161 (188) |
-| room to the left and right, cm | 32, 6 | 41, 8 | 38, 54 | 54, **67** | - |
+| room to the left and right, cm, nine in ten | 32, 6 | 41, 8 | 45, 47 | 61, 60 | - |
 
 - **The eight is where the path wins**: 13 cm beside its line for 18, nine in ten within 16 cm for 42, and 63 of 64 come round to the end where today's two full
   circles do in 13 of 64 (their wheels are spent: A + B 139 in the middle, 169 for one in ten). Its heading swings over 275° instead of 720°, and the wheels need 101 units instead of 139. It lost on the
-  wall: drawn 70 cm wide and begun in the middle, with 30 cm of error it touches the line 65 cm to the right in 20 of 64 (today's eight begins a step aside).
+  wall: 6 of 64 cross a wall's line where 2 do today. Drawn 70 cm wide, with up to 30 cm of error, it needs 61 cm to either side for nine in ten, the walls at 65
+  (begun in the middle it crossed in 20 of 64; drawn tighter, 12 or 13 cm, it was flown no smaller and 17 cm beside its line); and one robot in 64 lost its line and ran 3.6 m ahead.
 - **The slalom is a draw**: 8.7 cm for 10.9 in the middle, no better in the tail, 0.8 s slower.
 - **The ride as one path of 8.9 m failed**: 25 of 64 fell and 61 left the landing. The wheels were spent (A + B 161 in the middle). Planned at 0.3 units a degree
-  its purse was 76 units; simulated, the eight's 275° cost 101 (0.37 a degree), rolling straight ahead pulls about 7 units a metre on top, and the firmware lets
-  the wheels down only while it stands. **The purse over a whole path has to be planned with the price measured in flight, and a path longer than about 3 m needs a
-  stretch where the wheels are let down.**
+  its purse was 76 units; simulated, the slalom's swing of 90° cost 69 where 27 were planned and the eight's 275° cost 101 where 83 were, and one robot in ten
+  needs 108 and 141. **The purse over a whole path has to be planned with the price the robots pay, not 0.3 units a degree, and a path as long as the ride needs
+  a stretch where the wheels are let down.**
 - **It leans less, not more**: beyond 6° in 14 % of the eight's time for 29 %, where the path's own plan asks for 52 %. The speed is the firmware's arc plan, not the
   path's: an outer loop cannot make the lean follow from the path.
 - **So it has not won yet, and it has not lost**: the follower that sets the rate of turning and the speed each tick, from the same path, is the thing to test,

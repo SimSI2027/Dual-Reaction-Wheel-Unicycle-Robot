@@ -128,7 +128,7 @@ FIGURES = {
     "slalom": {"path": lambda: np.concatenate([line(0.25), bump(45, 0.20), bump(-90, 0.20), bump(90, 0.20), bump(-45, 0.20), line(0.15)]),
                "radius": 20, "today": {"radius": 30, "roll": (12, 0.6), "arcs": (45, -90, 90, -45)}, "left": 0.0},
     "eight": {"path": lambda: np.concatenate([line(0.10), eight(0.15), line(0.05)]),
-              "radius": 15, "today": {"radius": 15, "roll": (6, 0.3), "arcs": (360, -360)}, "left": 0.0},
+              "radius": 15, "today": {"radius": 15, "roll": (6, 0.3), "arcs": (360, -360)}, "left": 0.07},
     # the ride as one path: out in a slalom, round in a teardrop to the left, straight back along its own line, round in a teardrop to the right: its turning sums
     # to nothing, and it ends 0.75 m ahead of where it began, facing as it began
     "ride": {"path": lambda: np.concatenate([line(0.25), bump(45, 0.20), bump(-90, 0.20), bump(90, 0.20), bump(-45, 0.20), line(0.05), *teardrop(1, 0.26), line(1.20),
