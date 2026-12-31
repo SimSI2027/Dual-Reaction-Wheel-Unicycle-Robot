@@ -55,7 +55,7 @@ public sealed class Flight12RehearsalTests(ITestOutputHelper output)
         var rungs = TestPattern.Flight12Limits.Steps.Where(s => s.Block is not null).ToList();
         Assert.All(rungs, r => Assert.NotNull(r.Ladder));
         Assert.Equal([TestPattern.LadderStop, TestPattern.LadderSlow, TestPattern.LadderLong, TestPattern.LadderSpeed, TestPattern.LadderTight, TestPattern.LadderCatch], rungs.Select(r => r.Ladder!).Distinct());
-        Assert.Equal([4, 5, 5, 3, 2, 7], rungs.GroupBy(r => r.Ladder).Select(g => g.Count()));
+        Assert.Equal([5, 4, 5, 3, 2, 7], rungs.GroupBy(r => r.Ladder).Select(g => g.Count())); // (the hard stop to 20 degrees: the owner, 2026-12-31)
         Assert.Equal([3, 2, 3, 3, 3, 1], rungs.GroupBy(r => r.Ladder).Select(g => TestPattern.Flight12Limits.Steps.SkipWhile(s => !ReferenceEquals(s, g.First())).ElementAt(1).Amount & 15)); // the driving law: the slow stop rolls at 0.33 m/s
         Assert.All(rungs.GroupBy(r => r.Ladder), g => Assert.Equal(g.Select(r => r.Rung).OrderBy(v => v), g.Select(r => r.Rung)));
         Assert.Equal("the hard stop, 12 degrees", rungs[0].Block);
@@ -122,13 +122,13 @@ public sealed class Flight12RehearsalTests(ITestOutputHelper output)
             var told = run.Steps.Where(s => s.Action == PatternAction.Limit).Select(s => $"{s.Amount >> 8:X2}{s.Amount & 0xFF:X2}").ToArray();
             Assert.Equal(told, Limits(day));
             Assert.Equal((0, 0), day.Robot.Limit);
-            Assert.Equal(18, day.Safety.LadderHeld(TestPattern.LadderStop));
-            Assert.Equal(26, day.Safety.LadderHeld(TestPattern.LadderSlow));
+            Assert.Equal(20, day.Safety.LadderHeld(TestPattern.LadderStop));
+            Assert.Equal(23, day.Safety.LadderHeld(TestPattern.LadderSlow));
             Assert.Equal(20, day.Safety.LadderHeld(TestPattern.LadderLong));
             Assert.Equal(11, day.Safety.LadderHeld(TestPattern.LadderSpeed));
             Assert.Equal(18, day.Safety.LadderHeld(TestPattern.LadderTight));
             Assert.Equal(10, day.Safety.LadderHeld(TestPattern.LadderCatch));
-            Assert.Contains("The hard stop held 18 degrees. the slow stop, 14 degrees.", day.Said);
+            Assert.Contains("The hard stop held 20 degrees. the slow stop, 14 degrees.", day.Said);
             Assert.Contains(day.Said, s => s.StartsWith("The catch held 10 degrees. ", StringComparison.Ordinal));
         }
         else
@@ -191,7 +191,7 @@ public sealed class Flight12RehearsalTests(ITestOutputHelper output)
         using var day = Day([TestPattern.Flight12Limits, TestPattern.Flight12FreeRide]);
         day.Begin();
         day.Until(() => !day.Safety.Status.FlightOn, 3400);
-        Assert.Equal(18, day.Safety.LadderSure(TestPattern.LadderStop)); // 80 % would be 14
+        Assert.Equal(20, day.Safety.LadderSure(TestPattern.LadderStop)); // 80 % would be 16
         var ride = Limits(day).TakeLast(20).ToArray(); // (the hard stop's first rung tells 12 degrees too)
         Assert.Equal(Enumerable.Repeat(new[] { "010C", "0208" }, 10).SelectMany(x => x), ride);
     }
@@ -207,7 +207,7 @@ public sealed class Flight12RehearsalTests(ITestOutputHelper output)
         var at = day.Seconds;
         day.Until(() => day.Seconds > at + 0.3, 1);
         Assert.False(day.Safety.LimitWide);
-        Assert.Equal(SafetyController.LeanStopInArcs, day.Safety.Status.LeanStop); // it drives its 62 cm ahead under the stops of every flight
+        Assert.Equal(SafetyController.LeanStopInArcs, day.Safety.Status.LeanStop); // it drives its 125 cm ahead under the stops of every flight
         day.Until(() => Limits(day).Contains("010C"), 60);
         Assert.True(day.Safety.LimitWide);
         Assert.Equal(SafetyController.LeanStopInLimitRun, day.Safety.Status.LeanStop);

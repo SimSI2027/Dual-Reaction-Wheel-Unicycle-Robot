@@ -1071,18 +1071,25 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>
     /// The gate after part 4: a stop that fails ends at the wheel-speed stop rolling backwards at 0.7 to 0.86 m/s, 60 to 84 cm behind where it began (simulated), and
-    /// the wall behind the start is 50 cm away. So every rung of a stop begins 62 cm ahead, and its limit is told there, standing.
+    /// the wall behind the start is 50 cm away. So a stop begins 62 cm ahead (the ride's; a ladder's: below), and its limit is told there, standing.
     /// </summary>
     private static readonly PatternStep Back12 = Way(12);
 
     /// <summary>
-    /// What breaks a hard stop from full speed is the wheel's own speed (SF-5 stays as it is): to lean back the wheel first runs ahead, by about 2.5 counts a tick for
-    /// each degree (simulated). So the stop is also flown from a slow roll (driving law 2, 0.33 m/s), where the wheel has room for more lean.
+    /// The owner, 2026-12-31: in a limit run the robot's wheel-speed stop is at 95 and 70 counts a tick, not 70 and 52. A stop that fails now rolls back faster and
+    /// further before something ends it (0.95 to 0.99 m/s; begun 62 cm ahead it came 58 to 60 cm behind the start, simulated). So a ladder's stop begins 125 cm ahead.
+    /// </summary>
+    private static readonly PatternStep BackB12 = Way(24);
+
+    /// <summary>
+    /// To lean back the wheel first runs ahead, by about 2.5 counts a tick for each degree (simulated). Until the owner's decision of 2026-12-31 the wheel-speed stop
+    /// ended most rungs; with a limit run's own (SF-5 at 70 and 95) the body does, or the motor at its end, and the hard stop has a rung of 20 degrees. The stop is
+    /// also flown from a slow roll (driving law 2, 0.33 m/s), where the wheel has room for more lean.
     /// </summary>
     private static readonly PatternStep[] Ladders12 =
     [
-        .. new[] { 12, 14, 16, 18 }.SelectMany(v => Rung12(LadderStop, Words($"{v} degrees"), v, 3, [Back12, Limit(1, v), .. Stop12])),
-        .. new[] { 14, 17, 20, 23, 26 }.SelectMany(v => Rung12(LadderSlow, Words($"{v} degrees"), v, 2, [Back12, Limit(1, v), .. Stop12])),
+        .. new[] { 12, 14, 16, 18, 20 }.SelectMany(v => Rung12(LadderStop, Words($"{v} degrees"), v, 3, [BackB12, Limit(1, v), .. Stop12])),
+        .. new[] { 14, 17, 20, 23 }.SelectMany(v => Rung12(LadderSlow, Words($"{v} degrees"), v, 2, [BackB12, Limit(1, v), .. Stop12])), // (26: as 23, simulated; the run has twelve minutes)
         .. new[] { 12, 14, 16, 18, 20 }.SelectMany(v => Rung12(LadderLong, Words($"{v} degrees"), v, 3, [Limit(1, v), .. Long12])),
         .. new[] { 8, 10, 11 }.SelectMany(v => Rung12(LadderSpeed, Words($"{v} degrees"), v, 3, Wound([Radius(20), Limit(2, v), .. Circle12]))),
         .. new[] { (Cm: 15, Lean: 14), (Cm: 12, Lean: 18) }.SelectMany(x =>
@@ -1128,8 +1135,9 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>
     /// Run B, the limit run (the owner's approval F28: "LIMIT RUNS only ...: the robot's lean stop at 30 degrees front to back and 25 sideways ... Falls are the purpose
     /// there"; "a ladder for each of hard stop, long lean, circle at growing speed, tightest circle, sideways catch on the spot: harder step by step until it fails twice,
-    /// then the next; at most 12 falls"). 26 rungs in six ladders, the first of each where set 8 leans by itself; 10 minutes if none fails, which the simulation expects of no
-    /// ladder front to back.
+    /// then the next; at most 12 falls"). 26 rungs in six ladders, the first of each where set 8 leans by itself; 11.5 minutes if none fails, which the simulation expects of no
+    /// ladder front to back. (The owner, 2026-12-31: in a limit run the robot's wheel-speed stop is at 95 and 70 counts a tick; the hard stop goes to 20 degrees, the slow
+    /// stop to 23, and both begin 125 cm ahead.)
     /// </summary>
     public static TestPattern Flight12Limits { get; } = OfFlight12("run B, the limit run", [Stand(2), .. Ladders12, Stand(1)], fallsMost: 12);
 

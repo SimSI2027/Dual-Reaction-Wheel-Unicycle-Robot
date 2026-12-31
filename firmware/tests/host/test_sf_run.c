@@ -146,6 +146,15 @@ static void test_drive(void)
     TRIPS_AT(in.drive = run.wheel_last = SF5_FAST, SF5_HIGH_TICKS, REASON_DRIVE_SPEED); /* 55 is not "above 55", but above 38 */
     TRIPS_AT(in.drive = run.wheel_last = -(SF5_HIGH + 1), SF5_HIGH_TICKS, REASON_DRIVE_SPEED);
     NEVER(in.drive = run.wheel_last = 25, 3000);
+    /* 3.7.0 (the owner, 2026-12-31): in a limit run only, above 95 for 10 ticks and above 70 for 100; everywhere else as above */
+    CHECK(SF5_LIMIT_FAST == 95 && SF5_LIMIT_HIGH == 70);
+    NEVER((in.limit_run = true, in.drive = run.wheel_last = SF5_LIMIT_HIGH), 3000);          /* 70 is not "above 70" ... */
+    NEVER((in.limit_run = true, in.drive = run.wheel_last = -SF5_LIMIT_HIGH), 3000);
+    TRIPS_AT((in.limit_run = true, in.drive = run.wheel_last = SF5_LIMIT_HIGH + 1), SF5_HIGH_TICKS, REASON_DRIVE_SPEED);
+    TRIPS_AT((in.limit_run = true, in.drive = run.wheel_last = -(SF5_LIMIT_FAST)), SF5_HIGH_TICKS, REASON_DRIVE_SPEED);   /* 95 is not "above 95", but above 70 */
+    TRIPS_AT((in.limit_run = true, in.drive = run.wheel_last = SF5_LIMIT_FAST + 1), SF5_FAST_TICKS, REASON_DRIVE_SPEED);
+    TRIPS_AT((in.limit_run = true, in.drive = run.wheel_last = -(SF5_LIMIT_FAST + 1)), SF5_FAST_TICKS, REASON_DRIVE_SPEED);
+    TRIPS_AT((in.limit_run = false, in.drive = run.wheel_last = SF5_HIGH + 1), SF5_HIGH_TICKS, REASON_DRIVE_SPEED);        /* no limit run: 52 */
     TRIPS_AT(in.cmd_drive = 6000, SF5_CMD_TICKS, REASON_DRIVE_CMD);
     TRIPS_AT(in.cmd_drive = -6000, SF5_CMD_TICKS, REASON_DRIVE_CMD);
     NEVER(in.cmd_drive = 5999, 199); /* S11: longer is the clause below */

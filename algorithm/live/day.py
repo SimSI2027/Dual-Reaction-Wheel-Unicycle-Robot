@@ -154,13 +154,17 @@ def wound(*moves: dict) -> list[dict]:
 
 
 # The gate after part 4: a stop that fails ends at the wheel-speed stop rolling backwards at 0.7 to 0.86 m/s, 60 to 84 cm behind where it began, and the wall behind
-# the start is 50 cm away. So every rung of a stop begins 62 cm ahead, and its limit is told there, standing.
+# the start is 50 cm away. So a stop begins 62 cm ahead (run C's; a ladder's: below), and its limit is told there, standing.
 BACK_12 = {"dist": 12}
-# What breaks a hard stop from full speed is the wheel's own speed (SF-5: 52 counts a tick for half a second, 70 for a twentieth): to lean back the wheel first runs
-# ahead, by about 2.5 counts a tick for each degree. So the stop is also flown from a slow roll (driving law 2, 0.33 m/s), where the wheel has room for more lean.
+# The owner, 2026-12-31: in a limit run the wheel-speed stop is at 95 and 70 counts a tick, not 70 and 52. A stop that fails now rolls back faster and further before
+# something ends it (0.95 to 0.99 m/s; begun 62 cm ahead it came 58 to 60 cm behind the start, simulated). So a ladder's stop begins 125 cm ahead.
+BACK_B12 = {"dist": 24}
+# To lean back the wheel first runs ahead, by about 2.5 counts a tick for each degree. Until the owner's decision of 2026-12-31 the wheel-speed stop ended most rungs
+# (SF-5: 52 counts a tick for half a second, 70 for a twentieth); with a limit run's 70 and 95 the body does, or the motor at its end. The stop is also flown from a
+# slow roll (driving law 2, 0.33 m/s), where the wheel has room for more lean.
 LADDERS = {
-    "the hard stop": [(f"{v} degrees", rung(f"the hard stop, {v} degrees", 1, 3, BACK_12, limit(1, v), *STOP_12)) for v in (12, 14, 16, 18)],
-    "the slow stop": [(f"{v} degrees", rung(f"the slow stop, {v} degrees", 1, 2, BACK_12, limit(1, v), *STOP_12)) for v in (14, 17, 20, 23, 26)],
+    "the hard stop": [(f"{v} degrees", rung(f"the hard stop, {v} degrees", 1, 3, BACK_B12, limit(1, v), *STOP_12)) for v in (12, 14, 16, 18, 20)],
+    "the slow stop": [(f"{v} degrees", rung(f"the slow stop, {v} degrees", 1, 2, BACK_B12, limit(1, v), *STOP_12)) for v in (14, 17, 20, 23)],   # (26: as 23, simulated; the run has twelve minutes)
     "the long lean": [(f"{v} degrees", rung(f"the long lean, {v} degrees", 1, 3, limit(1, v), *LONG_12)) for v in (12, 14, 16, 18, 20)],
     "the circle at speed": [(f"{v} degrees", rung(f"the circle at speed, {v} degrees", 1, 3, *wound({"radius": 20}, limit(2, v), *CIRCLE_12))) for v in (8, 10, 11)],
     "the tightest circle": [(f"{r} cm", rung(f"the tightest circle, {r} centimetres", 1, 3, *mirror(wound({"radius": r}, limit(2, v), *CIRCLE_12))))
@@ -219,7 +223,8 @@ def ladders(worlds: str, robots: int, only: list[str] | None) -> int:
             room = np.array([x["room"] for x in r])
             print(f"{name:42s} fell {sum(x['fell'] for x in r):2d} of {len(r)}, whole {sum(x['how'] == 'whole' for x in r):2d}; leans {fly.mid([x['lean'] for x in r])} deg sideways (most {max(x['lean'] for x in r):.1f}), "
                   f"{fly.mid([x['tips'] for x in r])} front to back (most {max(x['tips'] for x in r):.1f}); top {fly.mid([x['top'] for x in r], 2)} m/s; wheels {fly.mid([x['wheels'] for x in r], 0)}; "
-                  f"floor {room[:, 1].max():.0f} ahead, {-room[:, 0].min():.0f} behind, {room[:, 3].max():.0f} left, {-room[:, 2].min():.0f} right")
+                  f"floor {room[:, 1].max():.0f} ahead, {-room[:, 0].min():.0f} behind, {room[:, 3].max():.0f} left, {-room[:, 2].min():.0f} right; "
+                  f"ended by {dict(sorted((k, sum(1 for x in r if x['how'] != 'whole' and x['reason'] == k)) for k in {x['reason'] for x in r if x['how'] != 'whole'}))}")
     return 0
 
 

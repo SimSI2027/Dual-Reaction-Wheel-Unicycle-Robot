@@ -649,8 +649,11 @@ over the drive's 148 ms) and by the room to catch (CT-54).
 steady lean `q₀` the wheel has to push the body over first, by speeding up the wrong way; by the integral of the chapter on 3.6.0 the least such step of the command
 is `Δ = w q₀ (1 + w τ) / c`: **2.5 counts a tick (3.3 cm/s) for each degree**, and the same again to stand up at the end. That is the whole reason a hard stop from
 full speed breaks at the wheel-speed stop and not by falling: stopping from 38 counts a tick (0.5 m/s) with 16° of lean first runs the wheel ahead by 40 more, and
-SF-5 stops the robot at 70 for ten ticks. Simulated in a limit run the hard stop holds 14° and breaks at 16 to 18°, 55 of 70 break-offs by SF-5
-([flight 12's plan](firmware/FLIGHT-12.md)).
+SF-5 stops the robot at 70 for ten ticks. Simulated in a limit run the hard stop held 14° and broke at 16 to 18°, 55 of 70 break-offs by SF-5: the rule was measured,
+not the robot. **So in a limit run SF-5 is at 95 for ten ticks and at 70 for a hundred** (the owner's decision, 2026-12-31), as long as the lean stop is wide there.
+Simulated with that, the hard stop holds 14° in all, breaks in a quarter at 16° and in three of four at 20°; the lean planned tops out near 21°, where the motor
+has nothing left to run ahead with (0.95 to 0.99 m/s at 7,000). Of 162 break-offs 85 are the lean stop (the body fell), 48 the stop for a drive at its limit
+(7,000 for half a second: the motor's end), 20 the reaction wheels' stop (the catch on the spot) and 9 SF-5 ([flight 12's plan](firmware/FLIGHT-12.md)).
 
 **Lean times time is bounded by the wheel's range.** Holding `q₀` for `T` seconds changes the wheel's speed by `(w²/c) q₀ T`, and tipping in and out costs `2Δ`; all
 of it must fit between the top speed backward and the top speed forward. For a wheel within 0.64 m/s the one line of algebra gives 0.72 s at 8.6°, 0.33 s at 12.3°

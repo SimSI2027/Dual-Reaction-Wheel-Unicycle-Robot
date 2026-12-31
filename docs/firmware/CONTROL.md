@@ -41,7 +41,7 @@ what people hear. **The driver takes 7,000**: 3.6.0's cut every command at 6,000
 
 **A shove is no wheel in the air** ([SF-21](../firmware-spec/04-safety.md); the owner, F9: the rule is not sacred). Shoved front to back, the body tips while the wheel runs after it, and for the first tenths of a second the pitch rate shows the shove and not the wheel's answer: the rule for a drive wheel without hold switched the motors off 0.13 s into every simulated catch of a shove from 120 °/s on. Under set 8 it waits while the body falls off its plan (6.6 /s times the lean plus the rate, both against the plan, 40 °/s or more), for half a second of falling in all: the wait is a purse that a falling tick takes two from and every second other tick gives one back, so that a body swung to and fro in the hands has spent it after about a second. The fitted robot then catches 202 °/s standing (113 before; any law could catch 260): [the catch map](../ALGORITHM.md#the-catch-map). A robot lifted or clamped and held still does not fall off its plan and is stopped as before. **One swung to and fro in the hands is stopped later, and by the wheel-speed stops or the lean stop**: lifted, after 0.8 to 1.3 s in the middle and 3.6 at most (set 7: 0.2 and 0.8; of 1,200 simulated runs the last after 5.4 s); held softly on the floor, after 2 to 2.6 s (set 7: 1 to 1.6). Space before it is lifted; `67 01 07` is the rule as it was.
 
-**The build.** 110,904 bytes of 112,128; the longest tick 2.81 ms of 2.9 (the one in which an arc is ordered at speed; the limit was 2.6 until 3.6.0): [BUDGET.md](BUDGET.md). The numbers, what was tried and left out, and what is not done: [F28's log](F28-LOG.md).
+**The build.** 110,944 bytes of 112,128; the longest tick 2.81 ms of 2.9 (the one in which an arc is ordered at speed; the limit was 2.6 until 3.6.0): [BUDGET.md](BUDGET.md). The numbers, what was tried and left out, and what is not done: [F28's log](F28-LOG.md).
 
 ## 3.6.0: room to catch itself (F27)
 
@@ -149,7 +149,7 @@ works at all (`python firmware/scripts/f20.py`), and the robot decides in flight
 | data for the next model | what a flight happens to show | twelve known pushes on three axes, and six rounds of random orders for lean, speed and turn |
 | a turn in a drive | stop, turn on the spot, drive on | **an arc**: it leans (up to 11°) and goes round a circle of 60, 30 or 15 cm, or of 12 to 60 cm step by step (`67 02 RR`) |
 | ten spins | ten turns on the spot, each with its stop | one arc of ten circles of 15 cm under the sprint: as many of them as its wheels pay for |
-| the fastest drive | 25 counts a tick, 0.33 m/s | the sprint (driving law 3): **38, 0.5 m/s**; SF-5 at 52 and 70 |
+| the fastest drive | 25 counts a tick, 0.33 m/s | the sprint (driving law 3): **38, 0.5 m/s**; SF-5 at 52 and 70 (3.7.0, in a limit run: 70 and 95) |
 | the fastest turn on the spot | 140 °/s | turning law 3: **260 °/s** |
 | the tilt in a curve | the filter takes the lean for upright (0.8° of pitch in a simulated circle) | v ω / g is taken out of the sideways force |
 

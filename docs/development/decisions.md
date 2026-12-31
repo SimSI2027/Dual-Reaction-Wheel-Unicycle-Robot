@@ -1175,9 +1175,38 @@ Decided here, his to take back; the numbers are in [F28's log](../firmware/F28-L
   at speed with the drive's command at its limit. On the model before, the pessimist's, it makes no difference that 64 robots could show (6 and 7 falls in 64
   short drives; set 7, which flew flight 11 without a fall, 11); that the proof's check there had passed was the luck of its 16 robots, and it is a known fail now, with 64.
 - **Flight 12's circles begin with a half turn the other way**, in the plan and in the app's patterns, with frames the app had: the wheels' purse is planned by
-  the plan, not by the firmware (1,224 bytes are free). Two simulated circles in three come round, for one in four.
+  the plan, not by the firmware (1,224 bytes were free then). Two simulated circles in three come round, for one in four.
 - **The tick's limit is 2.9 ms.** The budget had timed each set on one simulated robot; when the guard's change moved that robot's path, the tick in which an arc
   is ordered at speed showed 2.76 ms, and on other robots up to 2.81. The budget now flies three robots a set and takes the longest. Nothing in the firmware
   made the tick longer; the first number was one sample. SF-9 (4.0 ms three times in a row) is unchanged.
 - **80 % of what physics allows is not reached** (78 % front to back standing, less rolling and sideways): written down as a known fail of the proof, with what
   ends a catch early, for F29.
+
+## 82. SF-5 in a limit run, and rules as dials (2026-12-31, F28, the owner's second addition)
+
+The owner, as 3.7.0 and flight 12 were frozen: "we have too many rules, and progress is slow because of them. The freeze is lifted for this one thing". His decision:
+"In LIMIT RUNS only, told and ended like the lean stop there: SF-5's limits go from above 70 counts a tick for 10 ticks to above 95 for 10, and from above 52 for 100 ticks to above 70 for 100. In simulation 55 of 70 break-offs of flight 12's run B were this stop: we would have measured our rule, not the robot. Everywhere else SF-5 stays as it is. Make the plan in a limit run use that room. Extend the ladders until the BODY breaks them, not the stop. Check again that rungs keep clear of the wall behind, and that a lifted robot in a limit run is still switched off."
+
+- **Built**: `SF5_LIMIT_FAST` 95 and `SF5_LIMIT_HIGH` 70 (`fw_defs.h`), taken by `sf_run.c` exactly where SF-1 takes its 30° and 25°: while a limit run is told and
+  until its wide stops go (at most 3 s after its end, once the body is back within 10°). The tick counts (10 and 100), the stop for a drive at its limit, SF-21 and
+  every other stop are as they were. Outside a limit run nothing changed: sets 5 and 7 are tick for tick 3.6.0's, as before.
+- **"Make the plan use that room"**: front to back the plan already took all the motor has in a limit run (7,000 of the command), and the wheel's run ahead of the
+  body was what SF-5 cut. Simulated now, the planned lean tops out near 21° with the wheel at 0.95 to 0.99 m/s: the motor's end, not a rule. **In arcs the room was
+  tried and taken out again**: an arc that may plan up to 0.77 m/s in a limit run leant 13 to 15° instead of 12, and its circles left the landing (86 cm to the left
+  and 84 to the right of the middle, the walls at 65). What bounds a circle's lean is the rate of turning (about 215 °/s in an arc) times the speed, the reaction
+  wheels' purse and the landing's width, no stop: that is in the list of dials for F29.
+- **The ladders**: the hard stop goes to 20° (12, 14, 16, 18, 20), the long lean stays at 12 to 20°, the slow stop ends at 23° (26° told nothing 23° did not, and
+  the run has twelve minutes: 688 s in the app's rehearsal). Rungs of 23° and 26° from full speed were flown in simulation and are as 20°. Circles and the catch are
+  as they were: no stop ended them.
+- **The wall behind**: with the wider stop a stop that fails rolls back at up to 0.99 m/s; begun 62 cm ahead it came 58 to 60 cm behind the start, the wall at 50.
+  A ladder's stop now begins 125 cm ahead and stays 9 to 12 cm behind the start at most (the first leg out and back); ahead the stops reach 2.2 m and the long lean
+  2.6 m of the landing's 3.15.
+- **Lifted in a limit run**: simulated on 16 robots in 11 ways (lifted in a clamp, in loose and firm hands, grabbed, carried and swung, tipped in the hand, rocked on
+  the floor, the drive wheel held), standing with a limit told and in the middle of a drive at full speed: every robot's motors went off, after 0.4 to 2.2 s in the
+  middle, 4.9 s at most (tipped 8° in the hand in mid-drive, by the reaction wheels' stop). Without a limit told the same hands take 0.3 to 2.1 s, 3.9 at most. The
+  price is the limit run's lean stop, which was approved for it; Space stays the stop before a robot is lifted.
+- **What it gained**: of 162 simulated break-offs of the ladders 85 are now the lean stop, 48 the stop for a drive at its limit, 20 the reaction wheels' stop and 9
+  SF-5; before, 55 of 70 were SF-5.
+- **Rules as dials** are not built. The list he asked for, ranked by what each cost on flights 9 to 11 and in flight 12's simulations, with the first ten as dials,
+  is in [F28's log, section 18](../firmware/F28-LOG.md#18-rules-as-dials-for-f29). Fixed for good, his words: "Space stops it, a fallen robot switches off, the
+  battery stop, a lost link ends in motors off, and that wheel-speed stops exist."

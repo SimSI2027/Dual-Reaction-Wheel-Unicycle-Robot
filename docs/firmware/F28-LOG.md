@@ -22,7 +22,7 @@ less front to back; in arcs it leans half as much again and falls as seldom with
 Sets 2, 3, 4 and 6, the lab's programs 1, 3 and 4 and command `68` left the firmware (PR-36). Sets 0 and 1 stay: the old law is what the guard gives the robot
 to. **Sets 5 and 7 are 3.6.0's tick for tick** (`python algorithm/live/same.py`: 24 runs, 143,222 ticks, 28 values each, every one the same).
 
-- **Flash**: 3.7.0 with set 8, its three frames and the gate's mends has 110,904 bytes of 112,128 (with SF-21's wait, section 13, and its purse, section 16); 3.6.0 had 112,076. **1,224 bytes are free** (52 before). The
+- **Flash**: 3.7.0 with set 8, its three frames and the gate's mends has 110,944 bytes of 112,128 (with SF-21's wait, section 13, its purse, section 16, and SF-5's numbers for a limit run, section 17); 3.6.0 had 112,076. **1,184 bytes are free** (52 before). The
   owner's "4 kB first" was freed and most of it spent again on set 8.
 - **Time: the 0.2 ms were not freed, and the tick got longer.** Measured on the emulated chip over a sprint with an arc, a slalom and a hard stop, the longest tick
   is **2.81 ms under set 8** and 2.63 under set 7 (3.6.0: 2.59). A tick of a sprint with an arc takes about 2.67 ms under set 8; the longest is the one tick in
@@ -342,7 +342,7 @@ Every take-back (note 25) of flight 12's simulated runs A and C was listed with 
   frames the app had. With it and the guard of section 14, simulated on both drives: **run A whole 32 and 31 of 32 (31 and 28), run C 31 and 30 (32 and 30); the
   tightest circle of 12 cm falls in none of 32 (in 3); in the circles it leans 11.8° in the middle robot (9.8)**; the ride stays within 63 cm of the middle
   (79).
-- **Not in the firmware** (1,224 bytes are free, and nothing there is proven): winding at the order without turning the body, about three seconds standing (the
+- **Not in the firmware** (1,184 bytes are free, and nothing there is proven): winding at the order without turning the body, about three seconds standing (the
   let-down that makes a drive's wheels ready runs either way: `turn_ready_at`); a full turn on the spot as one planned movement. F29's, with these numbers.
 
 ## 16. The second attack (E), and what was mended
@@ -416,8 +416,128 @@ behind; no run of flight 12 shoves the robot front to back. With the drive 40 % 
 guard (the first attack's finding, still there). In run C one ride of 32 reached 95 cm to the left. Not attacked: the linear program's bound itself.
 
 
+## 17. SF-5 in a limit run (the owner's second addition, 2026-12-31)
+
+The owner lifted the freeze for one thing: "In LIMIT RUNS only, told and ended like the lean stop there: SF-5's limits go from above 70 counts a tick for 10 ticks
+to above 95 for 10, and from above 52 for 100 ticks to above 70 for 100. In simulation 55 of 70 break-offs of flight 12's run B were this stop: we would have
+measured our rule, not the robot. Everywhere else SF-5 stays as it is. Make the plan in a limit run use that room. Extend the ladders until the BODY breaks them,
+not the stop. Check again that rungs keep clear of the wall behind, and that a lifted robot in a limit run is still switched off."
+([Decision 82](../development/decisions.md).) All of it SIMULATED, 16 robots on each of the two judges.
+
+- **Built**: two numbers (`SF5_LIMIT_FAST` 95, `SF5_LIMIT_HIGH` 70) and two lines of `sf_run.c`, on the flag that gives SF-1 its 30° and 25°; a host test for
+  both sides of each number and for "no limit run: 52". 40 bytes of the slot (1,184 are free); the image is 148,300 bytes. Outside a limit run nothing changed.
+- **What ends a rung now** (the final rungs, 162 break-offs): the lean stop 85 (the body fell past 30°), the stop for a drive at its limit 48 (7,000 for half a
+  second: the motor has no more), the reaction wheels' stop 20 (the catch on the spot), SF-5 still 9 (above 70 for half a second, rolling back). Before: 55 of 70 SF-5.
+
+| Ladder | Before (SF-5 at 70 and 52) | Now (95 and 70 in a limit run) |
+|---|---|---|
+| the hard stop | 12° all hold, 14° in 14 and 15; at 16° 8 and 7 of 16 fall; at 18° 11 and 12 | 12 and 14° all hold; at 16° 4 break off; at 18° 8 and 9; at 20° 11 and 12; 23 and 26° as 20° |
+| the slow stop | 14° all; 17° falls in 5 and 4; from 20° half and more | 14° all; 17° 1 and 2 break off, none falls; 20° 5; 23° 6; 26° 7 |
+| the long lean | 12° all, 14° in 15 and 14; 16° half stopped; 18° 4 and 3 fall; 20° 8 and 6 | 12 and 14° all, 16° in 16 and 14; 18° 9 break off; 20° 13 and 12; 23° as 20° |
+| the circles, the catch | no stop for the drive wheel ended one | the same, to the last number |
+
+- **The plan uses the room front to back without a change**: in a limit run it already counted on 7,000 of the command; what it leans is what the wheel can run
+  ahead. The lean tops out near 21° (told 20, 23 or 26°: 20.0 to 21.5° in the middle of the robots) with the wheel at 0.95 to 0.99 m/s. That is the motor's end.
+- **In arcs the room was tried and taken out**: with an arc's planned top at 0.77 m/s in a limit run (46 counts a tick became 58) circles of 20 cm leant 13 to 15°
+  where they lean 12 now, none fell, and they left the landing: 86 cm to the left and 84 to the right of the middle, the walls at 65. Told 18 or 22° the lean was
+  the same as told 14°: a circle is round before its speed is there (it gains 0.16 m/s each second), the arc turns at about 215 °/s at most, and the plan keeps
+  0.21 m/s of the motor back for a catch. Those three are numbers of the plan, and the landing is 1.3 m wide: dials for F29, below.
+- **The wall behind**: begun 62 cm ahead, a slow stop that failed came 58 to 60 cm behind the start (the wall at 50). A ladder's stop now begins 125 cm ahead:
+  9 to 12 cm behind the start at most, 2.2 m ahead; the long lean reaches 2.6 m of 3.15.
+- **Lifted in a limit run**: 16 robots, 11 ways, a limit told standing and in mid-drive at full speed: all switched off; 0.4 to 2.2 s in the middle of the ways,
+  4.9 s at most. Without a limit told: 0.3 to 2.1 s, 3.9 at most.
+- **Run B is 26 rungs and 688 s in the app's rehearsal** (720 allowed): the hard stop got its rung of 20°, the slow stop lost 26°, which told nothing 23° did not.
+
+## 18. Rules as dials (for F29)
+
+The owner: "RULES AS DIALS. List every number that can hold the robot back (stops, guard, plan reserves, wall rule, landing margins, app limits), with how often
+each one ended or softened something on flights 9 to 11 and in flight 12's simulations. Rank them by what they cost us. The first ten become dials: RAM only,
+bounded, changed in mid-run by a test pattern, back to normal at power-off. Fixed for good are only: Space stops it, a fallen robot switches off, the battery stop,
+a lost link ends in motors off, and that wheel-speed stops exist." **Not built.** Flown numbers are from the logs of flights [9](history/FLIGHT-9-LOG.md),
+[10](history/FLIGHT-10-LOG.md) and [11](history/FLIGHT-11-LOG.md); simulated ones from this log and [flight 12's plan](FLIGHT-12.md). The rank is by what it cost in
+lean, speed or figures; where the two sources disagree the flown one counts more.
+
+| | The number, and where it is | Flown, flights 9 to 11 | Simulated, flight 12 | As a dial |
+|---|---|---|---|---|
+| **1** | **The guard's hand-back to the old law**: 12 half swings (`STRAYS`; 4 until 3.6.0), counted from the body's rate | 3, 27 and **44 times** (1.03 a minute on flight 11); in every fast leg forward (11 of 11); all four hard stops came within half a second of it and leant 2.6 to 3.7° of 8.9 planned; 6 of 22 missed arcs | 51 became 10 take-backs in the proof's 192 runs, 58 became 6 in 128 runs of flight 12, when 4 became 12 | half swings 4 to 40, and "never" |
+| **2** | **SF-5 outside a limit run**: above 52 counts a tick for 100 ticks, above 70 for 10 | no run ended by it; it sets the planned speed (below) | 55 of 70 break-offs of run B until today; **what ends a catch front to back** (the catch map: 78 % standing, 61 to 75 % rolling) | 52 to 70 and 70 to 95 |
+| **3** | **What the plan keeps back for a catch**: 0.21 m/s of the motor (`ROOM_LEAN` 4° and 15 °/s), 10 counts a tick below SF-5 (`RIDE_RESERVE`), the sprint at 38 (0.5 m/s) | legs of 1.46 m took 6.0 s where 4.3 were predicted; nine of twelve legs back at 0.41 m/s; rolling faster than 0.2 m/s it leant less than 0.8° half the time | an arc in a limit run leans 12° where 15 were there for it; top speed 0.59 to 0.62 m/s | the catch kept back 0 to 6°; the sprint 38 to 50 |
+| **4** | **The reaction wheels' purse**: a burst ends with a wheel at 100, a turn may leave 78 a wheel, an arc is cut when they are spent | of 22 missed arcs 8 "wheels spent" and 6 "never begun"; full circles whole: none and 2 of 4, then 1 of 4; one hit followed a cut arc | full circles round in 2 of 3 with the half turn first, 1 in 4 without | where a burst ends, 90 to 115 |
+| **5** | **The stop for a drive at its limit**: the command at its limit for 100 ticks | at 6,000 or more 30 times on flight 10 and 85 on flight 11, 0.16 s at most: never ended a run | **48 of 162** break-offs of the ladders now (6 of 70 before) | 100 to 200 ticks |
+| **6** | **The arc's own plan**: top 46 counts a tick (0.61 m/s), 0.16 m/s more each second, about 215 °/s of turning, lean 12° (`LEAN_SIDE`) | tight curves on their heading in 9 of 19; circles see 4 | circles lean 7 to 8° in the middle where 10 to 12 were asked; with 0.77 m/s 13 to 15°, and out of the landing | top 46 to 60, gain 12 to 30, the rate |
+| **7** | **The wall's answer**: once a wall is felt the command is held at 2,000 to 2,500 and the figure ends | 19 touches on flight 10, 17 stood through, legs cut to 1.3 m; 4 hits on a side wall on flights 10 and 11; no false "wall" on flight 11 | a hard shove against the roll is taken for a wall and not caught (the catch map) | the push from which a wall is one; the command it holds |
+| **8** | **SF-3's numbers**: a reaction wheel at 110 for 1 s, 120 for 0.5 s, 130 at once | two stops by it, both after a hit | 20 of 44 break-offs of the catch on the spot; sideways the catch map ends at them (67 % standing) | each 10 or 20 higher, as far as the motors' own top allows |
+| **9** | **The lean outside a limit run**: planned 10.5° front to back and 12° sideways; SF-1 at 15° (20° braking) | set 7 leant beyond 4° in 8 % of the time; no run ended by 15° that was not a fall | run C leans 12.7° and 8.2°; a hard stop 9.0 to 9.6° of the 14 it holds for sure in a limit run | planned 8 to 16°, SF-1 following 4° behind, up to the limit run's 30 and 25 |
+| **10** | **SF-21's wait** in a catch: a purse of 100 ticks, from 40 °/s of falling | set 8 has not flown | the standing catch went from 113 to 202 °/s with it; a lifted robot is off after 0.8 to 1.3 s where 0.2 were | 0 to 200 ticks |
+| 11 | The app's lean stop: 8° by hand, 14° and 21° in a pattern, 27° and 34° in a limit run | **ended flight 9's eighth run** at 8° as the robot was coming back; none since it is 14° | none | follows the robot's own, 2° behind |
+| 12 | The planned command: 6,000, and 7,000 only to catch | two falls "with the drive at its limit" on flight 10 | a limit run plans with 7,000 and stands 0.05 s sooner | 6,000 to 7,000 |
+| 13 | The landing: 3.15 m ahead, 0.65 m to each side, 0.5 m behind; every block within for nine in ten; a drive by distance of 2.08 m at most | 4 hits were a wrong place or heading, not the margin | faster arcs left it by 20 cm; the spiral needed a step aside | the plan's, not the robot's: the true place from the camera (`6A`) is the way |
+| 14 | A run of 720 s (420); a ladder ends after two break-offs, a run after twelve; five seconds of standing and "come home" after every block | - | run B fits with 32 s to spare, for which a rung went | the app's |
+| 15 | The app's stop for a reaction wheel above 120 (100); a turn asked only with the wheels below 80 or 100 (until 3.3.0) | flight 9: one order never begun, three late | none | gone with 3.3.0 but for the stop |
+| 16 | The radius kept at 30 or 45 cm until a circle held | flight 9: 20 and 15 cm asked, 44 to 64 driven | none: set 5 on takes the radius at once | gone |
+
+**How the ten would be built** (F29, for the owner to approve as a frame): one frame, dial and value, each value clamped by the firmware to the range above, RAM
+only, confirmed by a note, all back to today's numbers at power-off, at "come home" of a pattern that says so, and in the link's hold; told while the robot stands
+between moves, by a test pattern only. On the chip: ten bytes of state, a table of ten ranges and the frame's lines, about 400 bytes of the 1,200 free; the numbers
+that are constants in the sums today become loads, about 20 bytes each. A stop's dial moves the number, never the rule: the lean stop, the wheel-speed stops and
+the stop for a fallen robot stay in the same lines of `sf_run.c`.
+
+## 19. One smooth path instead of separate arcs (a study on the PC, for F29)
+
+The owner: "The slalom, the eight and the ride each as one path with continuous curvature and continuous change of curvature. Speed and lean follow from it ...
+A follower steers by the distance beside the path and the heading error ... Plan the wheels' purse over the whole path. Compare with today's arcs on 64 robots."
+`python algorithm/live/path.py` (SIMULATED; 32 robots on each of the two judges; the frozen 3.7.0 under set 8; nothing of it is in the firmware).
+
+**What was built.** A path is a row of curvature bumps, each a raised cosine (a turn by an angle whose tightest point has a radius; it is 2 x angle x radius long),
+with straight pieces between: curvature and its change are continuous. The slalom is four bumps (45, 90, 90, 45°, tightest 20 cm, 2.29 m). The eight is a heading
+that swings as a cosine with an amplitude of 2.405 rad: that curve closes and its turning sums to nothing (2.42 m, tightest 15 cm, 70 cm wide). The ride is one
+path of 8.9 m: out in the slalom, round in a teardrop, straight back on its own line, round the other way. Speed and lean follow from
+`tan(lean) = v² k (1 − k h sin(lean)) / g` with h = 22.5 cm: planned at up to 0.6 m/s and 12°, the slalom takes 4.7 s and leans beyond 6° in 28 % of it (8.6° at
+most), the eight 5.0 s and 52 % (10.0°). **The follower** asks every 0.4 s for the turn that brings the course to the path's heading 0.6 s ahead, less
+`atan(1.2 e / (v + 0.3))` for the e metres beside the line; it knows its place as the robot would (wheel and gyro, the gyro's scale 1 % off, 2° a minute of drift).
+
+**It is an outer loop over the frozen firmware, and that bounds what it shows.** The firmware takes turns and drives, no speed and no rate of turning: every
+order becomes one of its own arcs, at its own speed. Measured on the way: turn orders add up; a new drive by distance ends the arc under way (the turn rolls on by
+15 to 50°, and the next turn counts from the heading then); two frames in one tick lose the first; an arc keeps the wheel rolling until it is made; asked every
+0.1 s instead of 0.4 the heading follows worse (19° rms for 5).
+
+| 64 robots, the middle (nine in ten within) | the slalom, today's arcs | the slalom, one path | the eight, today's arcs | the eight, one path | the ride, one path |
+|---|---|---|---|---|---|
+| beside its line, cm rms | 10.9 (11.8) | **8.7** (12.5) | 18.3 (42.1) | **13.3 (16.3)** | 41 (152) |
+| ... at most, cm | 20.6 (25.0) | 20.8 (30.8) | 37.2 (67.8) | **29.7 (34.9)** | 131 (294) |
+| reached the end of its line | 64 | 64 | **13** | **63** | 26 |
+| crossed a wall's line | 0 | 0 | 1 | **20**, most by a few cm to the right | 61 |
+| fell | 0 | 0 | 0 | 0 | **25** |
+| time leaning beyond 6° | 0 % (2) | 0 % (1) | **29 %** (35) | 14 % (17) | 1 % (3) |
+| seconds standing still | 0.7 (1.0) | 1.0 (1.5) | 0.7 (4.4) | 1.0 (1.6) | 1.0 (2.6) |
+| seconds in all | 8.0 | 8.8 | 8.5 | 11.3 | 24 |
+| A + B at most | 68 (109) | 69 (108) | 139 (169) | **101 (141)** | 161 (188) |
+| room to the left and right, cm | 32, 6 | 41, 8 | 38, 54 | 54, **67** | - |
+
+- **The eight is where the path wins**: 13 cm beside its line for 18, nine in ten within 16 cm for 42, and 63 of 64 come round to the end where today's two full
+  circles do in 13 of 64 (their wheels are spent: A + B 139 in the middle, 169 for one in ten). Its heading swings over 275° instead of 720°, and the wheels need 101 units instead of 139. It lost on the
+  wall: drawn 70 cm wide and begun in the middle, with 30 cm of error it touches the line 65 cm to the right in 20 of 64 (today's eight begins a step aside).
+- **The slalom is a draw**: 8.7 cm for 10.9 in the middle, no better in the tail, 0.8 s slower.
+- **The ride as one path of 8.9 m failed**: 25 of 64 fell and 61 left the landing. The wheels were spent (A + B 161 in the middle). Planned at 0.3 units a degree
+  its purse was 76 units; simulated, the eight's 275° cost 101 (0.37 a degree), rolling straight ahead pulls about 7 units a metre on top, and the firmware lets
+  the wheels down only while it stands. **The purse over a whole path has to be planned with the price measured in flight, and a path longer than about 3 m needs a
+  stretch where the wheels are let down.**
+- **It leans less, not more**: beyond 6° in 14 % of the eight's time for 29 %, where the path's own plan asks for 52 %. The speed is the firmware's arc plan, not the
+  path's: an outer loop cannot make the lean follow from the path.
+- **So it has not won yet, and it has not lost**: the follower that sets the rate of turning and the speed each tick, from the same path, is the thing to test,
+  and that is "steering under the fall" seen from the path's side: the path gives `v` and `ψ'`, the coupled law leans by them. For F29 as a study build on the PC
+  first (a new set), then in the chip.
+
+**What it would cost on the chip.** A path of 16 bumps is 32 bytes told by frames (one new frame: a bump's angle and radius; RAM only). Each tick the follower
+needs the path's point (two sums of a sine and a cosine), the curvature (one cosine) and the way back (one arctangent, which the firmware has): about 0.2 ms of
+soft float if done every tick, 0.05 ms if the path's point is moved every fourth tick and the rate eased between; 1.5 to 2 kB of flash and about 100 bytes of
+RAM. The slot has 1.2 kB free and the longest tick is 2.81 of 2.9 ms, **and that tick is the one in which today's arc is planned**: the path would take the arcs'
+plan's place, not sit beside it, so a set has to go first.
+
 ## What is not done
 
+- **The path study** (section 19): the follower in the chip, where speed and lean follow from the path; the ride as one path (it failed as an outer loop:
+  the wheels' purse); a start a step aside for the eight. **Rules as dials** (section 18) are listed and ranked, not built.
 - The 0.2 ms; the command's jumps halved; steering under the fall as one law; 12° in a circle of 20 cm; a start wound to the far side by the firmware itself
   (the flight's plan does it, section 15); the flown price of a degree in the plan; 80 % of what physics allows (section 13). Each is above with its numbers.
 - Set 8 still falls in arcs where set 7 does not: once in 384 simulated runs here and twice on GitHub's Linux (12 for 4 as first built, 2 for 0 after the gate).

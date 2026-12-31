@@ -126,6 +126,12 @@ typedef enum {
 #define SF5_FAST_TICKS        10
 #define SF5_HIGH              52     /* above */
 #define SF5_HIGH_TICKS        100
+/* 3.7.0 (the owner's decision, F28, 2026-12-31: "In LIMIT RUNS only, told and ended like the lean stop there: SF-5's limits go from above 70 counts a tick for
+   10 ticks to above 95 for 10, and from above 52 for 100 ticks to above 70 for 100. In simulation 55 of 70 break-offs of flight 12's run B were this stop: we
+   would have measured our rule, not the robot. Everywhere else SF-5 stays as it is.") A limit run is to show where the BODY can no longer be caught. At
+   7,000 the motor holds about 70 counts a tick (0.93 m/s), so on the floor these are beyond what the wheel does for long; a wheel in the air passes them. */
+#define SF5_LIMIT_FAST        95     /* above, for SF5_FAST_TICKS */
+#define SF5_LIMIT_HIGH        70     /* above, for SF5_HIGH_TICKS */
 #define SF5_CMD_TICKS         100
 /* Third clause (owner's decision Q29, 2026-12-16): the motor works hard and the body stays where it is. A weak motor in the air
  * tops out below SF5_HIGH, and its command dips below the limit now and then. */

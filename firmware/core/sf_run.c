@@ -281,8 +281,8 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
                             max32(abs32(in->cmd_a), abs32(in->cmd_b)) >= FLY_CMD_MAX, SF4_TICKS);
 
     int32_t drive = abs32(in->drive);
-    bool drive_fast = in_a_row(&s->n_drive_fast, drive > SF5_FAST, SF5_FAST_TICKS);
-    bool drive_high = in_a_row(&s->n_drive_high, drive > SF5_HIGH, SF5_HIGH_TICKS);
+    bool drive_fast = in_a_row(&s->n_drive_fast, drive > (in->limit_run ? SF5_LIMIT_FAST : SF5_FAST), SF5_FAST_TICKS); /* 3.7.0: a limit run has its own */
+    bool drive_high = in_a_row(&s->n_drive_high, drive > (in->limit_run ? SF5_LIMIT_HIGH : SF5_HIGH), SF5_HIGH_TICKS);
     bool drive_cmd = in_a_row(&s->n_drive_cmd, abs32(in->cmd_drive) >= (in->cmd_drive_max > 0 ? in->cmd_drive_max : DRIVE_CMD_MAX), SF5_CMD_TICKS);
     bool in_vain = drive_in_vain(s, in);
 
