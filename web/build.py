@@ -328,6 +328,9 @@ def main() -> None:
         text = path.read_text(encoding="utf-8")
         path.write_text(re.sub(r"from 'three'", "from '../../three.module.js'", text), encoding="utf-8")
     shutil.copyfile(ROOT / "model" / "export" / "robot.glb", DIST / "robot.glb")
+    (DIST / "flown").mkdir()
+    for picture in sorted((ROOT / "docs" / "assets" / "flown").glob("*.webp")):      # the flown curve as a moving picture (web/moving.mjs)
+        shutil.copyfile(picture, DIST / "flown" / picture.name)
     (DIST / "runs").mkdir()
     runs = [run(spec) for spec in RUNS]
     (DIST / "runs.json").write_text(json.dumps(runs), encoding="utf-8")

@@ -1,11 +1,44 @@
 # Dual-Reaction-Wheel Unicycle Robot
 
+**A robot that stands on one wheel and leans into its curves.** Its firmware, its app, the proof of its control law and the recordings of every flight are open, here.
+
+<a href="https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/flown/lean-dark.webp"><img src="docs/assets/flown/lean-light.webp" width="830" alt="The robot seen from behind as it drives off, leans 7.1 degrees into a tight left curve at 0.46 m/s, comes up again and stops; the numbers count along"></picture>
+</a>
+
+**Flown, not simulated**: every pose is a line of the recording the robot made on flight 11 (30 December 2026), and the lean is drawn as large as it was.
+
+[![Push it in your browser](docs/assets/push-it.svg)](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/) &nbsp; [![Drive it in your browser](docs/assets/drive-it.svg)](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)
+
+## How far can it lean?
+
+<a href="docs/ALGORITHM.md#the-catch-map">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/algorithm/limits-dark.svg"><img src="docs/assets/algorithm/limits-light.svg" width="830" alt="Two fans of angles drawn as large as they are. Front to back: 12.8 degrees flown, the robot's own stop at 15, physics up to 28. Sideways: 7.3 degrees flown, 12 planned, physics 13 standing and 16.5 rolling"></picture>
+</a>
+
+**Flown**: on flight 11 the robot leant 12.8° front to back and 7.3° into a curve, and stood on.
+**Simulated, not flown yet**: firmware 3.7.0 moves by leaning, 10.5° in every start and stop and up to 12° into a curve. A linear program on the model fitted to the robot says from where no law could catch it any more:
+28° front to back, 13° sideways on the spot, 16.5° in a curve at 0.5 m/s. [The catch map](docs/ALGORITHM.md#the-catch-map) has it by speed, and what the firmware reaches of it.
+**Next**: [flight 12](docs/firmware/FLIGHT-12.md) climbs ladders of harder and harder stops, leans and circles until the robot falls, to find the true breaking point.
+
+## 43 minutes on one wheel
+
+<a href="docs/firmware/history/FLIGHT-11-LOG.md">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/algorithm/flight11-dark.svg"><img src="docs/assets/algorithm/flight11-light.svg" width="830" alt="Flight 11 second by second: speed up to 0.63 m/s, leans front to back up to 12 degrees and sideways up to 7, over 43 minutes in seven recordings"></picture>
+</a>
+
+Flight 11, flown: 237 m and 101 full turns in slaloms, curves, circles and hard stops, no fall. It touched a wall twice, because its sense of "forward" slowly moves. [The log](docs/firmware/history/FLIGHT-11-LOG.md) · [every recording](docs/research/data-pack/README.md)
+
+## The robot in 3D
+
 <a href="https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="model/renders/robot-hero-dark.png">
     <img src="model/renders/robot-hero-light.png" width="520" alt="The robot on its one wheel: two upright plates, two clear reaction wheels that lean together like a roof, the belt drive on its left, the control board at the back">
   </picture>
 </a>
+
+Two reaction wheels that lean together like a roof catch a fall to the side and turn the robot; the belt-driven wheel rolls under a fall forward or back. **[Turn it round and drive it in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)**: the model is built from the robot's measured sizes ([how](model/README.md)).
 
 ## The algorithm
 
@@ -22,8 +55,9 @@ u = u_{ref} - K \, (\hat{x} - x_{ref}) \qquad\qquad \tan\varphi = \frac{v^2}{g \
 
 **[Push it and look inside, in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/)** · **[Check it yourself, and try to break it](docs/VERIFY.md)** · [The derivation, for a student](docs/ALGORITHM.md)
 
-**Flown**: the recordings behind the model, and ten curves that lie on the equation above within 0.6°. And the law itself, since 29 December 2026: in the robot's own comparison it beat the old law in seven of eight pairs, did 14 of 14 orders right (its first version 10), drove full circles of 15 to 20 cm and stood calmer than on any flight before (3 % jagged seconds for 25). **Not good yet**: the slalom at speed, 39 of 100.
-**Not in it yet**: turning, which keeps older rules set by hand.
+**Flown**: the recordings behind the model, and ten curves that lie on the equation above within 0.6°. The law itself since 29 December 2026: in the robot's own comparison it beat the old law in seven of eight pairs. Curves under the law since flights 10 and 11:
+84 of 100 slalom arcs ended within 4° of what was asked. **Not good yet**: tight curves (47 of 100 on flight 11) and full circles (one of four whole).
+**Not flown yet**: leaning as the way to move (firmware 3.7.0), simulated only.
 
 ## See it move
 

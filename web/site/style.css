@@ -67,8 +67,14 @@ output { font: 600 18px var(--readout); font-variant-numeric: tabular-nums; }
 dt { font-weight: 600; } dd { margin: 4px 0 0; color: var(--soft); }
 .how ul { margin: 0 0 12px; padding-left: 20px; max-width: 95ch; } .how li { margin-bottom: 8px; } .how p { margin: 0; }
 footer { color: var(--soft); font-size: 14px; padding-bottom: 24px; }
+.flown { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 16px; }
+.flown img, img.strip { display: block; width: 100%; height: auto; border: 1px solid var(--edge); border-radius: 8px; }
+.flown .note { grid-column: 1 / -1; margin: 0; }
+img.strip { margin-bottom: 12px; }
+.go { display: inline-block; margin-left: 8px; padding: 6px 16px; border-radius: 8px; background: var(--yaw); color: var(--on-ink); font-weight: 600; text-decoration: none; white-space: nowrap; }
 @media (max-width: 860px) {
   .stage { grid-template-columns: minmax(0, 1fr); }
+  .flown { grid-template-columns: minmax(0, 1fr); } .go { margin: 8px 0 0; }
   .choice label { flex: 1 1 100%; justify-content: space-between; } th, td { padding-right: 8px; }
   .picture { height: 54vh; min-height: 340px; } .two .picture { height: 40vh; min-height: 260px; } .plots { height: 430px; }
   .controls { grid-template-columns: minmax(0, 1fr); }
