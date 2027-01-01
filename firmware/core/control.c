@@ -456,6 +456,10 @@ static float drive_top(void)
 #define STEP_TOP          4.0f        /* ... and no faster than this (5 cm/s) ... */
 #define STEP_WAITS        100         /* ... once it has stood for half a second with nothing asked ... */
 #define STEP_MOST         1200        /* ... and for 6 s at most: then something holds it, and this is its place */
+#define SILK_CREEP        5.0f        /* counts a tick: 7 cm/s ... */
+#define SILK_CREEP_MOST   14.0f       /* ... 19 cm/s at most ... */
+#define SILK_CREEPS       0.006f      /* ... for each count it is off */
+#define SILK_STAYS        902.0f      /* counts (6 cm), 3.9.0, set 10: standing calmly so near its mark it stays, and the mark moves (the owner, F30) */
 #ifndef LINE_IN_GO
 #define LINE_IN_GO        1
 #endif
@@ -793,6 +797,7 @@ static struct {
     uint16_t told;                 /* ticks since the place was told */
     uint16_t waits;                /* ticks the drive home has waited for calm reaction wheels */
     bool  let_go;                  /* he has let go in this run */
+    float gx, gy;                  /* 3.9.0, set 10: counts the mark was moved to where the wheel stood, since the last order (SILK_STAYS) */
 } h;
 
 static float wrapped(float deg) { return deg - 360.0f * (float)fw_round(deg * (1.0f / 360.0f)); }
@@ -896,6 +901,7 @@ static void place_step(const view_t *v)
         h.py += c.speed * ps;
     }
     if (drive_arced()) { h.px = h.x; h.py = h.y; } /* 3.1.0: round an arc the plan's place is the wheel's */
+    if (drive_arced() || h.stage != HOME_NOT) { h.gx = h.gy = 0.0f; }
     float ex = h.x - h.px, ey = h.y - h.py;
     const float apart = sqrtf(ex * ex + ey * ey);
     if (apart > PLACE_MOST) { /* carried, pushed, a floor that slips: the plan gives way */
@@ -1485,8 +1491,9 @@ static void go_step(view_t *v)
         go.begun = true;
         go.x0 = h.x;
         go.y0 = h.y;
-        go.px0 = h.px;
-        go.py0 = h.py;
+        go.px0 = h.px - h.gx; /* (3.9.0, set 10: from where the orders had it, so that what one drive stood beyond its mark is not added to the next) */
+        go.py0 = h.py - h.gy;
+        h.gx = h.gy = 0.0f;
         go.tx = go.px0 + go.way * go.far * pc;
         go.ty = go.py0 + go.way * go.far * ps;
     }
@@ -1525,7 +1532,9 @@ static void go_step(view_t *v)
            that the guard gave to the old law ends 12 to 25 cm long, a reversal at full speed 7 to 9 (simulated): it drives the rest, at most RIDE_PUTS times. */
         const float off = (go.tx - h.x) * pc + (go.ty - h.y) * ps;
         if (set_rides() && !go.arced && go.puts < RIDE_PUTS && fabsf(v->drive_calm) >= 1.0f && go.rests < RIDE_RESTS) { go.rests++; return; } /* the wheel still rolls out under its body */
-        if (set_rides() && !go.arced && go.puts < RIDE_PUTS && fabsf(off) > RIDE_OFF && fabsf(off) < RIDE_OFF_MOST) {
+        /* 3.9.0, set 10 (CT-68; flight 13: 23 pushes out of the calm were this drive of its own, 4.4 cm back to the mark in the middle one: it tipped 3.9 deg to set out,
+           the belt held, and it let go with a command of 3,840. The owner: "If it stands calmly within 6 cm, it stays there and moves the mark") */
+        if (set_rides() && !go.arced && go.puts < RIDE_PUTS && fabsf(off) > (set_ten() ? SILK_STAYS : RIDE_OFF) && fabsf(off) < RIDE_OFF_MOST) {
             go.puts++;
             go.rests = 0u;
             go.way = off > 0.0f ? 1.0f : -1.0f;
@@ -1536,6 +1545,10 @@ static void go_step(view_t *v)
         }
         h.px = go.arced ? h.x : go.puts != 0u ? go.tx : go.px0 + go.way * go.far * pc; /* the plan is where the order said (after an arc: where it stands) */
         h.py = go.arced ? h.y : go.puts != 0u ? go.ty : go.py0 + go.way * go.far * ps;
+        if (set_ten() && !go.arced) { /* ... and under set 10 where it stands, as long as that is within SILK_STAYS of the order's mark: the mark moves, and the next drive counts from the order's */
+            const float gx = h.x - h.px, gy = h.y - h.py;
+            if (gx * gx + gy * gy <= SILK_STAYS * SILK_STAYS) { h.gx = gx; h.gy = gy; h.px = h.x; h.py = h.y; }
+        }
         go.on = false;
         c.note = NOTE_GONE;
         c.note_a = 0.06652f * ((h.x - go.x0) * pc + (h.y - go.y0) * ps);
@@ -2311,6 +2324,9 @@ static float other_goal(const view_t *v, float goal, float *up)
 #ifdef FW_SIM_DEBUG
         control_arcs_seen[0] = top; control_arcs_seen[1] = may; control_arcs_seen[2] = beyond; control_arcs_seen[3] = arc8; control_arcs_seen[4] = arc_pays; control_arcs_seen[5] = room_top(); control_arcs_seen[6] = goal;
 #endif
+        /* 3.9.0, set 10 ("or creeps"): the drive of its own that puts it on its mark, from further off than SILK_STAYS, is a creep: 7 cm/s for 6 cm, 19 cm/s at most.
+           (Driven as the order was, under the sprint's law, it leant 7 to 9 deg for 6 cm: the push again, simulated.) */
+        if (set_ten() && go.on && go.puts != 0u) { goal = clampf(goal, fminf(SILK_CREEP_MOST, fmaxf(SILK_CREEP, SILK_CREEPS * go.far))); }
         *up = DRIVE_UP[dv];
         if (turn_readies()) { goal = 0.0f; } /* the reaction wheels are let down first */
     }
@@ -2812,7 +2828,14 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         /* Off for half a second on end: the wheel rocks a centimetre to and fro as it balances, and a rock past the line is no reason to move
            (the model's M6: small steps of 1 to 2 cm came 12 s and more after a drive, for as long as it stood). */
         c.off_ticks = fabsf(h.along) > STEP_FROM ? (c.off_ticks < 10000 ? c.off_ticks + 1 : c.off_ticks) : 0;
-        if (!c.stepping && c.stood_ticks > STEP_WAITS && c.off_ticks > STEP_WAITS) { c.stepping = true; c.step_ticks = 0; }
+        if (!c.stepping && c.stood_ticks > STEP_WAITS && c.off_ticks > STEP_WAITS) {
+            /* 3.9.0, set 10: off its place by 2 cm and more it stays where it stands and the mark moves there, as long as all it moved so is within SILK_STAYS of where
+               the orders had it; beyond that it steps back as before. (A step of 2 to 4 cm at a crawl is what the belt holds and lets go: simulated, the wheel stood
+               and slipped for the six seconds a step may take, and the step's end was a kick of 6,000.) */
+            const float mx = h.along * h.cosine, my = h.along * h.sine, gx = h.gx + mx, gy = h.gy + my;
+            if (set_ten() && gx * gx + gy * gy <= SILK_STAYS * SILK_STAYS) { h.px += mx; h.py += my; h.gx = gx; h.gy = gy; c.off_ticks = 0; }
+            else { c.stepping = true; c.step_ticks = 0; }
+        }
         if (c.stepping && (fabsf(h.along) < STEP_THERE || ++c.step_ticks > STEP_MOST)) {
             if (c.step_ticks > STEP_MOST) { h.px += h.along * h.cosine; h.py += h.along * h.sine; }
             c.stepping = false;
