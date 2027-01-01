@@ -176,7 +176,7 @@ circle. Is the simulation too pessimistic in tight circles?
 - **The lever that works: balance the two lobes by their lean.** Tried in a copy, three lines, not in 3.9.0: the circle that winds the purse up is told up
   to 3° more lean (it rolls faster, and a leaning wheel turns by itself), the other as much less, by the purse's middle. **On the fitted tyre 8 robots of 32
   fly 16 to 40 laps** (40 is the four minutes it was given; none flew 10 before), the middle 4; as modelled 6 of 32 fly 8 to 35, the middle 1. Its price as
-  tried: the figure grows up to 94 cm wide (one robot 9 cm outside the landing), one fall in 32. For F31: a law on the difference of the two lobes' lean,
+  tried: the figure grows up to 94 cm wide (one robot 9 cm outside the landing), one fall in 32. For F32: a law on the difference of the two lobes' lean,
   the first lap's winding, and the fence's disc with it.
 
       static float eight_told(void) { return fmaxf(2.0f, eight.lean + (eight.crossings < 2u ? 0.0f : (eight.kind == eight.more ? 1.0f : -1.0f) * 3.0f * eight.tail / EIGHT_TAIL_MOST)); }
@@ -238,7 +238,7 @@ the one thing that matters: the owner's write tool with the larger file** (size 
 
 **3.9.0 is not proven unfit to fly, so it is not changed**: the healthy robot stayed inside in all 96 robot-runs of flight 14's day. The fault is as the
 first attack said, and a rule of 14 lines mends two of its four ways in simulation. **The rule is not in 3.9.0 and not ripe for it**: two of its thresholds
-were never seen on the real chip. It is F31's first work on the fence.
+were never seen on the real chip. It is F32's first work on the fence.
 
 **The rule** (set 10 only; `attitude.c`, `control.c`, one line in `modules.h`, a stub in two host tests):
 
@@ -271,7 +271,7 @@ flown under set 9, whose fence has the old doubt.
 On flight 13's blocks: stuck 32 and 6 of 32 outside before, 0 and 0 after; the felt knock 32 and 32 before, 5 (6 cm) and 1 after, in the circles on end
 where the healthy robot is outside too (9 of 32 by 6 cm at HEAD: those blocks are not flown on flight 14).
 
-**What it costs, and why it waits for F31**:
+**What it costs, and why it waits for F32**:
 
 - Healthy, on flight 14's day: nothing in simulation, also with the knock's threshold at 1.41 and at 1.22 g. Under a fault the robot is useless by design:
   it stays home for the rest of the run.
@@ -288,7 +288,7 @@ where the healthy robot is outside too (9 of 32 by 6 cm at HEAD: those blocks ar
 - Not examined: small knocks at every rest, the scale left against right, what the app does when `67 01 09` is refused, a note that says "the zero is lost".
 
 **For flight 14** (nothing changes in its blocks): 3.9.0 tells the sensor's temperature every 30 s only (note 33) and records no accelerometer norm, so the
-day can settle only half of it: whether the temperature moves between every two notes. **F31 begins the rule with two readings added to the notes: the
+day can settle only half of it: whether the temperature moves between every two notes. **F32 begins the rule with two readings added to the notes: the
 largest norm of a run and the longest time the raw thermometer stood.** Until then: the stairs blocked with something heavy, as the plan says, and after a
 knock against the robot in flight, Space.
 

@@ -81,7 +81,7 @@ confirmed it; outside by its own count ends the day. Before the edge the robot b
 nothing. **Set the robot down straight**: the fence counts on 4°. The stairs blocked with something heavy; doors closed. **After a knock against the robot in flight: Space.**
 The fence counts on a gyro zero that follows the thermometer: simulated, a felt or silent knock in flight or a thermometer that stands still puts 25 to 32
 of 32 robots outside, by up to 1.4 m; the healthy robot none in 96 runs ([F30's log, 9.3](history/F30-LOG.md#93-the-stairs-agent-2-read-and-simulated-in-its-own-copy-changed-no-file-28-minutes):
-the rule that mends the felt knock and the thermometer is F31's, it needs two readings of the real chip first).
+the rule that mends the felt knock and the thermometer is F32's, it needs two readings of the real chip first).
 
 ## 4. What counts, and who decides
 

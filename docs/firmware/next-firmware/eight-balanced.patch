@@ -1,0 +1,29 @@
+diff --git a/firmware/core/control_turn.c b/firmware/core/control_turn.c
+index 9d264db..173a6b3 100644
+--- a/firmware/core/control_turn.c
++++ b/firmware/core/control_turn.c
+@@ -972,10 +972,14 @@ static struct {
+ bool turn_eight(void) { return eight.on; }
+ uint8_t turn_eight_laps(void) { return eight.on ? eight.laps : 0u; }
+ /* deg the circle under way is told to lean; 0: as its radius asks. `most`: what the run allows. */
++#ifndef EIGHT_BIAS
++#define EIGHT_BIAS 2.0f
++#endif
++static float eight_told(void) { return fmaxf(2.0f, eight.lean + (eight.crossings < 2u ? 0.0f : (eight.kind == eight.more ? 1.0f : -1.0f) * EIGHT_BIAS * eight.tail / EIGHT_TAIL_MOST)); }
+ float turn_eight_lean(float most)
+ {
+     eight.most = most;
+-    return (eight.on || eight.endless) ? fminf(most, eight.lean) : 0.0f;
++    return (eight.on || eight.endless) ? fminf(most, eight_told()) : 0.0f;
+ }
+ static float eight_per_count(void) { return t.arc_cm != 0u ? ARC_CM_PER_COUNT / (float)t.arc_cm : ARC_PER_COUNT[variant_turn()]; }
+ /* counts a tick at which the circle's own radius leans as the eight is told: it gets no faster than that (a circle wider than it was asked has no room). A lean
+@@ -983,7 +987,7 @@ static float eight_per_count(void) { return t.arc_cm != 0u ? ARC_CM_PER_COUNT /
+ float turn_eight_speed(void)
+ {
+     if (!(eight.on || eight.endless) || eight.lean == 0.0f) { return 0.0f; }
+-    const float told = 0.0174533f * fminf(eight.most, eight.lean);
++    const float told = 0.0174533f * fminf(eight.most, eight_told());
+     return sqrtf(told * (1.0f + 0.3333f * told * told) / (ARC_LEAN * eight_per_count() * 200.0f));
+ }
+ static void eight_ends(void) { eight.on = eight.endless = false; }

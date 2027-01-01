@@ -1,0 +1,212 @@
+diff --git a/algorithm/live/live.c b/algorithm/live/live.c
+index 07f9588..13138e4 100644
+--- a/algorithm/live/live.c
++++ b/algorithm/live/live.c
+@@ -68,6 +68,9 @@ static struct {
+     int32_t rx_len, tick, joystick, fw[11], box[11];   /* joystick: the angle that is held (510: released), sent every 0.2 s as the app does */
+ } w;
+ 
++/* THE ATTACK (a2): a thermometer that is stuck; a knock in flight that moves the gyro's zero about the vertical (counts), after so many ticks of running, in a drive; with a spike of so many g in the accelerometer */
++static struct { int stuck, bumps; int32_t after; double knock, bump, jump; } fault;
++void live_fault(int stuck, double knock_deg_s, double after_s, double bump_g) { fault.stuck = stuck; fault.knock = 16.4 * knock_deg_s; fault.after = (int32_t)(after_s / DT); fault.bump = bump_g; if (knock_deg_s == 0.0) { fault.jump = 0.0; fault.bumps = 0; } }
+ static const double JOLT[3] = {6.0, 10.0, 10.0}, UNREST[3] = {8.0, 5.0, 2.5}, BIAS[3] = {12, -8, 5};
+ /* The gyro's noise a reading, in its counts (16.4 a deg/s). live_gyro(): as rough as flight 11's black boxes show it, about 15, 27 and 12 (F28). */
+ static double GYRO_NOISE[3] = {8.0, 3.0, 5.0};
+@@ -211,8 +214,8 @@ static void imu(const double *n, int32_t *out)
+     const double about_z = -gr * sin(tp) + gy * cos(tp) * cos(tr), about_x = gr * cos(tp) + gy * sin(tp) * cos(tr), about_y = -gp + gy * sin(tr);
+     const double gyro[3] = {about_x + w.cross[0] * about_z, about_y + w.cross[1] * about_z, about_z - w.cross[0] * about_x - w.cross[1] * about_y};
+     for (int i = 0; i < 3; i++) {
+-        out[i] = counts16((i == 2 ? 1.0 + w.scale : 1.0) * gyro[i] + BIAS[i] + (i == 2 ? w.zero_slope * w.warm : 0.0));
+-        out[3 + i] = counts16(acc[i] * ONE_G + ACCEL_NOISE * n[3 + i]);
++        out[i] = counts16((i == 2 ? 1.0 + w.scale : 1.0) * gyro[i] + BIAS[i] + (i == 2 ? w.zero_slope * w.warm + fault.jump : 0.0));
++        out[3 + i] = counts16((acc[i] + (fault.bumps > 0 && i < 2 ? fault.bump : 0.0)) * ONE_G + ACCEL_NOISE * n[3 + i]);
+     }
+ }
+ 
+@@ -371,7 +374,9 @@ int32_t live_run(int32_t n, double *log)
+         if (w.tick % 40 == 0 && w.rx_len == 0 && w.joystick >= 0) { stick(); }
+         live_sensors(in);
+         if (w.warm_tau > 0.0) { w.warm += ((w.fw[3] ? w.warm_on : w.warm_off) - w.warm) * DT / w.warm_tau; }
+-        in[14] = w.warm_tau > 0.0 ? (int32_t)nearbyint(340.0 * (25.0 + w.warm - 36.53)) : 0;
++        in[14] = w.warm_tau > 0.0 ? (int32_t)nearbyint(340.0 * (25.0 + (fault.stuck ? 0.0 : w.warm) - 36.53)) : 0;
++        if (fault.bumps > 0) { fault.bumps--; }
++        if (fault.after > 0 && w.fw[3] && (fault.after > 1 || fabs(w.s.v) > 10.0) && --fault.after == 0) { fault.jump += fault.knock; fault.bumps = 3; }
+         in[9] = w.volts > 0.0 ? (int32_t)(1000.0 * (w.volts - w.sag * fabs(w.s.ua) / 7200.0)) : 24000; in[10] = 1; in[11] = 1700;
+         const int32_t was_on = w.fw[3], len = w.rx_len < 32 ? w.rx_len : 32;
+         uint8_t rx[32];
+diff --git a/algorithm/live/whole.py b/algorithm/live/whole.py
+index e94109d..64314ee 100644
+--- a/algorithm/live/whole.py
++++ b/algorithm/live/whole.py
+@@ -82,7 +82,12 @@ def one(task) -> list[dict]:
+     f.lib.live_warm.argtypes = [bench.ctypes.c_double] * 5
+     f.lib.live_set_down.argtypes = [bench.ctypes.c_double] * 5
+     f.lib.sim_heading.restype = bench.ctypes.c_double
+-    f.lib.live_warm(WARM[0], WARM[1], WARM[2], me["slope"], me["scale"])
++    import os
++    FAULT = os.environ.get("FAULT", "")
++    f.lib.live_fault.argtypes = [bench.ctypes.c_int] + [bench.ctypes.c_double] * 3
++    knocks = np.random.default_rng(70_000 + number)
++    f.lib.live_warm(WARM[0], WARM[1], WARM[2], 0.0 if FAULT == "flat" else me["slope"], me["scale"])
++    f.lib.live_fault(int(FAULT == "stuck"), 0.0, 0.0, 0.0)
+     bal = f.balance
+     f.run(100)
+     fence.tell(f)
+@@ -96,6 +101,8 @@ def one(task) -> list[dict]:
+         f.order(LAB, 0x0100 | hold); f.run(20)
+         f.send(KEY_START)
+         f.lib.live_hold(0)
++        if FAULT.startswith("knock"):
++            f.lib.live_fault(0, float(knocks.uniform(0.5, 0.7) * knocks.choice([-1.0, 1.0])), float(knocks.uniform(60.0, 400.0)), float(os.environ.get("BUMP", "2.0")) if FAULT == "knockbump" else 0.0)
+         logs = [f.run(600)]
+         believed0, true0 = f.lib.sim_heading(), float(logs[0][-1, C["yaw"]])
+         row = {"world": world, "hold": hold, "run": r, "number": number, "fences": 0, "false": 0, "over": -9.0, "fell": 0, "blocks": 0, "stops": 0, "askew": me["askew"][r], "why": [], "eights": 0, "flown": []}
+@@ -206,6 +213,7 @@ def one(task) -> list[dict]:
+             row["false"] += false
+             row["said"].append((next((n for at, n in marks if at > i), "?"), false, round(i * bench.DT), round(100 * float(x[i])), round(100 * float(y[i])), round(100 * float(over[i]))))
+         row["over"] = float(over.max())
++        row["worst"] = next((n for at, n in marks if at > int(over.argmax())), "?") if row["over"] > 0 else None
+         # pushes out of the calm (the data pack's count, calm.py), block by block; jagged standing and a wheel above 50 over the whole run
+         import quiet
+         from calm import shoves
+@@ -235,7 +243,8 @@ def measure(worlds, sets, robots, runs=2, askew=4.0, which="old", seconds=720.0,
+ 
+     import build
+ 
+-    library = str(build.build("live"))
++    import os
++    library = str(build.build(os.environ.get("LIVE_NAME", "live")))
+     began = time.time()
+     with Pool() as pool:
+         rows = [r for part in pool.map(one, [(library, w, first + i, h, which, runs, askew, seconds, tuple(only)) for w in worlds for h in sets for i in range(robots)], chunksize=1) for r in part]
+@@ -261,6 +270,12 @@ def measure(worlds, sets, robots, runs=2, askew=4.0, which="old", seconds=720.0,
+             say(f"          pushes out of the calm: {pushes} in {calm:.0f} s of calm ({800 * pushes / max(calm, 1):.1f} in 800 s); jagged {100 * sum(q['jagged'] for q in x) / max(1, sum(q['stood'] for q in x)):.1f} %, a wheel above 50 for "
+                 f"{100 * sum(q['above'] for q in x) / max(1, sum(q['stands'] for q in x)):.1f} % of the standing; by block, in 800 s: "
+                 + ", ".join(f"{n} {800 * sum(q['pushes'].get(n, 0) for q in x) / max(sum(q['calm'].get(n, 0.0) for q in x), 1):.1f}" for n in names[:7]))
++            worst = {}
++            for q in x:
++                if q["worst"]:
++                    worst[q["worst"]] = worst.get(q["worst"], 0) + 1
++            if worst:
++                say("          furthest outside in: " + ", ".join(f"{n} x{k}" for n, k in sorted(worst.items(), key=lambda kv: -kv[1])))
+             if why:
+                 say("          ended by a fall or a stop: " + ", ".join(f"{n} (reason {c}) x{k}" for (n, c), k in sorted(why.items(), key=lambda kv: -kv[1])[:6]))
+             where = {}
+diff --git a/firmware/core/attitude.c b/firmware/core/attitude.c
+index f73dc7c..40dd3f2 100644
+--- a/firmware/core/attitude.c
++++ b/firmware/core/attitude.c
+@@ -175,8 +175,17 @@ static struct { float way[3]; int8_t told[2]; bool known; } scale;   /* CT-33: t
+ #define FWD_JUMP         2.5f   /* counts, 0.15 deg/s: what three degrees of warmth do at the slope's bound is 0.36; flown knocks: 0.5 and more */
+ #define FWD_UNSURE       0.013f /* deg/s a degree: the slope is known to about a third (the three readings above) */
+ #define FWD_UNSURE_REST  0.006f /* deg/s: flown, a warm run with its slope known: 3.7 deg in 460 s, the hands' own few degrees among them */
++/* (F30b, set 10 only) What the line by the thermometer cannot know. A thermometer whose raw reading is the very same for FWD_STUCK ticks does not move (a live one
++   flickers by its own noise): it counts as cold, the zero may be off by all that a cold sensor's warming does (FWD_COLD). A hard knock (the accelerometer feels more
++   than FWD_HARD, two samples on end, the motors on) has moved the zero by nobody knows what (flown: 0.5 to 2.9 deg/s): unsure by FWD_KNOCKED until the next rest
++   finds it again. attitude_zero_lost(): one of the two; the fence's doubt then has no upper end (CT-64), and the robot comes home and stays. */
++#define FWD_STUCK        2000   /* ticks: 10 s */
++#define FWD_COLD         0.25f  /* deg/s: 5 degrees at FWD_PRIOR and FWD_UNSURE */
++#define FWD_HARD         3.0f   /* g squared: 1.73 g */
++#define FWD_KNOCKED      1000.0f /* deg/s: the doubt is at its end within a quarter of a second */
+ static struct {
+-    bool  on, hands, ten;
++    bool  on, hands, ten, knocked;
++    int16_t raw, still; uint8_t hard; /* F30b: the thermometer's last raw reading and the ticks it has stayed; samples on end beyond FWD_HARD */
+     float slope, applied;            /* counts a degree; what of it is in a.bias[2] now */
+     float slope9;                    /* 3.9.0: the slope as the sets before 10 have it (nothing until two rests lie apart): theirs again once one of them is chosen */
+     float n, t0, b0, st, sb, stt, stb; /* the rests so far: how many, the first one's temperature (raw) and bias (counts), and the sums of the others against it (degrees, counts) */
+@@ -192,8 +201,10 @@ static float forward_slope(void)
+     return clampf((FWD_PRIOR * FWD_PRIOR_APART + with) / (FWD_PRIOR_APART + fmaxf(0.0f, spread)), FWD_SLOPE_MOST);
+ }
+ void attitude_forward_ten(bool on) { if (on != fwd.ten || (on && fwd.n == 0.0f)) { fwd.ten = on; fwd.slope = forward_slope(); } }
++bool attitude_zero_lost(void) { return fwd.ten && (fwd.knocked || fwd.still >= FWD_STUCK); }
+ float attitude_zero_unsure(void)
+ {
++    if (attitude_zero_lost()) { return fwd.knocked ? FWD_KNOCKED : FWD_COLD; }
+     const float spread = fwd.n > 0.0f ? fwd.stt - fwd.st * fwd.st / fwd.n : 0.0f;
+     return FWD_UNSURE_REST + FWD_UNSURE * fabsf(a.temp - a.temp_rest) * (1.0f / TEMP_RAW_PER_DEGREE) / sqrtf(1.0f + fmaxf(0.0f, spread) * (1.0f / FWD_PRIOR_APART));
+ }
+@@ -254,6 +265,7 @@ void attitude_curves(bool on) { curves = on; }
+ 
+ void attitude_temperature(int16_t raw)
+ {
++    if (raw != fwd.raw) { fwd.raw = raw; fwd.still = 0; } else if (fwd.still < FWD_STUCK) { fwd.still++; }
+     if (raw < TEMP_LEAST || raw > TEMP_HIGHEST) { return; }
+     if (!a.have_temp) {
+         a.have_temp = true;
+@@ -485,7 +497,9 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
+         force[2] -= push * a.up[0] + (side + curve) * a.up[1];
+ 
+         if (motors_on) {
+-            if (a.blocks > 0) { forward_from_rest(); line_from_rest(a.blocks); }
++            if (a.blocks > 0) { forward_from_rest(); line_from_rest(a.blocks); fwd.knocked = false; }
++            fwd.hard = felt > FWD_HARD ? (uint8_t)(fwd.hard + 1u) : 0u;
++            if (fwd.hard >= 2u) { fwd.knocked = true; fwd.hard = 0u; }
+             block_reset();
+             a.blocks = 0;
+             if (fwd.on) { watch_forward(); } else { watch_heading(raw[2] - a.bias[2], enc_drive); }
+diff --git a/firmware/core/control.c b/firmware/core/control.c
+index 3ebd560..6f88863 100644
+--- a/firmware/core/control.c
++++ b/firmware/core/control.c
+@@ -1621,6 +1621,7 @@ enum { FENCE_FREE = 0, FENCE_BRAKES, FENCE_HOME };
+ #define FENCE_NET         0.08f       /* 1/1024 a deg: 0.45 per cent */
+ #define FENCE_ALL         0.0054f     /* 1/1024 a deg: 0.03 per cent */
+ #define FENCE_ZERO        0.0894f     /* 1/1024 for each deg/s the zero may be off, a tick */
++#define FENCE_SLOPE_LOST  4096.0f      /* 1/1024 (F30b): the zero is lost (a thermometer that does not move, a hard knock): only some 10 cm about the start are inside, so it comes home and stays */
+ #define FENCE_SLOPE_TEN    744.0f      /* 1/1024: 36 deg. A first run from cold may be so far off at its end (a slope known to a third, 2,400 degree seconds of warmth) */
+ static struct { uint8_t tight, stage, tries, slows; bool ran, deaf; float doubt, zero, net, all; } fence; /* slows: ticks on end a circle reached beyond; FENCE_SLOWS: it gets slow */ /* tight: outlives a run, not a power-off; doubt: the heading's, as a slope in 1/1024 */
+ 
+@@ -1652,7 +1653,7 @@ static __attribute__((noinline)) void fence_step(view_t *v)
+     fence.net += DT * v->att->turn_rate;
+     fence.all += DT * fabsf(v->att->turn_rate);
+     if (set_ten()) {
+-        fence.doubt = fminf(FENCE_SLOPE_TEN, FENCE_SLOPE + fence.zero + FENCE_NET * fabsf(fence.net) + FENCE_ALL * fence.all);
++        fence.doubt = fminf(attitude_zero_lost() ? FENCE_SLOPE_LOST : FENCE_SLOPE_TEN, FENCE_SLOPE + fence.zero + FENCE_NET * fabsf(fence.net) + FENCE_ALL * fence.all);
+     } else {
+         fence.doubt = fminf(FENCE_SLOPE_END, fence.doubt + (fence.doubt < FENCE_SLOPE_MOST ? FENCE_GROWS : 0.0f) + FENCE_TURNS * fabsf(v->att->turn_rate));
+     }
+@@ -2766,6 +2767,7 @@ bool control_alg_locked(void) { return c.alg_trips >= alg_trips_most(); } /* ...
+ bool control_hold_choose(uint8_t set)
+ {
+     if (set >= HOLD_SETS || ((HOLD_ARE >> set) & 1u) == 0u) { return false; }
++    if (set < 10u && fence.doubt > FENCE_SLOPE_TEN) { return false; } /* (F30b) the zero is lost in this run: it stays, and under set 10, whose fence knows of it */
+     grip.told = grip.told || set != hold_now;
+     hold_now = set;
+     if (!set_eight()) { limit_run_ends(); } /* (the gate: a limit run is set 8's; a set is chosen standing, so it ends at once) */
+diff --git a/firmware/core/modules.h b/firmware/core/modules.h
+index b3fe304..88f72dd 100644
+--- a/firmware/core/modules.h
++++ b/firmware/core/modules.h
+@@ -66,6 +66,7 @@ int8_t attitude_scale(int right);
+ void attitude_curves(bool on);                         /* 3.1.0, from the control law: it steers a curve or an arc (the roll then counts with the push towards the middle) */
+ void attitude_forward(bool on);                        /* 3.6.0 (CT-53), from the control law: the hold's set keeps the direction by the line against the temperature, and through the hands */
+ void attitude_forward_ten(bool on);                    /* 3.9.0 (CT-67), set 10: the zero goes with the warmth from the first run on; a rest that a knock moved begins the line again */
++bool attitude_zero_lost(void);                        /* F30b: a thermometer that does not move, or a hard knock: the doubt has no upper end */
+ float attitude_zero_unsure(void);                      /* ... and how far off the zero may be now, deg/s: what the fence's doubt of the heading grows by */
+ void attitude_heading_held(bool held);               /* from the control law: standing, no turn, the floor holds the body */
+ void attitude_temperature(int16_t raw);               /* the sensor's own, every tick, before attitude_update(): TEMP_RAW_PER_DEGREE a degree */
+diff --git a/firmware/tests/host/test_control.c b/firmware/tests/host/test_control.c
+index 33cd80b..d20345a 100644
+--- a/firmware/tests/host/test_control.c
++++ b/firmware/tests/host/test_control.c
+@@ -23,6 +23,7 @@ void attitude_curves(bool on) { (void)on; }
+ void attitude_forward(bool on) { (void)on; }
+ void attitude_forward_ten(bool on) { (void)on; }
+ float attitude_zero_unsure(void) { return 0.006f; }
++bool attitude_zero_lost(void) { return false; }
+ static bool scale_known; /* CT-33: the gyro's scale was calibrated and told */
+ bool attitude_scale_known(void) { return scale_known; }
+ void attitude_zero_told(int16_t *rate, int16_t *warmth) { *rate = 12; *warmth = 3050; }
+diff --git a/firmware/tests/host/test_windup.c b/firmware/tests/host/test_windup.c
+index b89fcc2..c8f3c51 100644
+--- a/firmware/tests/host/test_windup.c
++++ b/firmware/tests/host/test_windup.c
+@@ -22,6 +22,7 @@ void attitude_curves(bool on) { (void)on; }
+ void attitude_forward(bool on) { (void)on; }
+ void attitude_forward_ten(bool on) { (void)on; }
+ float attitude_zero_unsure(void) { return 0.006f; }
++bool attitude_zero_lost(void) { return false; }
+ bool attitude_scale_known(void) { return false; }
+ void attitude_zero_told(int16_t *rate, int16_t *warmth) { *rate = 0; *warmth = 0; }
+ int8_t attitude_scale(int right) { (void)right; return 0; }
