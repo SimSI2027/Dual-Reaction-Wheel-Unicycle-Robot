@@ -1126,7 +1126,7 @@ The owner's words are in [the log](../firmware/history/FLIGHT-11-LOG.md#the-owne
 
 ## 80. Set 8, the limit run and flight 12 (2026-12-31, F28)
 
-The owner's order and approvals are in [F28's log](../firmware/F28-LOG.md), word for word. Decided in the session, the owner asleep ("Don't ask: decide and write it down"):
+The owner's order and approvals are in [F28's log](../firmware/history/F28-LOG.md), word for word. Decided in the session, the owner asleep ("Don't ask: decide and write it down"):
 
 - **The limit run's frame is `79 78 69 KK VV`** (PR-33): 01 the lean front to back (8 to 26°), 02 the lean into an arc (8 to 22°), 03 a tip on the spot in tenths of a degree (5 to 100), `00 00` its end. The planned
   leans stay 4° and 3° below the robot's lean stop of a limit run (30° and 25°), so that the stop is what ends a rung, not the plan itself. **The app's stop** is at 27° sideways and 34° front to back while a rung of a
@@ -1142,7 +1142,7 @@ The owner's order and approvals are in [F28's log](../firmware/F28-LOG.md), word
 - **Sets 2, 3, 4 and 6, the lab's pairs and tuning and command 68 are gone** (PR-36); the app keeps their frames for older firmware and does not send them to 3.7.0.
 - **The eight is not in run A**: at 0.5 m/s it does not fit the landing's width from the rear centre for nine robots in ten.
 - **3.6.0's driver cut the command at 6,000**, so flight 11 flew without the 7,000 approved for a catch. 3.7.0's driver takes them; said in the plan and the log, since it changes what the robot does on the day.
-- **After the gate (two adversarial agents, one attack each, [F28's log](../firmware/F28-LOG.md), section 11)**, each decided the narrower way:
+- **After the gate (two adversarial agents, one attack each, [F28's log](../firmware/history/F28-LOG.md), section 11)**, each decided the narrower way:
   **a limit run's plan ends** with `69 00 00`, "come home", the link's hold, a direction and the run, and its wide lean stop goes within 3 s of that, once the body is back within 10° (ended in mid-lean it would
   otherwise stop the motors in that tick); another set ends it at once; a limit is refused in a drive by distance and on the way home. The owner's words were "over at the end of the run": this ends it sooner, never later.
   **The app's 27° and 34°** hold only while a limit is told, and 3 s longer. **Every rung of a stop begins 62 cm ahead**: a stop that fails rolls back 60 to 84 cm, and the wall behind is at 50.
@@ -1156,7 +1156,7 @@ The owner's order and approvals are in [F28's log](../firmware/F28-LOG.md), word
 ## 81. The catch map, SF-21's wait, the guard at twelve, wound circles (2026-12-31, F28, the owner's addition)
 
 The owner, asleep, added deep work to F28: a map of what any law could catch, no take-back that is not a real fault, circles with the wheels' budget planned.
-Decided here, his to take back; the numbers are in [F28's log](../firmware/F28-LOG.md), sections 13 to 15.
+Decided here, his to take back; the numbers are in [F28's log](../firmware/history/F28-LOG.md), sections 13 to 15.
 
 - **SF-21 waits in a catch, under set 8 only**: the catch map showed that the rule for a drive wheel without hold ended catches that physics allows (a shove of
   118 deg/s standing where 202 can be caught). It waits while the body falls off its plan (6.6 /s times the lean plus the rate, 40 deg/s or more) and for at most
@@ -1208,7 +1208,7 @@ The owner, as 3.7.0 and flight 12 were frozen: "we have too many rules, and prog
 - **What it gained**: of 162 simulated break-offs of the ladders 85 are now the lean stop, 48 the stop for a drive at its limit, 20 the reaction wheels' stop and 9
   SF-5; before, 55 of 70 were SF-5.
 - **Rules as dials** are not built. The list he asked for, ranked by what each cost on flights 9 to 11 and in flight 12's simulations, with the first ten as dials,
-  is in [F28's log, section 18](../firmware/F28-LOG.md#18-rules-as-dials-for-f29). Fixed for good, his words: "Space stops it, a fallen robot switches off, the
+  is in [F28's log, section 18](../firmware/history/F28-LOG.md#18-rules-as-dials-for-f29). Fixed for good, his words: "Space stops it, a fallen robot switches off, the
   battery stop, a lost link ends in motors off, and that wheel-speed stops exist."
 
 ## 83. The owner's additions to flight 12 (2026-12-31, flight 12's session)
@@ -1257,7 +1257,7 @@ His words: "If run A breaks off three blocks, go on to run B all the same: run B
 
 ## 86. The owner's additions to flight 13, and what the day decided (2027-01-01, flight 13's session)
 
-The additions, word for word in substance, are in [the plan](../firmware/FLIGHT-13.md#the-owners-additions-written-before-the-days-sentence-2027-01-01).
+The additions, word for word in substance, are in [the plan](../firmware/history/FLIGHT-13.md#the-owners-additions-written-before-the-days-sentence-2027-01-01).
 
 - **No run without a confirmed fence**: the app waits for the robot's answer (note 35) to each side of the landing, asks up to five times, and otherwise ends the run and the day (`SafetyController.Fence.cs`). One centimetre outside by the robot's own count ends the day too. No frame is new.
 - **The rest was flown at 10 kHz**: at 20 the body's rate was 22 % and the command 12 % above 10, over the bound of 10 % written down before.

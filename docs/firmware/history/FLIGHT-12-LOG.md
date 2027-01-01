@@ -1,6 +1,6 @@
 # Flight 12: log
 
-2026-12-31, 15:31 to 16:30: [its plan](../FLIGHT-12.md). Bench mode, the owner at the robot, one typed sentence for the day.
+2026-12-31, 15:31 to 16:30: [its plan](FLIGHT-12.md). Bench mode, the owner at the robot, one typed sentence for the day.
 
 **The outcome: 17 minutes on its wheel with 3.7.0. The limit run flew all six ladders. It leant and came back from 12° in a hard stop, 15° in a slow stop, 14° in a circle.
 The last run, the free ride, left the landing and went down the stairs; one minute afterwards showed nothing broken.**
@@ -118,7 +118,7 @@ That answers what flight 11's log left open ("what kept it gentle is not proven"
 
 ## Rules as dials: what each number cost today
 
-The sixteen numbers of [F28's log, section 18](../F28-LOG.md#18-rules-as-dials-for-f29), ranked again by what was flown.
+The sixteen numbers of [F28's log, section 18](F28-LOG.md#18-rules-as-dials-for-f29), ranked again by what was flown.
 
 | Rank now | Was | The number | What it cost on flight 12 |
 |---|---|---|---|

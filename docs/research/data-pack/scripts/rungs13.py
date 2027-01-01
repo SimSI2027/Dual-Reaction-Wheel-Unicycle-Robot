@@ -4,7 +4,7 @@
 
     python docs/research/data-pack/scripts/rungs13.py [recording.jsonl.gz ...] [--json FILE]
 
-The plan's rule (docs/firmware/FLIGHT-13.md, section 4): a rung counts only if the robot was whole at its end and leant at least four fifths of the lean told, by
+The plan's rule (docs/firmware/history/FLIGHT-13.md, section 4): a rung counts only if the robot was whole at its end and leant at least four fifths of the lean told, by
 the recorded pitch or roll against where it stood, or came round nine tenths of the turn asked for, by the recorded heading. The lean is the largest from the
 order that asks for it (the turn-round, the arc, the tip) to the end of the limit; the heading is the robot's own.
 """

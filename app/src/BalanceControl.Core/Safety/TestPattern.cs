@@ -1029,7 +1029,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after them until the battery no longer arms: the free ride, again and again.</summary>
     public static IReadOnlyList<TestPattern> Flight11DayAgain { get; } = [.. Enumerable.Repeat(Flight11FreeRide, 8)];
 
-    // ---- flight 12, the breaking point: open firmware 3.7.0 (the owner's order F28, 2026-12-30; docs/firmware/FLIGHT-12.md; the same steps as algorithm/live/day.py, flight12 and LADDERS).
+    // ---- flight 12, the breaking point: open firmware 3.7.0 (the owner's order F28, 2026-12-30; docs/firmware/history/FLIGHT-12.md; the same steps as algorithm/live/day.py, flight12 and LADDERS).
     // Every run begins at the rear centre. Run A: the best of set 8 at speed, begun with the drive's sound at 20 and at 10 kHz. Run B, the limit run: five ladders, each rung a block that
     // tells its limit (command 69), does its trick, ends the limit and comes home. Run C: the free ride, leaning at 80 % of what B held. ----
 
@@ -1176,7 +1176,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after them until the battery no longer arms: the free ride, again and again.</summary>
     public static IReadOnlyList<TestPattern> Flight12DayAgain { get; } = [.. Enumerable.Repeat(Flight12FreeRide, 12)];
 
-    // ---- flight 13, lean and spin: open firmware 3.8.0 (the owner's order F29, 2026-12-31; docs/firmware/FLIGHT-13.md). Every run begins at the rear centre, and every
+    // ---- flight 13, lean and spin: open firmware 3.8.0 (the owner's order F29, 2026-12-31; docs/firmware/history/FLIGHT-13.md). Every run begins at the rear centre, and every
     // block tells the landing again: the fence is the firmware's, and it must also stand after a power cycle in mid-flight. Run A: standing and a leg at 20, 10, 10 and
     // 20 kHz, then the largest lean by the speed it is asked from. Run B: circles at growing lean, each way, and circles on end. Run C: the catch, spins on the spot at
     // growing rate, dials moved in pairs, and what flight 12's run A never flew. Run D: the free ride. ----

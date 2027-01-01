@@ -1,16 +1,16 @@
 # Flight 12: open firmware 3.7.0: the breaking point
 
-**Flown on 2026-12-31: [the log](history/FLIGHT-12-LOG.md).** What follows is the plan as it was before.
+**Flown on 2026-12-31: [the log](FLIGHT-12-LOG.md).** What follows is the plan as it was before.
 
 The owner's order F28 (2026-12-30): "lean, lean, and more leaning", "lean hard and counter with acceleration", "we need to know where the breaking point is
-before setting limits". Made in [F28](F28-LOG.md); what the firmware does: [CONTROL.md](CONTROL.md#370-lean-as-the-way-to-move-f28) and
-[the algorithm, set 8](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12). One page; the evening is: write and fly. No Space test, no ritual, no
+before setting limits". Made in [F28](F28-LOG.md); what the firmware does: [CONTROL.md](../CONTROL.md#370-lean-as-the-way-to-move-f28) and
+[the algorithm, set 8](../../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12). One page; the evening is: write and fly. No Space test, no ritual, no
 video, no tape, nothing told by hand. The tension wheel stays. One sentence approves the day, the write of 3.7.0 and every run below; typed once to the session and
 once in the app:
 
 > I approve the flight day for <date>
 
-**3.7.0**: the sum that counts is in the [ledger](../development/LEDGER.md). **After switch-on it is set 8**: every start, stop and reversal leans to the plan's
+**3.7.0**: the sum that counts is in the [ledger](../../development/LEDGER.md). **After switch-on it is set 8**: every start, stop and reversal leans to the plan's
 limit (10.5°), an arc leans up to 12° into its circle and speeds up while it turns, and the guard judges the body against the plan, not against zero. **The drive
 is switched at 20 kHz**, above what people hear. **The way back needs no write**: `67 01 07` is flight 11's behaviour, `67 01 05` flight 10's, tick for tick.
 3.6.0 is on the robot. Everything here is simulated; set 8 has not flown.
@@ -100,7 +100,7 @@ start, the wall half a metre behind it (it begins 125 cm ahead for that: with a 
 - **The sound**: run A's first block is at 20 kHz, its second at 10 kHz, the same two legs; everything after is at 20. The owner says which he liked.
 - **The map**: `python firmware/scripts/lean_map.py <the day's recording>` prints, for every rung, the largest lean front to back and sideways, the top speed and
   how it ended, and for the whole day the largest lean by speed. **The robot tells its gyro's zero and warmth** (note 33, every 30 s), for the drift of forward.
-- **The camera is not in the day.** The app listens for it only when started with `-Camera`; without, nothing is different ([camera/](../../camera/README.md)).
+- **The camera is not in the day.** The app listens for it only when started with `-Camera`; without, nothing is different ([camera/](../../../camera/README.md)).
 - **The drive's command reaches 7,000 on the robot for the first time.** 3.6.0's driver cut every command at 6,000, so flight 11's set 7 never had the 7,000 that
   were approved for the catch; 3.7.0's driver takes them (set 7's and set 8's catch, and a limit run's plan).
 
@@ -152,7 +152,7 @@ From the simulations above, taken down by what flight 11 flew of what was simula
   be another. The firmware learns its drive again in flight, as after every switch-on; if the robot stands rougher at 20 than at 10 in run A's first two blocks,
   say so, and `6B 00 0A` (the app's second block does it) is 10 kHz again without a write.
 - **The lean in circles is 7 to 8°, not the 10 to 12 asked for**: at 20 cm and 0.5 m/s the wheel is near its speed stop. The owner's "steering under the fall" as
-  one coupled law is not in the chip ([the algorithm](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12)).
+  one coupled law is not in the chip ([the algorithm](../../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12)).
 - **The command's jumps are not halved**, only the switching frequency is doubled. What was tried and left out is in [F28's log](F28-LOG.md).
 - **A cut arc now shortens the next one** (so that a slalom keeps its line); simulated it left 3 drives of 553 more than 20° off for 10, with 8 falls for 5 in
   192 slaloms, which proves nothing either way.
@@ -161,7 +161,7 @@ From the simulations above, taken down by what flight 11 flew of what was simula
   its limit ends it; its rungs begin 125 cm ahead for that. A robot lifted, grabbed or carried while a limit is told is still switched off (simulated: every one of 16 in
   each of 11 ways, after 0.4 to 2.2 s in the middle, 4.9 s at most), later than in other runs: Space before it is lifted.
 - **Forward still goes to the left in motion** (flight 11: 1 to 4° a minute); the yardstick is said at every start as on flight 11.
-- 1,184 bytes are free in the slot, and the longest tick is 2.81 ms (the one in which an arc is ordered at speed; a tick of a sprint 2.67); its limit was 2.6 and is 2.9 from 3.7.0 on ([BUDGET.md](BUDGET.md), decisions 80 and 81): the stop
+- 1,184 bytes are free in the slot, and the longest tick is 2.81 ms (the one in which an arc is ordered at speed; a tick of a sprint 2.67); its limit was 2.6 and is 2.9 from 3.7.0 on ([BUDGET.md](../BUDGET.md), decisions 80 and 81): the stop
   for a late tick (SF-9) is at 4.0 ms three times in a row, as ever.
 - **Two agents attacked the law, the stops, the frames and this plan, twice** ([the gate](F28-LOG.md#11-the-gate-two-attacks-and-what-was-mended), [the second attack](F28-LOG.md#16-the-second-attack-e-and-what-was-mended)).
   Not mended: a circle before a hard stop leaves the wheels wound for it; a drive 20 % weaker loses set 8 more often than set 7.

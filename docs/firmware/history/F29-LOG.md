@@ -1,7 +1,7 @@
 # F29: open firmware 3.8.0: the fence, lean by the speed that is left, flight 13
 
 Clean-room session of 2026-12-31 and 2027-01-01, the owner away or asleep: "Don't ask: decide and write it down. No robot, no flashing." Everything here is
-SIMULATED unless it says FLOWN. The plan of the flight: [FLIGHT-13.md](FLIGHT-13.md); what was flown before: [flight 12's log](history/FLIGHT-12-LOG.md).
+SIMULATED unless it says FLOWN. The plan of the flight: [FLIGHT-13.md](FLIGHT-13.md); what was flown before: [flight 12's log](FLIGHT-12-LOG.md).
 
 **The owner's order** ("LEAN AND SPIN"), in his words: "Build firmware 3.8.0 and flight 13. ... Only forward: sets 5 and 7 may go, for room. Set 8 stays tick
 for tick as the way back. New behaviour is set 9." **His approvals, word for word**: "LIMIT RUNS only, told and ended as in 3.7.0: the drive's command up to
@@ -390,7 +390,7 @@ block. `fence.py` after these changes: none outside in 18 cases under sets 8 and
 **Not attacked**: the two agents had been used before these changes. The fence's new rule for a circle was flown in `fence.py`'s 18 cases and in flight 13's
 blocks, not by an attacker.
 
-**The app** ([decision 85](../development/decisions.md), row 36 of [APP-CHANGES](APP-CHANGES.md)): the frame `79 78 6C DD VV` (745 of its 65,536 arguments:
+**The app** ([decision 85](../../development/decisions.md), row 36 of [APP-CHANGES](../APP-CHANGES.md)): the frame `79 78 6C DD VV` (745 of its 65,536 arguments:
 twelve rules within their bounds or as built, the landing's four sides, "every rule as built"), only as a step of a flight pattern made for 3.8.0 after a 3.8.0
 was read in the same connection; the hold's set 9 (`67 01 09`); to 3.8.0 no set 2 to 7 and no `6A`; the wheels' stop above 155 in a limit run with 3.8.0; the
 robot's notes 34 (the fence: said aloud, "The fence.", and written down; nothing is sent for it) and 35 (a dial); `Rolled` waits as long as its step says (an

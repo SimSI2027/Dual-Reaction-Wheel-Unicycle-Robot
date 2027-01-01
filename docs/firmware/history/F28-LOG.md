@@ -1,9 +1,9 @@
 # F28: open firmware 3.7.0: lean as the way to move, the limit run, flight 12
 
 Clean-room session of 2026-12-30 and 31, the owner asleep: "Don't ask: decide and write it down. No robot, no flashing." Everything here is SIMULATED unless it
-says FLOWN. The plan of the flight: [FLIGHT-12.md](FLIGHT-12.md); what the firmware does: [CONTROL.md](CONTROL.md#370-lean-as-the-way-to-move-f28); the derivation:
-[the algorithm, set 8](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12); the rules: CT-57 to CT-62, PR-33 to PR-36, SF-1
-([the specification](../firmware-spec/03-control.md)).
+says FLOWN. The plan of the flight: [FLIGHT-12.md](FLIGHT-12.md); what the firmware does: [CONTROL.md](../CONTROL.md#370-lean-as-the-way-to-move-f28); the derivation:
+[the algorithm, set 8](../../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12); the rules: CT-57 to CT-62, PR-33 to PR-36, SF-1
+([the specification](../../firmware-spec/03-control.md)).
 
 **The owner's words**: "lean, lean, and more leaning", "lean hard and counter with acceleration", "we need to know where the breaking point is before setting
 limits", "smoother than silk". **His approvals, word for word**: "LIMIT RUNS only, told by one new frame, RAM only, over at the end of the run: the robot's lean
@@ -28,11 +28,11 @@ to. **Sets 5 and 7 are 3.6.0's tick for tick** (`python algorithm/live/same.py`:
   is **2.81 ms under set 8** and 2.63 under set 7 (3.6.0: 2.59). A tick of a sprint with an arc takes about 2.67 ms under set 8; the longest is the one tick in
   which the arc is ordered at speed, and it differs from robot to robot: the first measurements (2.56, then 2.70) were of one simulated robot each, the budget
   now flies three a set (section 14). The limit of the specification was 2.6 ms; **it is 2.9 from 3.7.0 on**, decided here and the owner's to take back
-  ([05-timing](../firmware-spec/05-timing.md), decisions 80 and 81).
+  ([05-timing](../../firmware-spec/05-timing.md), decisions 80 and 81).
   SF-9 stops at 4.0 ms three times in a row and is unchanged. Tried and measured: soft float built with -O2 (0.09 ms longer), the attitude filter built as before
   3.6.0 (no gain), the rounding in every file (0.012 ms for 800 bytes), the turning or the law built for speed (do not fit the slot). Where a tick goes: 21,600
   instructions in 512 float additions, 19,100 in 504 multiplications, 13,500 to 17,400 on the sensor's bus. A fifth of a millisecond needs the bus on the chip's
-  own I2C unit or fixed-point sums in the plan ([BUDGET.md](BUDGET.md)). For F29.
+  own I2C unit or fixed-point sums in the plan ([BUDGET.md](../BUDGET.md)). For F29.
 
 ## 1. The guard judges the body against the plan (CT-58)
 
@@ -152,7 +152,7 @@ sideways), every block inside the landing for nine robots in ten; a stop's rung 
 
 ## 8. The build and the proof
 
-- **3.7.0: the sum and the size are in the [ledger](../development/LEDGER.md).**
+- **3.7.0: the sum and the size are in the [ledger](../../development/LEDGER.md).**
 - `python scripts/verify_algorithm.py` in three parts: the model, the law, the observer, the C code, the old law against set 8, the edge and the chip; set 7
   against set 5; set 8 against set 7 and the linear program's check. Its known fails say what is not reached.
 - The quick suite ran once on the final sources: PASS in 9.8 minutes of 15, and again after the owner's addition (SF-21's wait, the guard at twelve): PASS in
@@ -196,7 +196,7 @@ the truth of every run. **Built after all, at the gate**: under set 8 note 33 te
 
 ## 10. The camera tool (part 6)
 
-`camera/` ([its page](../../camera/README.md)): a webcam above the landing, an AprilTag (family 25h9, number 0, 120 mm, BSD-2 by OpenCV's `aruco`) flat on the
+`camera/` ([its page](../../../camera/README.md)): a webcam above the landing, an AprilTag (family 25h9, number 0, 120 mm, BSD-2 by OpenCV's `aruco`) flat on the
 robot's top, and from them the wheel's true place and heading on the floor, 20 times a second and more (13 ms a picture of 1920 by 1080 on this PC). **No
 picture is ever saved**: a test reads the sources for every way to write one. The setup is spoken and takes a minute: hold it upright at the start, tilt it,
 stand it at the start again; from the tilted views the tool finds the lens, from the upright ones the floor. Each reading goes as one line of text to the
@@ -269,7 +269,7 @@ with the hand-over itself designed, not switched.
 ## 13. The catch map (part A), and SF-21's wait
 
 **The question**: from which shove can any law still catch the robot, and how much of that does set 8 reach? [The derivation, the table and the
-figure](../ALGORITHM.md#the-catch-map); `python algorithm/catch.py` (physics: linear programs on the model fitted to flight 11, the firmware's stops as bounds)
+figure](../../ALGORITHM.md#the-catch-map); `python algorithm/catch.py` (physics: linear programs on the model fitted to flight 11, the firmware's stops as bounds)
 and `python algorithm/live/catch.py` (the firmware's own code); four checks in the proof.
 
 | A shove of 0.1 s, by the tipping rate it leaves, °/s | any law | set 7 | set 8 | set 8's share |
@@ -287,7 +287,7 @@ and `python algorithm/live/catch.py` (the firmware's own code); four checks in t
 - **Found by the map: SF-21 ended every catch of a shove from 120 °/s on**, 0.13 s in, at 2 to 6° of lean: a shoved body tips while its wheel runs after it,
   which is what the rule for a wheel without hold looks for. **Mended in 3.7.0** (the owner, F9: SF-21 is not sacred): under set 8 the rule waits while the
   body falls off its plan (6.6 /s times the lean plus the rate, both against the plan, 40 °/s or more), for half a second of falling (a purse since the
-  second attack, section 16; first "in a row") ([SF-21](../firmware-spec/04-safety.md)). Standing, the catch went from 113 to 202 °/s. 200 lifted and 200
+  second attack, section 16; first "in a row") ([SF-21](../../firmware-spec/04-safety.md)). Standing, the catch went from 113 to 202 °/s. 200 lifted and 200
   clamped simulated robots, held still, are stopped the same to the tick with and without the wait (swung to and fro they are not: section 16); flight 12's runs A and C and its ladders are the same but for one robot in one rung; sets 5 and 7 are 3.6.0's tick for
   tick. 196 bytes, and 32 for the purse.
 - **What ends a catch now** (for F29, with these numbers): front to back SF-5's hundred ticks (the law comes back from a catch gently and the wheel is still
@@ -332,7 +332,7 @@ Every take-back (note 25) of flight 12's simulated runs A and C was listed with 
 
 - **Turns on the spot arrive**: 224 simulated turns of 90, 180 and 360° under set 8, all within 7°. A full turn takes 7 to 9.5 s in the middle (27 at most): its
   wheels pay in sweeps, with let-downs between, each wheel up to 100 to 105.
-- **A full circle is decided before it begins** ([the purse, derived](../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12)): to the left it takes
+- **A full circle is decided before it begins** ([the purse, derived](../../ALGORITHM.md#370-lean-as-the-way-to-move-set-8-f28-flown-on-flight-12)): to the left it takes
   A + B down by 60 to 145 units, to the right up by 130 to 200, and the wheels have 160 to 170 either way. As flight 12's plan first had them (from wherever the
   move before left the wheels), **15 and 14 of 64 circles came round within 10°**; left and right in turns, 33; **begun with a half turn on the spot the other
   way, which winds the wheels about 100 units to the far side: 48 and 41 of 64**. The spiral: 613° of 720 to the left and 219 to the right as it was, 719 and 561
@@ -422,7 +422,7 @@ The owner lifted the freeze for one thing: "In LIMIT RUNS only, told and ended l
 to above 95 for 10, and from above 52 for 100 ticks to above 70 for 100. In simulation 55 of 70 break-offs of flight 12's run B were this stop: we would have
 measured our rule, not the robot. Everywhere else SF-5 stays as it is. Make the plan in a limit run use that room. Extend the ladders until the BODY breaks them,
 not the stop. Check again that rungs keep clear of the wall behind, and that a lifted robot in a limit run is still switched off."
-([Decision 82](../development/decisions.md).) All of it SIMULATED, 16 robots on each of the two judges.
+([Decision 82](../../development/decisions.md).) All of it SIMULATED, 16 robots on each of the two judges.
 
 - **Built**: two numbers (`SF5_LIMIT_FAST` 95, `SF5_LIMIT_HIGH` 70) and two lines of `sf_run.c`, on the flag that gives SF-1 its 30° and 25°; a host test for
   both sides of each number and for "no limit run: 52". 40 bytes of the slot (1,184 are free); the image is 148,300 bytes. Outside a limit run nothing changed.
@@ -450,13 +450,13 @@ not the stop. Check again that rungs keep clear of the wall behind, and that a l
 
 ## 18. Rules as dials (for F29)
 
-**Ranked again by what was flown: [flight 12's log](history/FLIGHT-12-LOG.md#rules-as-dials-what-each-number-cost-today).** First is now the minute of gentle driving after a strike of the guard; SF-5, second here, cost nothing: this motor does not reach it.
+**Ranked again by what was flown: [flight 12's log](FLIGHT-12-LOG.md#rules-as-dials-what-each-number-cost-today).** First is now the minute of gentle driving after a strike of the guard; SF-5, second here, cost nothing: this motor does not reach it.
 
 The owner: "RULES AS DIALS. List every number that can hold the robot back (stops, guard, plan reserves, wall rule, landing margins, app limits), with how often
 each one ended or softened something on flights 9 to 11 and in flight 12's simulations. Rank them by what they cost us. The first ten become dials: RAM only,
 bounded, changed in mid-run by a test pattern, back to normal at power-off. Fixed for good are only: Space stops it, a fallen robot switches off, the battery stop,
-a lost link ends in motors off, and that wheel-speed stops exist." **Not built.** Flown numbers are from the logs of flights [9](history/FLIGHT-9-LOG.md),
-[10](history/FLIGHT-10-LOG.md) and [11](history/FLIGHT-11-LOG.md); simulated ones from this log and [flight 12's plan](FLIGHT-12.md). The rank is by what it cost in
+a lost link ends in motors off, and that wheel-speed stops exist." **Not built.** Flown numbers are from the logs of flights [9](FLIGHT-9-LOG.md),
+[10](FLIGHT-10-LOG.md) and [11](FLIGHT-11-LOG.md); simulated ones from this log and [flight 12's plan](FLIGHT-12.md). The rank is by what it cost in
 lean, speed or figures; where the two sources disagree the flown one counts more.
 
 | | The number, and where it is | Flown, flights 9 to 11 | Simulated, flight 12 | As a dial |

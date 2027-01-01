@@ -6,7 +6,7 @@ The owner, after flight 11 (2026-12-30): "start position was off ... search for 
 reading with one frame while the robot stands. **Why forward drifts was looked for and not found in the sums**: the gyro does not read leaning as turning (0.2 % of a turn at 12° of lean, the same
 way left and right); a simulated robot with a faultless gyro loses 1.5° in a run, to either side, where the real one lost 3 to 24°, always to one side and less as the day went on. That
 points at the sensor's zero about the vertical, which is not in flight what it is at rest. 3.7.0 tells that zero and the sensor's temperature in every run, so flight 12's recording can say
-([F28's log, section 9](../firmware/F28-LOG.md#9-why-forward-drifts-part-6)). The laser sensor below is not built.
+([F28's log, section 9](../firmware/history/F28-LOG.md#9-why-forward-drifts-part-6)). The laser sensor below is not built.
 
 ## What is wrong, in numbers
 

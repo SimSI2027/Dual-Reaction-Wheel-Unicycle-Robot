@@ -24,4 +24,4 @@ and lying for 12 min 54 s before its first start. The drive's PWM: 20 kHz after 
   10        run C, the free ride: off its course it went down a flight of stairs after 3 min 4 s. What follows in the angles is the tumble. The robot then reported a hardware fault
             (flag 256, its angle sensor) and stayed locked until it was switched off
 In run B the limit run's stops hold inside the rungs (30 degrees front to back, 25 sideways). The name of each block and rung and the score of each run are in the recording's events ("Said",
-"Score"), the yardstick for "forward" in "Forward at this start"; the plan and the predictions written before the flight are docs/firmware/FLIGHT-12.md. Black boxes: six slots a file, all whole.
+"Score"), the yardstick for "forward" in "Forward at this start"; the plan and the predictions written before the flight are docs/firmware/history/FLIGHT-12.md. Black boxes: six slots a file, all whole.

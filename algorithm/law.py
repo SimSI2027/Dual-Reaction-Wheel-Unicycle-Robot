@@ -64,7 +64,7 @@ NOISE = {
 # noise of about 1.65 deg/s a reading) and the encoder's speed by 0.8 counts, each change half undone in the next (a place read in whole counts). The observer takes a
 # deg/s of the gyro into the command as 37 PWM and a count as 84 in the same tick: about 64 PWM a tick of the flown 160 to 340. An observer computed for "rate" 3.0
 # and "count" 1.0 halves that share on paper with no unstable robot of 2,016; simulated, the old law then takes set 8 back three times as often (15 of 16 runs for
-# 4 to 6) and standing is rougher. One for 1.6 and 0.6 changes nothing. Not better by the numbers: docs/firmware/F28-LOG.md.
+# 4 to 6) and standing is rougher. One for 1.6 and 0.6 changes nothing. Not better by the numbers: docs/firmware/history/F28-LOG.md.
 
 
 def discrete(A: np.ndarray, B: np.ndarray, dt: float = DT) -> tuple[np.ndarray, np.ndarray]:

@@ -121,7 +121,7 @@ FLIGHT11 = {
 }
 
 
-# ---- Flight 12, the breaking point (F28, firmware 3.7.0; docs/firmware/FLIGHT-12.md). The app's: TestPattern.cs, Flight12Day. Every run begins at the rear centre. ----
+# ---- Flight 12, the breaking point (F28, firmware 3.7.0; docs/firmware/history/FLIGHT-12.md). The app's: TestPattern.cs, Flight12Day. Every run begins at the rear centre. ----
 # Run A: the best of set 8 at speed (it begins with the drive's sound at 20 and at 10 kHz). Run B, the limit run: five ladders, each rung a block of its own that
 # tells its limit (command 69), does its trick, ends the limit and comes home; in the app a ladder ends once it broke off twice. Run C: the free ride, leaning at
 # 80 % of what B held (here: of what the simulated ladders held in 9 of 10 robots).

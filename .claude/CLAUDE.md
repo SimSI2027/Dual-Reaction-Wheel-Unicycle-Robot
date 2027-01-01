@@ -298,7 +298,7 @@ are about the bike; for the unicycle:
   eight, a circle each way), run B set 7 and set 5 (the slalom under sets 7, 5, 5, 7, then turns and curves), run C the free ride, flown again until the battery no longer arms; each begun "back,
   in the middle, 65 centimetres from either side wall, half a metre in front of the wall behind", every block said aloud and ended with "come home", as many turns left as right, under the rules
   of every flight pattern and of a run in blocks. Flight 11 is flown with 3.6.0 or later; flight 10's patterns stay in the list.
-- **Open firmware 3.7.0, lean, the limit run, and flight 12** (the owner's order F28, 2026-12-30; built in F28, on the robot since flight 12, 2026-12-31; `docs/firmware/F28-LOG.md`, `docs/firmware/history/FLIGHT-12-LOG.md`).
+- **Open firmware 3.7.0, lean, the limit run, and flight 12** (the owner's order F28, 2026-12-30; built in F28, on the robot since flight 12, 2026-12-31; `docs/firmware/history/F28-LOG.md`, `docs/firmware/history/FLIGHT-12-LOG.md`).
   His approvals, word for word, "for 3.7.0 and flights 12 and 13": "LIMIT RUNS only, told by one new frame, RAM only, over at the end of the run: the robot's lean stop at 30 degrees front to back
   and 25 sideways, the app's stop behind it, planned drive command up to 7,000. Falls are the purpose there. In all other runs the stops stay, but planned lean may go to 12 degrees sideways and 12
   front to back." "One new frame that tells the robot its true place and heading: RAM only, bounded, blended in smoothly." "The drive's PWM at 20 kHz, and a frame that switches 10 and 20 for a
@@ -317,7 +317,7 @@ are about the bike; for the unicycle:
   second of falling in all (a purse that two seconds without a fall fill again: the second attack); a robot lifted or held still is stopped as before; one swung to and fro in the hands later, by the wheel-speed stops or the lean stop (simulated: lifted, after 0.8 to 1.3 s in the middle and 5.4 at most, where set 7 needs 0.2 and 0.8; so Space before it is lifted), and the other sets have the rule as it was.
   **In a limit run** (from `69 01`, `02` or `03` to `69 00 00`, to "come home", to the link's hold, to a direction or to any stop, and at most 3 s longer, until the body is back within 10°) the robot's own lean stop is at 30° front to back and 25° sideways and the app's at 34° and 27°; in
   every other run the stops are as on flight 11 (the app's 14° and 21°). A stop of the robot in a rung counts as a fall does. Every other stop is as it was.
-  **Flight 12's patterns** (`docs/firmware/FLIGHT-12.md`, `TestPattern.Flight12Day`): run A the best of set 8 (it begins with the same two legs at 20 and at 10 kHz), run B the limit run (six
+  **Flight 12's patterns** (`docs/firmware/history/FLIGHT-12.md`, `TestPattern.Flight12Day`): run A the best of set 8 (it begins with the same two legs at 20 and at 10 kHz), run B the limit run (six
   ladders: the hard stop, the slow stop, the long lean, the circle at speed, the tightest circle, the catch; a ladder ends once it broke off twice, the run after twelve break-offs), run C the free
   ride, leaning by 80 % of what run B held for sure (below a ladder's first rung that broke; front to back the lower of the hard stop's and the long lean's, 12° at most), flown again until the battery no longer arms; a full circle begins 83 cm ahead with a half turn on the spot the other way (it winds the reaction wheels; frames the app had); each begun at the rear centre, every block said aloud and ended with "come home", under the rules of every
   flight pattern and of a run in blocks. Flight 12 is flown with 3.7.0 or later; flight 11's patterns stay in the list.
@@ -327,9 +327,9 @@ are about the bike; for the unicycle:
   they were. Run B's hard stop has a rung of 20° (12 to 20), the slow stop ends at 23°, and both begin 125 cm ahead, so that a stop that fails stays in front of the start. A robot lifted, grabbed or carried in a limit run is still switched
   off (simulated: every one of 16 in each of 11 ways, after 0.4 to 2.2 s in the middle and 4.9 s at most). **For F29, not built** (his words): "RULES AS DIALS. List every number that can hold the robot back (stops, guard, plan reserves, wall
   rule, landing margins, app limits) ... Rank them by what they cost us. The first ten become dials: RAM only, bounded, changed in mid-run by a test pattern, back to normal at power-off. Fixed for good are only: Space stops it, a fallen robot
-  switches off, the battery stop, a lost link ends in motors off, and that wheel-speed stops exist." The list is in `docs/firmware/F28-LOG.md`, section 18.
+  switches off, the battery stop, a lost link ends in motors off, and that wheel-speed stops exist." The list is in `docs/firmware/history/F28-LOG.md`, section 18.
 - **Open firmware 3.8.0, the fence, set 9, rules as dials, and flight 13** (the owner's order F29, 2026-12-31, "LEAN AND SPIN"; built in F29, not on the robot until flight 13 writes
-  it, and on the robot since then; `docs/firmware/F29-LOG.md`, `docs/firmware/FLIGHT-13.md`, `docs/firmware/history/FLIGHT-13-LOG.md`, [decision 85](../docs/development/decisions.md)). His approvals, word for word: "LIMIT RUNS only, told and ended as in 3.7.0: the
+  it, and on the robot since then; `docs/firmware/history/F29-LOG.md`, `docs/firmware/history/FLIGHT-13.md`, `docs/firmware/history/FLIGHT-13-LOG.md`, [decision 85](../docs/development/decisions.md)). His approvals, word for word: "LIMIT RUNS only, told and ended as in 3.7.0: the
   drive's command up to 7,200; the stop for a drive at its limit after 200 ticks instead of 100; the reaction wheels' stop at 150 at once and 135 for half a second, the app's behind it."
   "Everywhere: the command up to 7,000 while the plan leans, not only while the body falls." "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18, back to normal
   at power-off." "Fixed: Space stops it, a fallen robot switches off, the battery stop, a lost link ends in motors off, wheel-speed stops exist." "NO CAMERA: assume there is none." And of the
@@ -345,7 +345,7 @@ are about the bike; for the unicycle:
   home by itself, also with the link lost and in a limit run; the app says "The fence." and sends nothing for it. **In a limit run under set 9** the robot's stops for the reaction wheels are 150
   at once and 135 for 0.5 s and the app ends a run above 155 (above 120 everywhere else); the drive's command may be 7,200 there and its stop at the limit counts 200 ticks. Every other stop is
   as it was.
-  **Flight 13's patterns** (`docs/firmware/FLIGHT-13.md`, `TestPattern.Flight13Day`): run A the drive and the lean (standing and a leg at 20, 10, 10 and 20 kHz; ten rungs of the largest lean
+  **Flight 13's patterns** (`docs/firmware/history/FLIGHT-13.md`, `TestPattern.Flight13Day`): run A the drive and the lean (standing and a leg at 20, 10, 10 and 20 kHz; ten rungs of the largest lean
   from standing, 0.15, 0.25, 0.35 and 0.5 m/s), run B circles (a told lean of 8 to 14° each way, two circles as one, circles on end), run C the catch, spins on the spot under the three turning
   laws and dials moved in pairs, run D the free ride, flown again until the battery no longer arms; each begun at the rear centre, every block said aloud and ended with "come home", under the
   rules of every flight pattern and of a run in blocks. Flight 13 is flown with 3.8.0 or later; flight 12's patterns stay in the list. **Set the robot down straight**: the fence counts on 4°.

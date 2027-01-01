@@ -17,4 +17,4 @@ on the drive belt, page 6 told nothing. 50 readings a second throughout; no warm
   03   run C: the catch, 8 degrees broke (a reaction wheel above 155, the app)
   04   run C: a start that fell after 1.3 s; the firmware gave its angle sensor as the cause (code 8)
   05   run C: spins on the spot under turning laws 2 and 3, to and fro in pairs of dials, the slalom in pairs (the fence ended all eight slaloms at 27 to 30 cm)
-Measure it: python docs/research/data-pack/scripts/rungs13.py. The plan and its predictions: docs/firmware/FLIGHT-13.md.
+Measure it: python docs/research/data-pack/scripts/rungs13.py. The plan and its predictions: docs/firmware/history/FLIGHT-13.md.

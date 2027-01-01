@@ -1,6 +1,6 @@
 # Flight 13: lean and spin (open firmware 3.8.0, set 9)
 
-**Flown on 2027-01-01: [the log](history/FLIGHT-13-LOG.md).** The plan of the flight day that writes 3.8.0 and flies it. Built in F29 ([log](F29-LOG.md)); what was flown before: [flight 12](history/FLIGHT-12-LOG.md).
+**Flown on 2027-01-01: [the log](FLIGHT-13-LOG.md).** The plan of the flight day that writes 3.8.0 and flies it. Built in F29 ([log](F29-LOG.md)); what was flown before: [flight 12](FLIGHT-12-LOG.md).
 One typed sentence approves the day: the write and every run here. **Space stops it at any time.** Every run begins at the rear centre (65 cm from either
 side wall, half a metre in front of the wall behind); the app says so before each run. Nothing is asked of the owner before the flight but to stand the robot up.
 

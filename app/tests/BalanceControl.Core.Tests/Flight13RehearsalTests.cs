@@ -4,7 +4,7 @@ using BalanceControl.Core.Safety;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 13 on the screen (docs/firmware/FLIGHT-13.md; the owner's order F29, 2026-12-31): open firmware 3.8.0 and its set 9. Run A, the drive and the lean; run
+/// Flight 13 on the screen (docs/firmware/history/FLIGHT-13.md; the owner's order F29, 2026-12-31): open firmware 3.8.0 and its set 9. Run A, the drive and the lean; run
 /// B, circles; run C, the catch, spins and dials; run D, the free ride. Every block tells the landing: the fence is the firmware's.
 /// </summary>
 public sealed class Flight13RehearsalTests(ITestOutputHelper output)

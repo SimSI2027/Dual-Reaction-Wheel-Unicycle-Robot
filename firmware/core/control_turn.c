@@ -1915,7 +1915,7 @@ static struct {
 
 /* F28, tried and left out: the share of the computed price that a degree of an arc costs, learnt from every whole arc, each way round by itself. Flight 11's arcs
    cost 0.34 to 0.52 units a degree to the left and 0.43 to 0.83 to the right where the computed price says 0.50 to 1.32 (PLAN_DEARER: 1.3 times that, what circles
-   cost on the simulated robots). Simulated, 192 slaloms: no arc nearer its order, 8 falls for 5. The pull's side is in the plan (alg_pull). docs/firmware/F28-LOG.md. */
+   cost on the simulated robots). Simulated, 192 slaloms: no arc nearer its order, 8 falls for 5. The pull's side is in the plan (alg_pull). docs/firmware/history/F28-LOG.md. */
 
 /* deg/s: the rate of the asked circle at the speed the wheel has, no faster than the lean allows */
 static float plan_round(float rolls)

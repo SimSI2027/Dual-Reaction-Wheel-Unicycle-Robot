@@ -5,7 +5,7 @@
     python algorithm/live/air.py [robots]
 
 Under set 8 SF-21 waits while the body falls off its plan, so that a shove can be caught (docs/firmware-spec/04-safety.md). The second attack of F28 showed the
-price: a robot lifted and swung in the hands looks like a fall, and its motors go off late (docs/firmware/F28-LOG.md, section 16). This flies the firmware's own
+price: a robot lifted and swung in the hands looks like a fall, and its motors go off late (docs/firmware/history/F28-LOG.md, section 16). This flies the firmware's own
 C code on the fault campaign's simulated robots (firmware/scripts/monte_carlo.py): each stands, then it is shoved on the floor, or lifted and swung, or tipped,
 or rocked by a hand on its top. Two things are measured in the first tenths of a second after that:
 

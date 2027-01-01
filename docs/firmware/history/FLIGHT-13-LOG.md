@@ -1,6 +1,6 @@
 # Flight 13: log
 
-2027-01-01, 08:54 to 10:02: [its plan](../FLIGHT-13.md). Bench mode, the owner at the robot, one typed sentence for the day.
+2027-01-01, 08:54 to 10:02: [its plan](FLIGHT-13.md). Bench mode, the owner at the robot, one typed sentence for the day.
 
 **The outcome: 34 minutes on its wheel with 3.8.0 and set 9. No fall in ordinary driving. All eight circles came round at the lean they were told, up to 15.4° to the left and 14.1° to the right.
 Front to back it leant up to 14.9°, and nothing broke in ten rungs: the plan held it back, not the body.**

@@ -225,7 +225,7 @@ public sealed partial class RunViewModel : ObservableObject
         + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + "; each run lasts five to eleven minutes, one start each, in blocks that the app says aloud; every block ends at home. After a fall the run goes on at its next block: you only stand the robot up and let go. After each run the app says its score, orders done right out of 100. Run B is the limit run, in which falls are the purpose: the hard stop, the long lean, the circle at speed, the tightest circle and the catch on the spot each get harder step by step until a trick has failed twice, and the run is over after twelve falls; the app says what each held, and the free ride then leans at 80 per cent of it. After the three the free ride is flown again until the battery is low. Space stops a run and ends the flight. It needs firmware 3.7.0. " + SafetyController.LostLinkPoint;
 
     /// <summary>
-    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-12.md, one run after the other, with no question
+    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/history/FLIGHT-12.md, one run after the other, with no question
     /// between them. The safety controller refuses it without the day's sentence, supervised verification and an open firmware with laws.
     /// </summary>
     [RelayCommand]

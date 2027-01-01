@@ -612,7 +612,7 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   is back within 10° for half a second; another set ends both at once ([PR-33](02-protocol.md)). A limit is refused while a drive by distance rolls or the robot is on
   its way home. Every other stop is as it is in every run. *(What ends a hard stop in a limit run, simulated: the wheel-speed
   stop SF-5, not the fall. To lean q degrees the wheel must run ahead of the body by about 2 to 2.5 counts a tick for each degree; from 0.5 m/s a stop of 14° stands
-  and one of 16° to 18° meets SF-5's 70 counts. `docs/firmware/FLIGHT-12.md`.)*
+  and one of 16° to 18° meets SF-5's 70 counts. `docs/firmware/history/FLIGHT-12.md`.)*
 - **CT-59 An arc leans into its circle, and its speed is what holds the lean.** *(3.7.0, F28, set 8.)* The lean an arc may have is 12° (11 in sets 5 to 7; the
   limit run's VV). An arc under set 8 begins at the speed it has, at least 0.29 m/s (22 counts a tick) and at most 0.61 (46), and then **speeds up while it turns**:
   by 0.3 counts a tick per second for each unit/s² that A − B pays to hold the body (calmed at 4 /s), at most 12, and no more once the lean is within 1° of its

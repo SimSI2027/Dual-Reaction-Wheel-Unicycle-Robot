@@ -384,7 +384,7 @@ def the_edge() -> None:
 
 
 def the_fence(full: bool) -> None:
-    """Claims (3.8.0; docs/firmware-spec/03-control.md, CT-64; docs/firmware/F29-LOG.md, sections 1, 7 and 8). The landing is told, and the firmware keeps the
+    """Claims (3.8.0; docs/firmware-spec/03-control.md, CT-64; docs/firmware/history/F29-LOG.md, sections 1, 7 and 8). The landing is told, and the firmware keeps the
     robot inside by itself: 18 ways to leave it (a sprint, the stick held, a limit run, to either side, behind, an arc, the link lost, a push at the edge, the
     stick again, a drive ordered again and again, the landing taken away), on two floors, under sets 8 and 9. Known fail, written down: a robot set down askew
     by 8 deg is outside in half the runs (the fence counts on 4 deg)."""
@@ -411,7 +411,7 @@ def the_fence(full: bool) -> None:
 
 
 def lean_and_spin(full: bool) -> None:
-    """Claims (3.8.0, set 9; docs/firmware/FLIGHT-13.md, section 1; docs/firmware/F29-LOG.md). Flight 13's blocks, flown with the landing told as the app sends
+    """Claims (3.8.0, set 9; docs/firmware/history/FLIGHT-13.md, section 1; docs/firmware/history/F29-LOG.md). Flight 13's blocks, flown with the landing told as the app sends
     them: from 0.25 m/s the robot leans 13 deg and more; a circle told to lean 12 deg leans 11 and more, either way; no robot leaves the true landing in any
     block. Known fail, written down: ten circles on end do not fit the landing: the fence ends the rounds before the third."""
     sys.path[:0] = [str(ROOT / "algorithm" / "live")]

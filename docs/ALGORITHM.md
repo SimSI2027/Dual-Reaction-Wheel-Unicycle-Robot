@@ -628,7 +628,7 @@ robot to the old law for a second. Not mended.
 ### 3.7.0: lean as the way to move (set 8, F28; flown on flight 12)
 
 **Set 8 is set 7 with another plan, another guard and three small things in its arcs, and it is the set after switch-on** ([CT-57 to CT-62](firmware-spec/03-control.md),
-[F28's log](firmware/F28-LOG.md), `python algorithm/lean_lp.py`, `python algorithm/live/lean.py`). Sets 5 and 7 are 3.6.0's tick for tick; sets 2, 3, 4 and 6 left the
+[F28's log](firmware/history/F28-LOG.md), `python algorithm/lean_lp.py`, `python algorithm/live/lean.py`). Sets 5 and 7 are 3.6.0's tick for tick; sets 2, 3, 4 and 6 left the
 firmware to make room. SIMULATED unless a line says FLOWN.
 
 **FLOWN, [flight 12](firmware/history/FLIGHT-12-LOG.md), 2026-12-31, 17 minutes:**
@@ -660,7 +660,7 @@ SF-5 stops the robot at 70 for ten ticks. Simulated in a limit run the hard stop
 not the robot. **So in a limit run SF-5 is at 95 for ten ticks and at 70 for a hundred** (the owner's decision, 2026-12-31), as long as the lean stop is wide there.
 Simulated with that, the hard stop holds 14° in all, breaks in a quarter at 16° and in three of four at 20°; the lean planned tops out near 21°, where the motor
 has nothing left to run ahead with (0.95 to 0.99 m/s at 7,000). Of 162 break-offs 85 are the lean stop (the body fell), 48 the stop for a drive at its limit
-(7,000 for half a second: the motor's end), 20 the reaction wheels' stop (the catch on the spot) and 9 SF-5 ([flight 12's plan](firmware/FLIGHT-12.md)).
+(7,000 for half a second: the motor's end), 20 the reaction wheels' stop (the catch on the spot) and 9 SF-5 ([flight 12's plan](firmware/history/FLIGHT-12.md)).
 
 **Lean times time is bounded by the wheel's range.** Holding `q₀` for `T` seconds changes the wheel's speed by `(w²/c) q₀ T`, and tipping in and out costs `2Δ`; all
 of it must fit between the top speed backward and the top speed forward. For a wheel within 0.64 m/s the one line of algebra gives 0.72 s at 8.6°, 0.33 s at 12.3°
@@ -732,8 +732,8 @@ a full turn takes 7 to 9.5 s. **Not in the firmware**: winding at the order, wit
 
 ### 3.8.0: the fence, lean by the speed that is left, circles that lean, rounds (set 9, F29; flown on flight 13)
 
-**Set 9 is set 8 with four things changed, and it is the set after switch-on** ([CT-63 to CT-66](firmware-spec/03-control.md), [F29's log](firmware/F29-LOG.md),
-[flight 13's plan](firmware/FLIGHT-13.md)). Set 8 is 3.7.0's tick for tick (`python algorithm/live/same.py`: 108 runs, every value); sets 5 and 7 left the
+**Set 9 is set 8 with four things changed, and it is the set after switch-on** ([CT-63 to CT-66](firmware-spec/03-control.md), [F29's log](firmware/history/F29-LOG.md),
+[flight 13's plan](firmware/history/FLIGHT-13.md)). Set 8 is 3.7.0's tick for tick (`python algorithm/live/same.py`: 108 runs, every value); sets 5 and 7 left the
 firmware to make room. Everything here is SIMULATED unless a line says FLOWN; the simulated world has a battery now (`LIVE_BATTERY=1`) and the motor's flown top.
 
 **FLOWN, [flight 13](firmware/history/FLIGHT-13-LOG.md), 2027-01-01, 34 minutes:** eight circles of 15 cm of eight came round at the 8 to 14° told, both ways, up to 15.4°. Front to back all ten
@@ -863,7 +863,7 @@ until the map showed why:
   reaches its top speed, and after that the rule, which sees only a change of the wheel's speed, has nothing left to see. Lifted and swung, the motors are
   off after 0.8 to 1.3 s in the middle and 3.6 at most, where set 7 needs 0.2 and 0.8 (of 1,200 such runs every one was stopped, the last after 5.4 s); held
   softly on the floor and swung, after 1.9 to 2.6 s, where set 7 needs 1 to 1.6. That is the price of the catch, found by the second attack
-  ([F28's log, section 16](firmware/F28-LOG.md#16-the-second-attack-e-and-what-was-mended)); set 7 has the rule as it was.
+  ([F28's log, section 16](firmware/history/F28-LOG.md#16-the-second-attack-e-and-what-was-mended)); set 7 has the rule as it was.
   That alone took the standing catch from 113 to 202 °/s. Flight 12's simulated runs are the same with and without it: no robot is shoved in them.
 - **What ends a catch now, front to back**: SF-5's hundred ticks for a wheel above 52 counts a tick. The program brakes the wheel in time by leaning the body
   back hard as soon as the fall is over; the law comes back gently, and the clock runs out with the robot upright. A hard shove against the roll is taken for

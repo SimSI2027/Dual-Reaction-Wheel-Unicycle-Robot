@@ -152,7 +152,7 @@ def algorithm() -> None:
     subprocess.run([*zig, *map(str, (*sources, *objects)), "-o", str(here / "robot.wasm"), "-lm", "-Wl,--strip-all"], check=True)
 
 
-FLOWN: dict = {"3.8.0": "1 January 2027"}                                                     # flown since firmware/scripts/versions.py was last written (only a clean-room session writes there): goes out once it is in there
+FLOWN: dict = {}                                                     # flown since firmware/scripts/versions.py was last written (only a clean-room session writes there): goes out once it is in there
 
 
 def firmwares() -> list[dict]:

@@ -17,7 +17,7 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 
 ## 3.8.0: the fence, and set 9 (F29)
 
-**Built, not flown** ([F29's log](F29-LOG.md), [flight 13's plan](FLIGHT-13.md), [CT-63 to CT-66](../firmware-spec/03-control.md), [the algorithm's chapter](../ALGORITHM.md#380-the-fence-lean-by-the-speed-that-is-left-circles-that-lean-rounds-set-9-f29-flown-on-flight-13)).
+**Built, not flown** ([F29's log](history/F29-LOG.md), [flight 13's plan](history/FLIGHT-13.md), [CT-63 to CT-66](../firmware-spec/03-control.md), [the algorithm's chapter](../ALGORITHM.md#380-the-fence-lean-by-the-speed-that-is-left-circles-that-lean-rounds-set-9-f29-flown-on-flight-13)).
 Everything here is SIMULATED, on the worlds with the battery and the motor's flown top.
 
 - **The fence** (`fence_step` in `core/control.c`; every set). The landing is told by four dials; there is a fence once all four were told. Every tick: where would the wheel
@@ -59,7 +59,7 @@ what people hear. **The driver takes 7,000**: 3.6.0's cut every command at 6,000
 
 **A shove is no wheel in the air** ([SF-21](../firmware-spec/04-safety.md); the owner, F9: the rule is not sacred). Shoved front to back, the body tips while the wheel runs after it, and for the first tenths of a second the pitch rate shows the shove and not the wheel's answer: the rule for a drive wheel without hold switched the motors off 0.13 s into every simulated catch of a shove from 120 °/s on. Under set 8 it waits while the body falls off its plan (6.6 /s times the lean plus the rate, both against the plan, 40 °/s or more), for half a second of falling in all: the wait is a purse that a falling tick takes two from and every second other tick gives one back, so that a body swung to and fro in the hands has spent it after about a second. The fitted robot then catches 202 °/s standing (113 before; any law could catch 260): [the catch map](../ALGORITHM.md#the-catch-map). A robot lifted or clamped and held still does not fall off its plan and is stopped as before. **One swung to and fro in the hands is stopped later, and by the wheel-speed stops or the lean stop**: lifted, after 0.8 to 1.3 s in the middle and 3.6 at most (set 7: 0.2 and 0.8; of 1,200 simulated runs the last after 5.4 s); held softly on the floor, after 2 to 2.6 s (set 7: 1 to 1.6). Space before it is lifted; `67 01 07` is the rule as it was.
 
-**The build.** 110,944 bytes of 112,128; the longest tick 2.81 ms of 2.9 (the one in which an arc is ordered at speed; the limit was 2.6 until 3.6.0): [BUDGET.md](BUDGET.md). The numbers, what was tried and left out, and what is not done: [F28's log](F28-LOG.md).
+**The build.** 110,944 bytes of 112,128; the longest tick 2.81 ms of 2.9 (the one in which an arc is ordered at speed; the limit was 2.6 until 3.6.0): [BUDGET.md](BUDGET.md). The numbers, what was tried and left out, and what is not done: [F28's log](history/F28-LOG.md).
 
 ## 3.6.0: room to catch itself (F27)
 

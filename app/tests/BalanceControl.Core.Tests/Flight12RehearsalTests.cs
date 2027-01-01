@@ -6,7 +6,7 @@ using BalanceControl.Core.Telemetry;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 12 on the screen (docs/firmware/FLIGHT-12.md; the owner's order F28, 2026-12-30): open firmware 3.7.0 and its set 8. Run A, the best of set 8, begun with
+/// Flight 12 on the screen (docs/firmware/history/FLIGHT-12.md; the owner's order F28, 2026-12-30): open firmware 3.7.0 and its set 8. Run A, the best of set 8, begun with
 /// the drive's sound at 20 and at 10 kHz; run B, the limit run, in five ladders ("harder step by step until it fails twice, then the next; at most 12 falls"); run C,
 /// the free ride, "leaning at 80 % of what B held".
 /// </summary>
