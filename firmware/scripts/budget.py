@@ -302,7 +302,7 @@ def main() -> int:
     result = measure()
     library, robot = str(fwcore.build(fwcore.FW / "build" / "model-budget")), tight_robot()
     with multiprocessing.Pool(4) as pool:
-        result["moves"] = dict(zip(("1", "5", "7", "8"), pool.map(moves, [(hold, library, robot) for hold in (1, 5, 7, 8)])))
+        result["moves"] = dict(zip(("1", "8", "9"), pool.map(moves, [(hold, library, robot) for hold in (1, 8, 9)])))
     (DOCS / "figures").mkdir(parents=True, exist_ok=True)
     (DOCS / "figures" / "budget.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     (DOCS / "BUDGET.md").write_text(report(result), encoding="utf-8", newline="\n")

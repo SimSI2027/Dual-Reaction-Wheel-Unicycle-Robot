@@ -47,8 +47,10 @@
 #define BOARD_DRIVE_FWD_IS_CH1      1           /* 1: a duty on channel 1 makes the encoder count up, with the sign below (measured 2026-12-16; provisional like that sign) */
 /* O11 (the motor's rated voltage is not known): the law keeps 6,000 of 7,200 (fw_defs.h, DRIVE_CMD_MAX). The owner's approvals go beyond it: up to 7,000 only to
    catch a fall (F27, 3.6.0) and for what a limit run plans (F28, 3.7.0); the core bounds every command at DRIVE_CMD_CATCH. Until 3.6.0 this limit was 6,000: the driver
-   cut every command there, so on the chip 3.6.0's catch never had its 7,000 (found in F28 on the emulated chip; the simulations, which have no driver, had it). */
-#define BOARD_DRIVE_CMD_MAX         7000
+   cut every command there, so on the chip 3.6.0's catch never had its 7,000 (found in F28 on the emulated chip; the simulations, which have no driver, had it).
+   3.8.0 (the owner, F29: "LIMIT RUNS only ...: the drive's command up to 7,200"): all of it, the output high without a gap. The core gives more than 7,000 only in
+   a limit run under set 9, for 200 ticks at most (SF-5). Whether this driver holds a duty of 100 % for a second is not measured (O11): flight 13 finds it. */
+#define BOARD_DRIVE_CMD_MAX         7200
 
 /* ---- Encoders (HW-7): 16-bit counters, read once per tick ---- */
 #define BOARD_ENC_TIM4_PINS         BOARD_PIN(PORT_B, 6)   /* and PB7 */

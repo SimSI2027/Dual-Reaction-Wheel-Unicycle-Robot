@@ -49,7 +49,8 @@ typedef struct { double th, om, v, ua, x, ph, wph, ps, wps, sa, sb, qa, qb, la, 
 static struct {
     int32_t kind, held, quiet, whole;
     double newer, balance[2], tilt[2], cross[2], drive_strength, fly_strength;
-    double volts, sag;             /* 3.8.0 (F29): the battery at rest and what it loses at the drive's full command, V; volts 0: no battery in this world (24 V, whatever is asked) */
+    double volts, sag, lost;       /* 3.8.0 (F29): the battery at rest, the V it reads lower at the drive's full command, and the share of its speed the drive loses there beside
+                                      that (its motor and its driver near their end); volts 0: no battery in this world (24 V, whatever is asked) */
     robot_t P;
     state_t s;
     double unrest[2], frac[3], previous[4], axle, above;
@@ -117,9 +118,9 @@ static void step1(double u, double pwm_a, double pwm_b, bool on, const double pu
     const bool play = P->play > 0.0;
     for (int i = 0; i < SUB; i++) {
         s.ua += (uin - s.ua) * share;
-        /* 3.8.0 (F29): a drive whose speed follows the voltage (flight 12: 24 V standing, 21 to 23.4 V at full load, and 0.73 to 0.79 m/s at 7,000 where this model
-           without a battery has 0.88). The model's numbers were fitted at light load, 24 V. */
-        const double du = copysign(most(fabs(s.ua) - P->u0, 0.0), s.ua) * (w.volts > 0.0 ? (w.volts - w.sag * fabs(s.ua) / 7200.0) / 24.0 : 1.0);
+        /* 3.8.0 (F29): a drive whose speed follows the voltage, and that gives less near its end. FLOWN, flight 12: 24 V standing, 21 to 23.4 V at full load; the wheel
+           held 51 to 53 counts a tick at 6,000 and 55 to 59 at 7,000 (0.68 to 0.79 m/s), where this model without a battery holds 64 and 75 (fitted at light load). */
+        const double du = copysign(most(fabs(s.ua) - P->u0, 0.0), s.ua) * (w.volts > 0.0 ? (w.volts - w.sag * fabs(s.ua) / 7200.0) / 24.0 * (1.0 - w.lost * fabs(s.ua) / 7200.0) : 1.0);
         const double force = (on ? (P->kv * du - s.v) / P->tau : -P->coast * s.v) - P->kq * s.th;
         const bool slow = fabs(s.v) < 0.05, held = slow && fabs(force) < P->fs;
         double way = 0.0, nv;
@@ -250,8 +251,9 @@ void live_reset(int32_t kind, const double *params, const double *world, double 
 
 void live_sticks(double more, double period, double phase) { if (w.kind) { port_sticks(w.old, more, period, phase); } }
 void live_strength(double fly, double drive) { w.fly_strength = fly; w.drive_strength = drive; }
-/* 3.8.0 (F29): a battery of so many V at rest that loses `sag` V at the drive's full command; the firmware reads it as the robot's does. 0: none */
-void live_battery(double volts, double sag) { w.volts = volts; w.sag = sag; }
+/* 3.8.0 (F29): a battery of so many V at rest that reads `sag` V lower at the drive's full command (the firmware reads it so), and a drive that loses the share
+   `lost` of its speed there beside that. volts 0: none */
+void live_battery(double volts, double sag, double lost) { w.volts = volts; w.sag = sag; w.lost = lost; }
 void live_hold(int32_t held) { w.held = held; if (w.kind) { port_set(w.old, held, 0, 0, 0, 1.0); } }
 
 void live_push(double roll, double pitch, double yaw, int32_t ticks)

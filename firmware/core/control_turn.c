@@ -88,7 +88,7 @@
 #endif
 #define ROOM_READY      (variant_drive() != 0u ? READY_MORE : 0.0f)
 #ifndef WHEEL_ROOM
-#define WHEEL_ROOM      (variant_turn() != 0u ? 80.0f + ROOM_MORE : 76.0f)   /* a burst ends when one wheel gets here: the rest up to 80, where control.c begins to hold a wheel back, and to 90, where SF-3 counts, is for
+#define WHEEL_ROOM      dialled(DIAL_BURST, variant_turn() != 0u ? 80.0f + ROOM_MORE : 76.0f) /* (3.8.0: the dial) */   /* a burst ends when one wheel gets here: the rest up to 80, where control.c begins to hold a wheel back, and to 90, where SF-3 counts, is for
                                    the balance (2.0.1: 70, was 54 of 58; 2.1.1: 76, see SW_ROOM) */
 #endif
 #define OPPOSED_READY   (24.0f + FW_APART)   /* |A - B| a burst may start from: 12 each more than they idle at */

@@ -55,7 +55,9 @@ SMALL = ["-fno-inline-functions"]
 # 3.6.0 (F27): attitude.c is built small too: with set 7 the firmware was 92 bytes larger than its slot, and built small this file is 232 bytes shorter (budget.py has the tick).
 # 3.7.0 (F28): two switches for trials only (what BUDGET.md says was tried): FW_BUILD_QUICK names the files built for speed, FW_BUILD_TRY gives one of them flags of its own.
 # Unset, as in every build that is flown or summed, nothing changes.
-QUICK = tuple(os.environ["FW_BUILD_QUICK"].split(",")) if os.environ.get("FW_BUILD_QUICK") else ("core/control.c", "core/control_alg.c", "hal/stm32f1/soft_float.c")
+# 3.8.0 (F29): control.c is built small too. With the fence, the dials and the first of set 9 the firmware had 96 bytes left of its slot; built small this file is
+# 3,228 bytes shorter, and the longest tick 0.08 ms longer (budget.py: 2.89 ms under set 9 in the tick in which an arc is ordered at speed, 2.40 ms standing).
+QUICK = tuple(os.environ["FW_BUILD_QUICK"].split(",")) if os.environ.get("FW_BUILD_QUICK") else ("core/control_alg.c", "hal/stm32f1/soft_float.c")
 FASTER: dict = json.loads(os.environ.get("FW_BUILD_TRY", "{}")) or {}
 FLAGS = ["-target", "thumb-freestanding-eabi", "-mcpu=cortex_m3", "-std=c11", "-Os", "-g", "-ffreestanding", "-fno-builtin-printf",
          "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-fno-stack-protector", "-fno-sanitize=all", "-fno-unwind-tables",

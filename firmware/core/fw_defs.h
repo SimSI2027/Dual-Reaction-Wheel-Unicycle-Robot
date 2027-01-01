@@ -84,6 +84,7 @@ typedef enum {
 /* Output limits (HW-4, HW-5). */
 #define FLY_CMD_MAX           3500
 #define DRIVE_CMD_MAX         6000
+#define DRIVE_CMD_FULL        7200   /* 3.8.0 (the owner, F29): all of it, in a limit run under set 9 only */
 #define DRIVE_CMD_CATCH       7000   /* 3.6.0 (the owner, F27): of 7,200, only to catch a fall and only under the hold's set 7 (CT-54) */
 
 /* SF-1 tilt. */
@@ -112,6 +113,8 @@ typedef enum {
 #define SF3_FAST_TICKS        5
 #define SF3_HIGH              120    /* above where the law stops asking: half a second there is a wheel it no longer holds */
 #define SF3_HIGH_TICKS        100
+#define SF3_LIMIT_FAST        150    /* 3.8.0 (the owner, F29): in a limit run under set 9, at once ... */
+#define SF3_LIMIT_HIGH        135    /* ... and for half a second */
 #define SF3_LONG              110    /* S7: the control law holds a runaway wheel just below SF3_HIGH */
 #define SF3_LONG_TICKS        200    /* 1 s (owner's decision Q26, 2026-12-16; was 2 s), counted up at or above, down below */
 /* SF-4 flywheel command at its limit. */

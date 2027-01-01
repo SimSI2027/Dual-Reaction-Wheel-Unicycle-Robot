@@ -22,6 +22,9 @@ typedef struct {
     int16_t  cmd_a, cmd_b, cmd_drive;  /* motor commands */
     int16_t  cmd_drive_max;            /* 3.6.0 (CT-54): the drive command's limit in that tick; 0: DRIVE_CMD_MAX */
     int16_t  gyro_raw[3];              /* raw sensor counts, before any correction */
+    uint8_t  cmd_tens;       /* 3.8.0 (F29): tens of ticks the drive's command may be at its limit; 0: SF5_CMD_TICKS */
+    uint8_t  fly_more;       /* 3.8.0: units SF-3's three speeds are higher by; bit 7: a limit run under set 9, SF3_LIMIT_FAST at once and SF3_LIMIT_HIGH for half a second */
+    uint8_t  tilt_deg;       /* 3.8.0: deg of SF-1 front to back where it is SF1_TILT_CD; 0: that */
     bool     limit_run;      /* 3.7.0: a limit run is under way (command 69): SF-1 at SF1_LIMIT_PITCH_CD front to back and SF1_LIMIT_ROLL_CD sideways, SF-5 at SF5_LIMIT_FAST and SF5_LIMIT_HIGH */
     bool     driving;        /* told to drive forward or back (PR-10) */
     bool     swept;          /* 2.3.0: the law sweeps the body round, or rolls back from a wall it felt, or did so 0.3 s ago: SF-21 waits */

@@ -101,6 +101,14 @@ static void test_tilt(void)
     calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* in a start, before it runs: 15 */
     in.zero_pitch_cd = 100 + 1501; in.drive = SF1_BRAKE_DRIVE;
     { fw_reason_t why = REASON_NONE; CHECK(steps(SF1_TICKS + 5, &why) <= SF1_TICKS); CHECK(why != REASON_NONE); }
+    /* 3.8.0 (F29, the dial of the planned lean): the stop front to back where it is 15 deg may be told, 16 to 20; sideways it is 15 whatever is told, a brake
+       has its 20 and a limit run its 30 */
+    NEVER((in.tilt_deg = 18, in.zero_pitch_cd = 100 + 1800), 500);
+    TRIPS_AT((in.tilt_deg = 18, in.zero_pitch_cd = 100 + 1801), SF1_TICKS, REASON_TILT);
+    TRIPS_AT((in.tilt_deg = 18, in.zero_pitch_cd = 100 - 1801), SF1_TICKS, REASON_TILT);
+    TRIPS_AT((in.tilt_deg = 20, in.zero_roll_cd = 300 + 1501), SF1_TICKS, REASON_TILT);
+    NEVER((in.tilt_deg = 16, in.zero_pitch_cd = 100 + 2000, run.t = SF1_BRAKE_FROM, in.drive = run.wheel_last = SF1_BRAKE_DRIVE), 90);
+    NEVER((in.tilt_deg = 16, in.limit_run = true, in.zero_pitch_cd = 100 + 2900), 90);
 }
 
 static void test_battery(void)
@@ -124,6 +132,22 @@ static void test_flywheels(void)
     TRIPS_AT(in.fly_a = 110, SF3_LONG_TICKS, REASON_FLY_SPEED);
     TRIPS_AT(in.fly_b = -119, SF3_LONG_TICKS, REASON_FLY_SPEED);
     NEVER((in.fly_a = 109, in.fly_b = -109), 3000);
+    /* 3.8.0 (the owner, F29): "LIMIT RUNS only ...: the reaction wheels' stop at 150 at once and 135 for half a second" (bit 7: a limit run under set 9);
+       110 for a second is as it was there */
+    CHECK(SF3_LIMIT_FAST == 150 && SF3_LIMIT_HIGH == 135);
+    NEVER((in.fly_more = 0x80, in.fly_a = 149), SF3_HIGH_TICKS - 1);
+    TRIPS_AT((in.fly_more = 0x80, in.fly_a = 150), SF3_FAST_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT((in.fly_more = 0x80, in.fly_b = -150), SF3_FAST_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT((in.fly_more = 0x80, in.fly_a = 135), SF3_HIGH_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT((in.fly_more = 0x80, in.fly_b = -149), SF3_HIGH_TICKS, REASON_FLY_SPEED);
+    NEVER((in.fly_more = 0x80, in.fly_a = 134), SF3_LONG_TICKS - 1);
+    TRIPS_AT((in.fly_more = 0x80, in.fly_a = 134), SF3_LONG_TICKS, REASON_FLY_SPEED);
+    /* ... and the dial of the wheels' stops: all three 10 or 20 higher, in any run */
+    TRIPS_AT((in.fly_more = 20, in.fly_a = 150), SF3_FAST_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT((in.fly_more = 20, in.fly_a = 149), SF3_HIGH_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT((in.fly_more = 20, in.fly_a = 139), SF3_LONG_TICKS, REASON_FLY_SPEED);
+    NEVER((in.fly_more = 20, in.fly_a = 129, in.fly_b = -129), 3000);
+    TRIPS_AT((in.fly_more = 10, in.fly_b = -120), SF3_LONG_TICKS, REASON_FLY_SPEED);
     fw_reason_t why = REASON_NONE;
     int n = 0;
     running();
@@ -162,6 +186,17 @@ static void test_drive(void)
     NEVER((in.cmd_drive = 6500, in.cmd_drive_max = 7000), 199);
     TRIPS_AT((in.cmd_drive = 7000, in.cmd_drive_max = 7000), SF5_CMD_TICKS, REASON_DRIVE_CMD);
     TRIPS_AT((in.cmd_drive = -6000, in.cmd_drive_max = 6000), SF5_CMD_TICKS, REASON_DRIVE_CMD);
+    /* 3.8.0 (the owner, F29): "the stop for a drive at its limit after 200 ticks instead of 100" in a limit run under set 9, where the limit is 7,200; and the
+       dial, 100 to 200 ticks. (At 200 ticks the clause for a drive that works in vain is as near: the body is moved here, as a robot that leans is.) */
+    TRIPS_AT((in.cmd_tens = 15, in.cmd_drive = 7000, in.cmd_drive_max = 7000), 150, REASON_DRIVE_CMD);
+    TRIPS_AT((in.cmd_tens = 10, in.cmd_drive = -6000), 100, REASON_DRIVE_CMD);
+    NEVER((in.cmd_tens = 20, in.cmd_drive = 7199, in.cmd_drive_max = 7200), 199);
+    running();
+    in.cmd_tens = 20; in.cmd_drive = 7200; in.cmd_drive_max = 7200;
+    fw_reason_t why = REASON_NONE;
+    int n = 0;
+    while (n < 400 && why == REASON_NONE) { in.pitch_cd = n % 300 < 150 ? 100 : 201; why = step(); n++; }
+    CHECK(why == REASON_DRIVE_CMD && n == 200);
 }
 
 /* S11, Q29: SF-5's third clause. The drive motor works at 5000 or more and the pitch stays where it was. */

@@ -166,6 +166,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     sin.s.cmd_drive = last_motors.drive;
     sin.s.cmd_drive_max = (int16_t)control_drive_limit();
     sin.s.limit_run = control_limit_on();
+    { uint8_t stops[3]; control_stops(stops); sin.s.cmd_tens = stops[0]; sin.s.fly_more = stops[1]; sin.s.tilt_deg = stops[2]; }
     memcpy(sin.s.gyro_raw, in->gyro, sizeof sin.s.gyro_raw);
     sin.s.driving = sup.dir_active && joy_map(sup.dir_angle).drive_target != 0;
     sin.s.swept = last_swept;
@@ -183,6 +184,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     cin.enc_fly_b = in->enc_fly_b;
     cin.enc_drive = in->enc_drive;
     cin.sup = &sout;
+    cin.battery_mv = in->battery_mv;
     memset(&cout, 0, sizeof cout);
     control_step(&cin, &cout);
     if (cout.not_finite) { sup_stop_not_finite(&sup, &sout); } /* SF-22: before the gate */

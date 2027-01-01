@@ -877,6 +877,39 @@ static void f28_limit_run_ends(void)
     sup.link_held = false; sup.direction_active = false;
 }
 
+/* 3.8.0 (the owner, F29): "LIMIT RUNS only, told and ended as in 3.7.0: the drive's command up to 7,200; the stop for a drive at its limit after 200 ticks instead
+   of 100; the reaction wheels' stop at 150 at once and 135 for half a second". Under set 9 only, as long as the lean stop is wide there; and the dials that move stops. */
+static void f29_stops(void)
+{
+    uint8_t s[3];
+    upright(); settings_init(); control_init();
+    fresh();
+    CHECK(control_hold_choose(9));
+    motors(MODE_RUNNING);
+    rolls(400);
+    control_stops(s); CHECK(s[0] == 0 && s[1] == 0 && s[2] == 0);              /* as built */
+    CHECK(control_limit_run(1, 20));
+    control_stops(s); CHECK(s[0] == 20 && s[1] == 0x80 && s[2] == 0);          /* 200 ticks, 150 and 135 */
+    CHECK(control_limit_run(0, 0)); rolls(50);
+    control_stops(s); CHECK(s[0] == 20 && s[1] == 0x80);                       /* ... while the lean stop is wide still */
+    rolls(60);
+    CHECK(!control_limit_on());
+    control_stops(s); CHECK(s[0] == 0 && s[1] == 0);
+    CHECK(control_hold_choose(8)); CHECK(control_limit_run(1, 20));            /* set 8's limit run is 3.7.0's */
+    control_stops(s); CHECK(s[0] == 0 && s[1] == 0 && s[2] == 0);
+    CHECK(control_limit_run(0, 0)); rolls(120);
+    /* the dials: the drive at its limit 100 to 200 ticks, the wheels' stops 10 or 20 higher, the planned lean with SF-1 4 deg behind it from 12 on */
+    CHECK(control_dial(2, 15)); CHECK(control_dial(4, 20)); CHECK(control_dial(11, 14));
+    control_stops(s); CHECK(s[0] == 15 && s[1] == 20 && s[2] == 18);
+    CHECK(!control_dial(2, 21)); CHECK(!control_dial(2, 9)); CHECK(!control_dial(4, 15)); CHECK(!control_dial(4, 12)); CHECK(!control_dial(4, 30)); CHECK(!control_dial(11, 17));
+    CHECK(control_dial(4, 10)); CHECK(control_dial(11, 11));
+    control_stops(s); CHECK(s[0] == 15 && s[1] == 10 && s[2] == 0);            /* a lean of 11 deg keeps SF-1's 15 */
+    CHECK(control_dial(11, 16));
+    control_stops(s); CHECK(s[2] == 20);
+    CHECK(control_dial(0xFF, 0xFF));                                           /* every rule as built again */
+    control_stops(s); CHECK(s[0] == 0 && s[1] == 0 && s[2] == 0);
+}
+
 static void f20_sets_lab_arc_sprint(void)
 {
     upright(); settings_init(); control_init();
@@ -1178,6 +1211,7 @@ int main(void)
     lost_link_stops();
     f20_sets_lab_arc_sprint();
     f28_limit_run_ends();
+    f29_stops();
     f28_fall_waits();
     f29_fence_and_dials();
     f20_arc_and_sprint();

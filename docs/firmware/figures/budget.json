@@ -1,26 +1,26 @@
 {
-  "idle": 42727,
-  "running": 82529,
-  "turning": 91417,
-  "burst": 86566,
-  "fast": 90452,
-  "turning_fast": 84664,
+  "idle": 43068,
+  "running": 84775,
+  "turning": 94761,
+  "burst": 88886,
+  "fast": 92782,
+  "turning_fast": 86924,
   "parts": {
-    "Everything else": 21627.62,
+    "Everything else": 23205.725,
     "Reading the sensor over its two wires": 13528.0,
-    "Soft-float arithmetic (attitude filter and control law)": 46052.75
+    "Soft-float arithmetic (attitude filter and control law)": 46707.15
   },
   "longest_lock": 368,
   "start_ms": 129.7,
   "firmware": {
-    "flash": 110944,
+    "flash": 108804,
     "ram": 41648
   },
   "boot": {
     "flash": 19760,
     "ram": 1064
   },
-  "stack_used": 1764,
+  "stack_used": 1480,
   "check": {
     "image": 112128,
     "signature_s": 0.327,
@@ -28,31 +28,24 @@
   },
   "moves": {
     "1": {
-      "stands": 82872,
-      "turns": 84564,
-      "drives": 90966,
-      "back": 88535,
-      "seed": 3
-    },
-    "5": {
-      "stands": 83176,
-      "turns": 84893,
-      "drives": 91692,
-      "back": 89283,
-      "seed": 11
-    },
-    "7": {
-      "stands": 84076,
-      "turns": 86011,
-      "drives": 94724,
-      "back": 91459,
+      "stands": 84719,
+      "turns": 86929,
+      "drives": 92912,
+      "back": 90523,
       "seed": 3
     },
     "8": {
-      "stands": 84285,
-      "turns": 85888,
-      "drives": 101098,
-      "back": 91937,
+      "stands": 86202,
+      "turns": 89005,
+      "drives": 103114,
+      "back": 94025,
+      "seed": 11
+    },
+    "9": {
+      "stands": 86535,
+      "turns": 89310,
+      "drives": 104159,
+      "back": 95074,
       "seed": 11
     }
   }

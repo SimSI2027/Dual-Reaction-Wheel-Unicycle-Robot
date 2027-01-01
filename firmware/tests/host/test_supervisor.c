@@ -321,7 +321,7 @@ static void test_stop(void)
     /* SF-17: motors off in the tick of the frame; the reason is not touched; source 1 = key */
     running(); sup.reason = 0;
     sup_gate_outputs(&sup, 9000, -9000, 9000, &m);
-    CHECK(m.enable && m.fly_a == FLY_CMD_MAX && m.fly_b == -FLY_CMD_MAX && m.drive == DRIVE_CMD_CATCH); /* 3.6.0 (CT-54): the law keeps DRIVE_CMD_MAX itself, except while set 7 catches a fall */
+    CHECK(m.enable && m.fly_a == FLY_CMD_MAX && m.fly_b == -FLY_CMD_MAX && m.drive == DRIVE_CMD_FULL); /* 3.6.0 (CT-54): the law keeps DRIVE_CMD_MAX itself, except while it catches a fall; 3.8.0: and DRIVE_CMD_CATCH, except in a limit run under set 9 */
     sup_request_stop(&sup, SUP_SRC_KEY); tick();
     CHECK(!out.motors_on); CHECK_EQ(out.mode, MODE_OFF); CHECK_EQ(sup.reason, 0);
     CHECK(out.n_events == 1 && out.events[0].id == SUP_EV_RUN_ENDED && out.events[0].a == 0 && out.events[0].b == SUP_SRC_KEY);

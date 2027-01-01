@@ -75,6 +75,7 @@ typedef struct {
     int16_t enc_fly_a, enc_fly_b;    /* raw counts this tick (20 per flywheel unit) */
     int16_t enc_drive;
     const sup_out_t *sup;            /* mode, soft-start authority, opposed bound, held direction */
+    uint16_t battery_mv;             /* 3.8.0 (F29): as SF-2 reads it; below 15 V it is not a battery (the plan then counts on 24 V) */
 } control_in_t;
 /* What the law wanted in one tick, for the black box (2.3.0, PR-22). Read only. */
 typedef struct {
@@ -128,8 +129,8 @@ void control_pwm_told(uint8_t khz, bool changed);    /* 3.7.0, command 6B: the d
 bool control_lab_on(void);
 bool control_dial(uint8_t which, uint8_t value);     /* 3.8.0, command 6C DD VV: a rule as a dial, or a side of the landing; FF FF: every rule as built again (the landing stays). RAM */
 uint8_t control_dial_is(uint8_t which);              /* what a dial holds (0: as built) */
-void control_stops(uint8_t *cmd_ticks, uint8_t *wheels, uint8_t *lean, uint8_t *limit_run); /* 3.8.0: what the stops go by in this tick: tens of ticks for a drive at its limit,
-                                                        units the reaction wheels' stops are higher by, deg the plan leans (0: as built), and 0 no limit run, 1 set 8's, 2 set 9's */
+void control_stops(uint8_t out[3]);                  /* 3.8.0: what the stops go by in this tick (sf_sample_t): [0] tens of ticks for a drive at its limit, [1] units the reaction
+                                                        wheels' stops are higher by (bit 7: a limit run under set 9), [2] deg of SF-1 front to back; each 0: as built */
 bool control_alg_locked(void);                     /* ... and it did so often in this run that the old law keeps the robot until the run ends */
 enum { LAB_END = 0, LAB_ALL = 1, LAB_PUSHES = 2, LAB_SETS = 3, LAB_ORDERS = 4 };
 bool control_arc_radius(uint8_t cm);              /* 3.1.0, command 67 02 RR: the radius of the arcs to come, 12 to 60 cm, 0: the turning law's; 45 and wider at any time, a tighter one only after the one before held */

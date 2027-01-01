@@ -134,7 +134,7 @@ enum { DIAL_FORGIVES = 0, /* s until a strike of the guard is forgiven: 2 to 60 
        DIAL_WHEELS,       /* units the reaction wheels' three stops are higher by: 10 or 20 (0) */
        DIAL_BURST,        /* A + B, a wheel each: where a turn's wind-up ends: 90 to 115 (100) */
        DIAL_KEEPS,        /* 1 + deg of lean the plan keeps the motor's room back for: 1 to 7 (5: 4 deg) */
-       DIAL_SPRINT,       /* counts a tick the sprint plans: 38 to 50 (42 once it rides) */
+       DIAL_SPRINT,       /* counts a tick the sprint plans: 8 to 50 (42 once it rides): from 38 on the rule, below it the speed a test pattern asks for */
        DIAL_ARC_TOP,      /* counts a tick an arc may plan: 46 to 60 (46) */
        DIAL_ARC_UP,       /* counts a tick per s an arc gains: 12 to 30 (12) */
        DIAL_WALL,         /* hundreds of PWM a wall that was felt is pushed with: 20 to 40 (20) */
@@ -142,7 +142,7 @@ enum { DIAL_FORGIVES = 0, /* s until a strike of the guard is forgiven: 2 to 60 
        DIAL_AHEAD, DIAL_BEHIND, DIAL_LEFT, DIAL_RIGHT, /* the landing, 5 cm each: ahead 20 to 200 (0: no fence), the others 4 to 100 */
        DIALS };
 extern uint8_t dial[DIALS];
-static inline float dialled(uint8_t which, float built) { return dial[which] != 0u ? (float)dial[which] : built; }
+float dialled(uint8_t which, float built); /* the dial's value, or what is built where the dial is 0 (control_lab.c: one copy, not one at every use) */
 void  lab_init(void);
 bool  lab_begin(uint8_t program);
 bool  lab_push_once(void);             /* 3.3.0: 67 00 02 in a drive by distance: one push */

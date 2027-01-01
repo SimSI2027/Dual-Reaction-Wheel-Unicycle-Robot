@@ -249,7 +249,7 @@ static void motors(void)
     /* beyond the limits: cut off here too */
     m = (sup_motor_out_t){32767, -32768, 32767, true, false};
     drive(&m);
-    CHECK(now_in(TIM_CCR(TIM1_BASE, 1)) == 3500 && now_in(TIM_CCR(TIM1_BASE, 4)) == 3500 && now_in(TIM_CCR(TIM8_BASE, 2)) == 7000);
+    CHECK(now_in(TIM_CCR(TIM1_BASE, 1)) == 3500 && now_in(TIM_CCR(TIM1_BASE, 4)) == 3500 && now_in(TIM_CCR(TIM8_BASE, 2)) == 7200); /* 3.8.0: all of the drive's period (a limit run under set 9) */
     /* 3.7.0: what the owner approved beyond the law's 6,000 reaches the motor whole (a catch's 7,000, a limit run's plan): until 3.6.0 the driver cut it at 6,000 */
     m = (sup_motor_out_t){0, 0, 7000, true, true};
     drive(&m);

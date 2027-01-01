@@ -37,10 +37,13 @@ UP_S = 5.4                 # s in the hand after power-on, before the start is a
 LATE_TICKS = 4.30 / 5      # delay_budget.py's expected delay
 GYRO = (8.0, 3.0, 5.0)     # the gyro's noise a reading, in its counts: roll, pitch, round (the bench as it was)
 FLOWN_GYRO = (15.0, 27.0, 12.0)   # ... as rough as flight 11's black boxes show it from tick to tick (F28)
-# 3.8.0 (F29): the battery, as flight 12 read it: (V at rest, V it loses at the drive's full command), or None for the world without one (24 V whatever is asked: the motor
-# then holds 0.88 m/s at 7,000 where the robot flew 0.73 to 0.79). Scripts set it before they fly: bench.BATTERY = bench.FLOWN_BATTERY.
-FLOWN_BATTERY = (24.1, 2.6)
-BATTERY: tuple | None = None
+# 3.8.0 (F29): the battery, and the drive near its end. FLOWN, flight 12: 24 V standing, 21 to 23.4 V at full load, and the wheel held 51 to 53 counts a tick at
+# 6,000 and 55 to 59 at 7,000 (0.68 to 0.79 m/s), where the model without a battery holds 64 and 75 (play10 and play11, the robot in the middle: kv 0.0107, fitted
+# at light load). (V at rest, V it reads lower at the drive's full command, the share of its speed the drive loses there beside that): with (24.1, 2.5, 0.16) the
+# robot in the middle holds 51 and 57, and the others 46 to 66 at 7,000. The world has it when the environment says so (LIVE_BATTERY=1, or "23.4,2.5,0.16" for
+# another one: the workers of a pool inherit it); without, it is the world of 3.7.0's numbers: 24 V whatever is asked.
+FLOWN_BATTERY = (24.1, 2.5, 0.16)
+BATTERY: tuple | None = (FLOWN_BATTERY if os.environ["LIVE_BATTERY"] == "1" else tuple(float(x) for x in os.environ["LIVE_BATTERY"].split(","))) if os.environ.get("LIVE_BATTERY") else None
 ROUGH: tuple | None = None   # set to FLOWN_GYRO to fly with it
 
 
@@ -105,7 +108,7 @@ def load(library: str) -> ctypes.CDLL:
         lib.live_gyro.argtypes = [d] * 3
         lib.live_strength.argtypes = [d] * 2
         if hasattr(lib, "live_battery"):
-            lib.live_battery.argtypes = [d] * 2
+            lib.live_battery.argtypes = [d] * 3
         lib.live_run.argtypes = [ctypes.c_int32, p]
         lib.live_world_step.argtypes = [ctypes.c_int32] * 4 + [p]
         lib.live_state.argtypes = [p]

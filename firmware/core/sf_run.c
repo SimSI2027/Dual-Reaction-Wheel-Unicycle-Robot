@@ -265,16 +265,18 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
     const bool brakes = s->phase == SF_PHASE_RUNNING && s->t >= SF1_BRAKE_FROM && ((tips < 0 && in->drive >= SF1_BRAKE_DRIVE) || (tips > 0 && in->drive <= -SF1_BRAKE_DRIVE));
     bool tilt = in_a_row(&s->n_tilt,
                          abs32(in->roll_cd - in->zero_roll_cd - s->balance_cd) > (in->limit_run ? SF1_LIMIT_ROLL_CD : SF1_TILT_CD)
-                             || abs32(tips) > (in->limit_run ? SF1_LIMIT_PITCH_CD : brakes ? SF1_BRAKE_CD : SF1_TILT_CD), /* 3.7.0: a limit run has its own */
+                             || abs32(tips) > (in->limit_run ? SF1_LIMIT_PITCH_CD : brakes ? SF1_BRAKE_CD : in->tilt_deg != 0u ? 100 * (int32_t)in->tilt_deg : SF1_TILT_CD), /* 3.7.0: a limit run has its own; 3.8.0: a dial */
                          SF1_TICKS);
     bool starting = s->phase == SF_PHASE_STARTING;
     bool held = held_start(s, in);
     bool no_floor = wheel_free(s, in);
 
     int32_t fly = max32(abs32(in->fly_a), abs32(in->fly_b));
-    bool fly_fast = in_a_row(&s->n_fly_fast, fly >= SF3_FAST, SF3_FAST_TICKS);
-    bool fly_high = in_a_row(&s->n_fly_high, fly >= SF3_HIGH, SF3_HIGH_TICKS);
-    if (fly >= SF3_LONG) { s->n_fly_long++; }
+    /* 3.8.0 (the owner, F29): "LIMIT RUNS only ...: the reaction wheels' stop at 150 at once and 135 for half a second"; and the dial that moves all three (10 or 20) */
+    const int32_t fly_more = in->fly_more & 0x7F, fly_limit = (in->fly_more & 0x80) != 0;
+    bool fly_fast = in_a_row(&s->n_fly_fast, fly >= (fly_limit ? SF3_LIMIT_FAST : SF3_FAST + fly_more), SF3_FAST_TICKS);
+    bool fly_high = in_a_row(&s->n_fly_high, fly >= (fly_limit ? SF3_LIMIT_HIGH : SF3_HIGH + fly_more), SF3_HIGH_TICKS);
+    if (fly >= SF3_LONG + fly_more) { s->n_fly_long++; }
     else if (s->n_fly_long > 0u) { s->n_fly_long--; }
     bool fly_long = s->n_fly_long >= SF3_LONG_TICKS;
     bool fly_cmd = in_a_row(&s->n_fly_cmd,
@@ -283,7 +285,7 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
     int32_t drive = abs32(in->drive);
     bool drive_fast = in_a_row(&s->n_drive_fast, drive > (in->limit_run ? SF5_LIMIT_FAST : SF5_FAST), SF5_FAST_TICKS); /* 3.7.0: a limit run has its own */
     bool drive_high = in_a_row(&s->n_drive_high, drive > (in->limit_run ? SF5_LIMIT_HIGH : SF5_HIGH), SF5_HIGH_TICKS);
-    bool drive_cmd = in_a_row(&s->n_drive_cmd, abs32(in->cmd_drive) >= (in->cmd_drive_max > 0 ? in->cmd_drive_max : DRIVE_CMD_MAX), SF5_CMD_TICKS);
+    bool drive_cmd = in_a_row(&s->n_drive_cmd, abs32(in->cmd_drive) >= (in->cmd_drive_max > 0 ? in->cmd_drive_max : DRIVE_CMD_MAX), in->cmd_tens != 0u ? 10u * in->cmd_tens : SF5_CMD_TICKS); /* (3.8.0: a limit run under set 9, and the dial) */
     bool in_vain = drive_in_vain(s, in);
 
     bool battery = in_a_row(&s->n_battery, in->battery_mv < SF2_STOP_MV, SF2_TICKS);

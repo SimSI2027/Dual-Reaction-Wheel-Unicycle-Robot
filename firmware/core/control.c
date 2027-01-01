@@ -267,8 +267,8 @@ static bool ride_knows(void); /* set 5, once it has learned its own lean (ride_l
 static float arc8, arc_pays;          /* counts a tick: what an arc under set 8 may plan now; units/s2 of A + B its heading costs, eased (positive: the wheels pay for the turn) */
 static float drive_top(void)
 {
-    if (set_eight() && control_arcs() && variant_drive() == DRIVE_VARIANTS - 1) { return LEAN_ARC_TOP; }
-    return ride_knows() && !ride_arced && !control_arcs() && variant_drive() == DRIVE_VARIANTS - 1 ? RIDE_SPRINT : DRIVE_TOP[variant_drive()];
+    if (set_eight() && control_arcs() && variant_drive() == DRIVE_VARIANTS - 1) { return dialled(DIAL_ARC_TOP, LEAN_ARC_TOP); }
+    return ride_knows() && !ride_arced && !control_arcs() && variant_drive() == DRIVE_VARIANTS - 1 ? dialled(DIAL_SPRINT, RIDE_SPRINT) : DRIVE_TOP[variant_drive()];
 }
 #ifndef ANS_RESERVE
 #define ANS_RESERVE       14.0f       /* counts a tick */
@@ -1309,6 +1309,35 @@ static float arc_lean_most(void) { return limit_run.roll != 0u ? (float)limit_ru
 #define ROOM_DOWN_LEAST   10.0f       /* counts a tick per s: a brake is never gentler than this (a wall may be ahead) */
 #endif
 static float plan_cmd = (float)DRIVE_CMD_MAX; /* PWM: the most a plan counts on (a limit run: DRIVE_CMD_CATCH) */
+/* 3.8.0 (F29), set 9: LEAN BY THE SPEED THAT IS LEFT. The owner: "with the motor's true top (0.73 to 0.79 m/s) and the battery's voltage: deep where it is slow, less
+   where it is fast, never asked for what the motor cannot catch. Goal: 15 degrees from 0.25 m/s." FLOWN, flight 12: to come back from a lean the wheel must run ahead
+   of the body, 2.5 counts a tick for each degree (ROOM_PER_FALL x ROOM_W), and there is only the speed the motor has left. Set 8 counted that room from a top of
+   DRIVE_SPEED_PER_PWM x strength x the command: 70 counts a tick (0.93 m/s) at 7,000 for a drive of strength 1, and the strength it learns rolling at half the command
+   read 0.6 to 1.1 on that flight. The drive held 51 to 53 at 6,000 and 55 to 59 at 7,000 (0.68 to 0.79 m/s): its battery, 24 V standing, read 21 to 23.4 V under
+   full load, and the speed follows the voltage. Set 9 counts the top so:
+   - by the strength as it learns it (on flight 12 that promised 56 at 7,000 in the middle, and 42 to 77 from minute to minute),
+   - and no more than TOP_PER_VOLT for each V under load, what this drive held on that flight: the battery at rest is what it reads while the drive's command is
+     small (rest_volts); under a command it is TOP_SAG x command / 7,200 lower;
+   - and no more than it has shown: a wheel that no longer gains with the command at its end for RIDE_FULL ticks is at its top (top_seen, until power-off).
+     (Simulated with the flown top: the robots whose motor is a fifth weaker than this one ran their first sprint at 6,000 for a second, knew nothing of it in the
+     next, and swung there until they fell.)
+   What the plan does with the room is set 8's (CT-54: a start gains speed only as the lean fits below the top, a brake begins only as hard as the wheel can run
+   ahead), so the lean is deep where the wheel is slow and comes off as it gets fast. */
+#define TOP_SAG           2.5f        /* V at the drive's full command */
+#define TOP_PER_VOLT      2.64f       /* counts a tick per V under load, at 7,000 (57 at 21.6 V) */
+#define LEAN_NINE         12.0f       /* deg: what set 9 plans front to back outside a limit run (the owner, F28: "planned lean may go to 12 degrees sideways and 12 front to back") */
+#define LEAN_OPENS        25.0f       /* counts a tick per s of planned change of speed (3 deg of lean) from which on the command has all of DRIVE_CMD_CATCH (the owner, F29:
+                                         "Everywhere: the command up to 7,000 while the plan leans, not only while the body falls") */
+#define TOP_SEEN_LEAST    0.006f      /* counts a tick per PWM: 38 at 7,000 */
+#define TOP_SEEN_MORE     1.03f
+static float rest_volts = 24.0f, top_seen = 1.0f;
+static __attribute__((noinline)) float top9(float cmd) /* counts a tick the wheel holds at this command, today */
+{
+    const float volts = rest_volts - TOP_SAG * (1.0f / 7200.0f) * cmd;
+    return (cmd - ANS_FRICTION) * fminf(top_seen, fminf(DRIVE_SPEED_PER_PWM * c.strength, TOP_PER_VOLT * (1.0f / 6400.0f) * volts));
+}
+static bool limit_plans(void);
+static float lean_cmd9(void) { return limit_plans() ? (float)DRIVE_CMD_FULL : (float)DRIVE_CMD_CATCH; } /* the command a lean may count on under set 9 (the owner, F29: 7,200 in a limit run) */
 static void limit_run_ends(void)
 {
     memset(&limit_run, 0, sizeof limit_run);
@@ -1328,6 +1357,7 @@ static void limit_run_fades(void)
     limit_run.fades = LIMIT_FADES;
     limit_run.tip_side = side;
 }
+static bool limit_plans(void) { return limit_run.on && limit_run.fades == 0u; }
 static void limit_run_step(const control_in_t *in, const settings_t *set, bool stick)
 {
     if (!limit_run.on) { return; }
@@ -1343,7 +1373,8 @@ static float ride_down(void)
 {
     if (!set_eight()) { return RIDE_DOWN / fmaxf(1.0f, ride.leans); }
     const float share = go.on ? fminf(1.0f, fmaxf(LEAN_SHARE_LEAST, go.far / LEAN_FULL_FAR)) : 1.0f;
-    return lean_plan * alg_acc_per_lean() * share / fmaxf(1.0f, ride.leans);
+    const float leans = limit_run.pitch != 0u ? lean_plan : dialled(DIAL_LEAN, set_nine() ? LEAN_NINE : LEAN_PLAN); /* (3.8.0: set 9's own, and the dial) */
+    return leans * alg_acc_per_lean() * share / fmaxf(1.0f, ride.leans);
 }
 #ifndef RIDE_FULL
 #define RIDE_FULL         20u         /* ticks */
@@ -1376,7 +1407,7 @@ static __attribute__((noinline)) float ride_way(float speed) /* counts a plan at
            (control.c, CT-54: can); it gets harder as the wheel slows, a = k (V - v), until it is the plan's own. Until 3.6.0 the way was counted as if the brake were
            the plan's own from the start: set 7 stood 4 cm past its goal, and a set that cruises faster 8 (simulated). With h the room at the start and x = down / (k h):
            the time until the brake is whole is ln(x) / k, and the way meanwhile V t - (down / k - h) / k. (ln by 2 z (1 + z2 / 3), z = (x - 1) / (x + 1): within 3 % to x = 8.) */
-        const float top = ROOM_V * c.strength, room = fmaxf(ROOM_DOWN_LEAST / ROOM_RATE, top - fast);
+        const float top = set_nine() ? top9(lean_cmd9()) : ROOM_V * c.strength, room = fmaxf(ROOM_DOWN_LEAST / ROOM_RATE, top - fast);
         if (ROOM_RATE * room < down) {
             const float x = fminf(8.0f, down / (ROOM_RATE * room)), z = (x - 1.0f) / (x + 1.0f), t = 2.0f * z * (1.0f + z * z * (1.0f / 3.0f)) / ROOM_RATE;
             const float then = fmaxf(0.0f, top - down / ROOM_RATE);
@@ -1505,7 +1536,7 @@ static void control_go_ends(void) { go.on = false; }
    The owner: "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18, back to normal at power-off." Command 6C DD VV. Each row: the
    least and the most a dial takes; 0 is "as built", and so is every dial after switch-on, in the link's hold and after 6C FF FF. */
 uint8_t dial[DIALS];
-static const uint8_t DIAL_RANGE[DIALS][2] = {{2u, 60u}, {4u, 40u}, {10u, 20u}, {60u, 70u}, {10u, 20u}, {90u, 115u}, {1u, 7u}, {38u, 50u}, {46u, 60u}, {12u, 30u}, {20u, 40u}, {8u, 16u},
+static const uint8_t DIAL_RANGE[DIALS][2] = {{2u, 60u}, {4u, 40u}, {10u, 20u}, {60u, 70u}, {10u, 20u}, {90u, 115u}, {1u, 7u}, {8u, 50u}, {46u, 60u}, {12u, 30u}, {20u, 40u}, {8u, 16u},
                                              {20u, 200u}, {4u, 100u}, {4u, 100u}, {4u, 100u}};
 /* The fence (the owner, F29: "It went down the stairs although it knew it was outside. The landing is told once a flight; before the edge the robot brakes, stands and
    comes home; if it is outside it moves only inwards. Count in how unsure its place and heading are, and make the fence tighter after a hit or a fall. It holds without
@@ -1606,13 +1637,23 @@ static __attribute__((noinline)) void fence_step(view_t *v)
 
 static void dials_built(void) { memset(dial, 0, DIAL_AHEAD); }
 uint8_t control_dial_is(uint8_t which) { return which < DIALS ? dial[which] : 0u; } /* (for the tests: not in the chip's program) */
+/* What the stops go by in this tick (sf_sample_t; the rules themselves stay in sf_run.c). The owner, F29: "LIMIT RUNS only, told and ended as in 3.7.0: ... the stop
+   for a drive at its limit after 200 ticks instead of 100; the reaction wheels' stop at 150 at once and 135 for half a second": under set 9, as long as SF-1 is wide
+   there. The lean's dial: SF-1 front to back follows 4 deg behind it, from its 15 up to 20. */
+void control_stops(uint8_t out[3])
+{
+    const bool nine = limit_run.on && set_nine();
+    out[0] = dial[DIAL_CMD_TICKS] != 0u ? dial[DIAL_CMD_TICKS] : nine ? 20u : 0u;
+    out[1] = (uint8_t)(dial[DIAL_WHEELS] | (nine ? 0x80u : 0u));
+    out[2] = dial[DIAL_LEAN] > 11u ? (uint8_t)(dial[DIAL_LEAN] + 4u) : 0u;
+}
 
 bool control_dial(uint8_t which, uint8_t value)
 {
     if (which == 0xFFu && value == 0xFFu) {
         dials_built();
     } else if (which >= DIALS || (value != 0u && (value < DIAL_RANGE[which][0] || value > DIAL_RANGE[which][1])) || (value == 0u && which > DIAL_AHEAD)
-               || (which == DIAL_WHEELS && value == 15u)) {
+               || (which == DIAL_WHEELS && value % 10u != 0u)) {
         return false;
     } else {
         if (which >= DIAL_AHEAD && dial[which] != value) { fence.tight = 0u; } /* another landing: what was learnt of the old one is not held against it */
@@ -1720,6 +1761,7 @@ void control_init(void)
     memset(&ride, 0, sizeof ride);
     ride.leans = RIDE_LEANS_FIRST;
     c.kick = 1.0f;
+    rest_volts = 24.0f; top_seen = 1.0f; /* 3.8.0 */
     c.strength = c.tyre = 1.0f;
     c.seen_speed = c.seen_given = 0.0f;
     memset(&learnt, 0, sizeof learnt);
@@ -2118,7 +2160,18 @@ static bool lost_stops;
 #define ROOM_CALMS        0.1f        /* the share of a tick's need that is taken (the rate's noise is 5 deg/s) */
 static struct { float need; int32_t limit; } catches = {0.0f, DRIVE_CMD_MAX};
 int32_t control_drive_limit(void) { return catches.limit; }
-static float room_top(void) { return DRIVE_SPEED_PER_PWM * c.strength * ((float)DRIVE_CMD_CATCH - ANS_FRICTION) - ROOM_DV; }
+#ifndef TOP_KEEPS9
+#define TOP_KEEPS9        12.0f       /* counts a tick: what a limit run's plan under set 9 keeps below the top. The top is where the wheel ends, not where it gets to in time: out
+                                         of a lean of 18 deg the command stood at 7,200 and the wheel was 5 below its top still when the body fell back (simulated with the flown
+                                         top: keeping 0, 11 of 23 robots whole out of the deepest rung from 0.5 m/s and 13.7 deg leant in the middle; keeping 10 to 15, 19 to
+                                         20 whole and 16 deg; keeping 20, less lean again. The brake itself keeps nothing there: with 8 kept, 44 of 48 whole for 40 from 0.25 m/s, and 13 deg for 15) */
+#endif
+static __attribute__((noinline)) float room_top(void)
+{
+    /* 3.8.0, set 9: by the true top; a limit run keeps nothing back for a catch beside its own lean's way out ("falls are the purpose there"); the dial DIAL_KEEPS */
+    if (set_nine()) { return top9(lean_cmd9()) - (limit_plans() ? TOP_KEEPS9 : (ROOM_W * (dial[DIAL_KEEPS] != 0u ? (float)dial[DIAL_KEEPS] - 1.0f : ROOM_LEAN) + ROOM_TIPS) * ROOM_PER_FALL); }
+    return DRIVE_SPEED_PER_PWM * c.strength * ((float)DRIVE_CMD_CATCH - ANS_FRICTION) - ROOM_DV;
+}
 
 #ifdef FW_PEEK /* only in the simulation (algorithm/room.py): what the plan was about in the last tick */
 static float peek[12];
@@ -2126,6 +2179,9 @@ void control_peek(float *out);
 void control_peek(float *out) { memcpy(out, peek, sizeof peek); }
 #endif
 
+#ifdef FW_SIM_DEBUG
+float control_arcs_seen[8];
+#endif
 static float other_goal(const view_t *v, float goal, float *up)
 {
     const uint8_t dv = variant.drive;
@@ -2144,7 +2200,8 @@ static float other_goal(const view_t *v, float goal, float *up)
            the motor's lag costs more (algorithm/live/edge.py: 14 counts free catch 3 deg on the weakest of 12 robots, 7.9 on the fitted one). So the plan keeps
            ANS_RESERVE below the fastest this robot's motor can turn (learned as it rolls: c.strength) and below SF-5. */
         if (set_rides()) {
-            const float fast = fminf((float)SF5_HIGH, DRIVE_SPEED_PER_PWM * c.strength * ((float)DRIVE_CMD_MAX - ANS_FRICTION));
+            const float cruise = dial[DIAL_PLAN_CMD] != 0u ? 100.0f * (float)dial[DIAL_PLAN_CMD] : (float)DRIVE_CMD_MAX; /* (3.8.0: the dial; set 9: by the true top) */
+            const float fast = fminf((float)SF5_HIGH, set_nine() ? top9(cruise) : DRIVE_SPEED_PER_PWM * c.strength * (cruise - ANS_FRICTION));
             top = fminf(top, fmaxf(SPEED_TOP, fast - (!c.bold ? ANS_RESERVE_OLD : ride_knows() ? RIDE_RESERVE : ANS_RESERVE)));
             if (set_seven() && c.bold) { top = fminf(top, fmaxf(SPEED_TOP, room_top())); } /* 3.6.0 (CT-54) */
             if (!(set_eight() && control_arcs())) { /* (3.7.0, set 8: not in an arc, where the speed is what spares the wheels) */
@@ -2156,6 +2213,9 @@ static float other_goal(const view_t *v, float goal, float *up)
         c.works += WORKS_EASES * DT * (fabsf(c.drive) - c.works);
         const float beyond = fmaxf(fmaxf(0.0f, fabsf(v->drive_calm) - (fminf(top, drive_top()) + (set_rides() ? ANS_AHEAD : 1.0f))), (c.works - WORKS_FROM) / WORKS_COUNT);
         goal = (v->joy.drive_target > 0 ? 1.0f : -1.0f) * fmaxf(DR_SLOW, DR_SLOW + (top - DR_SLOW) * may - GOVERN * beyond);
+#ifdef FW_SIM_DEBUG
+        control_arcs_seen[0] = top; control_arcs_seen[1] = may; control_arcs_seen[2] = beyond; control_arcs_seen[3] = arc8; control_arcs_seen[4] = arc_pays; control_arcs_seen[5] = room_top(); control_arcs_seen[6] = goal;
+#endif
         *up = DRIVE_UP[dv];
         if (turn_readies()) { goal = 0.0f; } /* the reaction wheels are let down first */
     }
@@ -2696,11 +2756,14 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
        before SF-5 ends the run for a command at its end (0.5 s; simulated: robots with a motor 13 to 17 % weaker stopped so in their second leg) */
     c.full = fabsf(c.drive) >= RIDE_CMD_FULL * limit ? (uint8_t)(c.full < 250u ? c.full + 1u : c.full) : (uint8_t)(c.full > 2u ? c.full - 2u : 0u);
     const float eased = c.full > RIDE_FULL ? fmaxf(RIDE_FULL_LEAST, 1.0f - (float)(c.full - RIDE_FULL) / RIDE_FULL_SPAN) : 1.0f;
+    if (c.full > RIDE_FULL && fabsf(c.calm_faster) < 0.05f && fabsf(v->drive_calm) > 20.0f && !c.bumped && c.touch == 0u) { /* 3.8.0: see top9() */
+        top_seen = fminf(top_seen, fmaxf(TOP_SEEN_LEAST, TOP_SEEN_MORE * fabsf(v->drive_calm) / (fabsf(c.drive) - ANS_FRICTION)));
+    }
     if (rides && c.speed != 0.0f && goal * c.speed <= 0.0f) { /* (a goal that is only lower, by the governor, the arc or the wheels' room, is come down to as ever: SPRINT_DOWN) */
         /* 3.6.0 (CT-54), set 7: ... and a brake begins only as hard as the wheel can run ahead for it: a x (1 + w tau) / w counts a tick, below what the motor reaches at
            DRIVE_CMD_MAX, and after what a body that still falls forward needs. It gets harder as the wheel slows down. */
         const float can = !set_seven() ? ride_down() * eased
-                        : fminf(ride_down(), fmaxf(ROOM_DOWN_LEAST, (DRIVE_SPEED_PER_PWM * c.strength * (plan_cmd - ANS_FRICTION) - fabsf(v->drive_calm) - catches.need) * ROOM_RATE)); /* (plan_cmd: DRIVE_CMD_MAX, but in a limit run; in 3.6.0's order, so that set 7 is the same to the bit) */
+                        : fminf(ride_down(), fmaxf(ROOM_DOWN_LEAST, ((set_nine() ? top9(lean_cmd9()) : DRIVE_SPEED_PER_PWM * c.strength * (plan_cmd - ANS_FRICTION)) - fabsf(v->drive_calm) - catches.need) * ROOM_RATE)); /* (plan_cmd: DRIVE_CMD_MAX, but in a limit run; in 3.6.0's order, so that set 7 is the same to the bit) */
         c.plan_acc = towards(c.plan_acc, clampf(RIDE_NEAR * (goal - c.speed), can), RIDE_JERK * DT);
     } else if (set_rides() && go.on && go.braked && !c.bold && !c.bumped && !c.stepping && !lost_stops && v->running && c.speed != 0.0f && goal * c.speed <= 0.0f) {
         /* ... and a hard brake in which the guard gave the robot to the old law goes on at RIDE_DOWN_OLD: at SPRINT_DOWN the leg ended 20 to 58 cm long (simulated) */
@@ -2737,9 +2800,13 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
            plan's speed, as acceleration (kv / tau). Until 3.6.0 the gain of speed was taken back by the command as it was (`room`) and by the wheel as it ran (`fits`):
            both are the law's own answers to the body, so a body that swung took the plan's lean with it, and plan, lean and wheel swung together at 1.7 Hz, growing
            (simulated with a start that leans 9 deg: the 3 robots of 48 whose motor is 15 % weaker ended so). Set 8's plan does not look at them. */
-        const float cmd8 = fmaxf(0.0f, (LEAN_CMD * ROOM_V * c.strength - fabsf(c.speed)) * (1.0f / LEAN_TAU));
+        const float cmd8 = fmaxf(0.0f, ((set_nine() ? LEAN_CMD * top9(lean_cmd9()) : LEAN_CMD * ROOM_V * c.strength) - fabsf(c.speed)) * (1.0f / LEAN_TAU));
         const float cap = fminf(fits, (set_eight() ? fminf(ans_most, cmd8) : ans_most * room) * fminf(1.0f, fmaxf(0.0f, 1.0f - behind / RIDE_AHEAD_SPAN)));
         if (goal * c.speed > 0.0f && way * c.plan_acc > cap) { c.plan_acc = towards(acc_was, way * cap, RIDE_WAIT_JERK * DT); }
+        /* 3.8.0, set 9: ... and the room below the top is no wish but the edge: a lean that is on it comes off as fast as the speed comes up (a' = -ROOM_RATE x a: at
+           15 deg, 450 counts a tick per s2), and RIDE_WAIT_JERK is a third of that. (Simulated with the motor's true top: out of a hard stop at 18 deg the plan was at
+           12 deg still when its speed had room for 5, the command stood at its end and the body fell back, as on flight 12.) */
+        if (set_nine() && goal * c.speed > 0.0f && way * c.plan_acc > fits) { c.plan_acc = way * fmaxf(fits, way * acc_was - RIDE_JERK * DT); }
     } else if (goal * c.speed > 0.0f && c.plan_acc * c.speed > 0.0f && fabsf(c.speed) - fabsf(v->drive_calm) > fmaxf(PLAN_AHEAD_LEAST, PLAN_AHEAD * fabsf(c.speed))) {
         c.plan_acc *= PLAN_WAITS;
     }
@@ -2800,7 +2867,10 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         catches.need += ROOM_CALMS * (fmaxf(0.0f, way * falls) * ROOM_PER_FALL - catches.need);
         open = 0.001f * (float)in->sup->authority_permille * ((float)DRIVE_CMD_MAX + fminf((float)(DRIVE_CMD_CATCH - DRIVE_CMD_MAX), ROOM_OPENS * fmaxf(0.0f, fabsf(falls) * ROOM_PER_FALL - ROOM_FROM)));
     }
-    if (limit_run.on && set_eight()) { open = 0.001f * (float)in->sup->authority_permille * (float)DRIVE_CMD_CATCH; } /* 3.7.0: a limit run plans with all of it */
+    if (set_nine()) { /* 3.8.0: ... and while the plan leans (LEAN_OPENS) */
+        open = fmaxf(open, 0.001f * (float)in->sup->authority_permille * ((float)DRIVE_CMD_MAX + (float)(DRIVE_CMD_CATCH - DRIVE_CMD_MAX) * fminf(1.0f, fabsf(c.acc_led) * (1.0f / LEAN_OPENS))));
+    }
+    if (limit_run.on && set_eight()) { open = 0.001f * (float)in->sup->authority_permille * (float)(set_nine() ? DRIVE_CMD_FULL : DRIVE_CMD_CATCH); } /* 3.7.0: a limit run plans with all of it (3.8.0, set 9: 7,200) */
     catches.limit = set_seven() ? (int32_t)open : DRIVE_CMD_MAX;
     /* Standing, every reference is zero. Driving, the lean and the command that go with the speed. */
     const float steady = c.speed / DRIVE_SPEED_PER_PWM;
@@ -2831,7 +2901,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     /* Both only for a wall that was felt as one. A wheel that was merely behind its plan has nothing in front of it that answers the body: held back like
        this, 1 simulated robot of 192 fell forward on the open floor, 0.6 s after a "wall" that was none. */
     if (c.hard && c.bumped && c.retreat > RETREAT_COUNTS - WALL_CLEAR && c.wall * lean < WALL_LEANS && c.wall * (u + steady) > WALL_PUSH) { u = c.wall * WALL_PUSH - steady; }
-    if (c.hard && c.touch > 0u) { u = clampf(u, WALL_CATCH); } /* 2.5.0: the catch after a touch, see WALL_CATCH (more for a deep lean was tried: 8 of 16 instead of 12; F13 again, with his hands: 178 approaches of 192 good instead of 182) */
+    if (c.hard && c.touch > 0u) { u = clampf(u, dial[DIAL_WALL] != 0u ? 100.0f * (float)dial[DIAL_WALL] : WALL_CATCH); } /* 2.5.0: the catch after a touch, see WALL_CATCH (more for a deep lean was tried: 8 of 16 instead of 12; F13 again, with his hands: 178 approaches of 192 good instead of 182) */
     c.torque += DRIVE_LAG * (c.pitch_past[2] - c.torque);
     const float push = u + steady, dir = push > 0.0f ? 1.0f : -1.0f;
     if (v->drive != 0.0f) { c.moved = v->drive > 0.0f ? 1.0f : -1.0f; c.moved_age = 0; }
@@ -3078,6 +3148,7 @@ void control_step(const control_in_t *in, control_out_t *out)
         v.in_hand = in->sup->held_stage == SF_STAGE_IN_HAND;
         place_step(&v);
         fence_step(&v);
+        if (in->battery_mv > 15000u && fabsf(c.drive) < 1500.0f) { rest_volts += 0.01f * (0.001f * (float)in->battery_mv + TOP_SAG * (1.0f / 7200.0f) * fabsf(c.drive) - rest_volts); } /* 3.8.0: see top9() */
         v.busy = c.bumped || c.rock_on || c.speed != 0.0f || c.stepping;
         v.retreats = c.bumped && c.retreat > 0.0f;
         float had_turned, had_left;
@@ -3122,11 +3193,12 @@ void control_step(const control_in_t *in, control_out_t *out)
                the body has (control_turn.c). */
             const float circle = 57.29578f * fw_atan2(ARC_LEAN * v.drive_calm * turn_arc_rate(), 1.0f);
             c.arc_lean = towards(c.arc_lean, clampf(circle, arc_lean_most()), ARC_LEANS * DT);
-            if (!turn_arc_goes()) { arc8 = fminf(LEAN_ARC_TOP, fmaxf(ARC_TOP, fabsf(v.drive_calm))); } /* it begins at the speed it rolls at: a plan that stepped down to 31 braked at 8 deg as the arc began */
+            const float arc_top = dialled(DIAL_ARC_TOP, LEAN_ARC_TOP), arc_up = dialled(DIAL_ARC_UP, LEAN_ARC_UP); /* (3.8.0: the dials) */
+            if (!turn_arc_goes()) { arc8 = fminf(arc_top, fmaxf(ARC_TOP, fabsf(v.drive_calm))); } /* it begins at the speed it rolls at: a plan that stepped down to 31 braked at 8 deg as the arc began */
             else {
-                const float asks = limit_run.roll != 0u ? LEAN_ARC_UP : clampf(LEAN_ARC_GAIN * arc_pays, LEAN_ARC_UP);
-                const float gets = fabsf(circle) > arc_lean_most() ? -2.0f * LEAN_ARC_UP : fabsf(circle) > arc_lean_most() - LEAN_ARC_ROOM ? fminf(asks, 0.0f) : asks;
-                arc8 = fminf(LEAN_ARC_TOP, fmaxf(LEAN_ARC_LEAST, arc8 + gets * DT));
+                const float asks = limit_run.roll != 0u ? arc_up : clampf(LEAN_ARC_GAIN * arc_pays, arc_up);
+                const float gets = fabsf(circle) > arc_lean_most() ? -2.0f * arc_up : fabsf(circle) > arc_lean_most() - LEAN_ARC_ROOM ? fminf(asks, 0.0f) : asks;
+                arc8 = fminf(arc_top, fmaxf(LEAN_ARC_LEAST, arc8 + gets * DT));
             }
             c.curve_lean = clampf(c.curve_lean + ARC_FOLLOWS * DT * (ARC_FOLLOW * c.leans + (1.0f - ARC_FOLLOW) * c.arc_lean - c.curve_lean), arc_lean_most() + 2.0f);
         } else if (turn_curve_rate() != 0.0f) { /* a curve that is asked for by the stick: the rider's lean, by the rate the body does turn at and the rate that is planned */

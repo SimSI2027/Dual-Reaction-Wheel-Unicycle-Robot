@@ -108,3 +108,77 @@ So one swing out of the hands locked the robot to the old law for a minute, and 
 and that set 8's minute kept from sprinting at all. In `lean.py` (48 robots, the leg, the hard stop, the long lean, standing) sets 8 and 9 do not differ: no
 fall, the guard took the robot back 5 times each. A first version that let a robot sprint before its proof was whole lost the one robot in 48 that rocks
 under the algorithm; hence the third point.
+
+## 3. Lean by the speed that is left (set 9, CT-54 (c)), and the approvals for a limit run
+
+The owner: "LEAN BY THE SPEED THAT IS LEFT, with the motor's true top (0.73 to 0.79 m/s) and the battery's voltage: deep where it is slow, less where it is
+fast, never asked for what the motor cannot catch. Goal: 15 degrees from 0.25 m/s."
+
+**The true top, FLOWN** (flight 12's fast data, every stretch with the command at its end and the wheel no longer gaining): 51 to 53.5 counts a tick at
+6,000 (0.68 to 0.71 m/s) and 55 to 59 at 7,000 (0.73 to 0.79 m/s). The law's own measure of the drive ("strength") read 0.6 to 1.1 in the same flight: it
+promised 42 to 77 counts a tick at 7,000, from one minute to the next. And the model every simulation flew so far holds 64 and 75 there: **all earlier
+simulations had a motor a quarter too fast at its top**, which is where a lean ends.
+
+**The simulated world has a battery now** (`LIVE_BATTERY=1`; `bench.py`: 24.1 V at rest, 2.5 V lower at the drive's full command, and a drive that loses
+16 % of its speed there beside that): the robot in the middle holds 51 and 57 counts a tick, the others 46 to 66 at 7,000. Without the switch the world is
+3.7.0's, so that `same.py` and every older number stay comparable. What follows is flown with it.
+
+**Set 9 counts with the top the wheel really has** (`top9`), the least of three:
+
+- what the strength promises, as before;
+- **2.64 counts a tick for each V under load** at 7,000: the battery at rest is what the firmware reads while the drive's command is small, and under a
+  command it is 2.5 V x command / 7,200 lower (so a battery at 22.6 V plans 7 % less than one at 24.1 V);
+- **what the wheel has shown**: a wheel that gains nothing with the command at its end for 0.1 s is at its top, and the plan remembers it until power-off.
+
+The stopping way, the brake's first hardness, the speed a plan comes up with and the cruise all count with it. **Outside a limit run set 9 plans 12° front
+to back** (set 8: 10.5°; the owner's approval of F28), a dial moves it from 8 to 16° with the robot's own stop 4° behind it, up to 20°. **The command has
+7,000 while the plan leans** (the owner: "Everywhere: the command up to 7,000 while the plan leans, not only while the body falls"): all of it from 3° of
+planned lean on. And a lean that is at the edge of the room comes off as fast as the speed comes up: set 8 took it back at a third of that rate, and out of
+a hard stop the plan still leant 12° when its speed had room for 5°.
+
+**In a limit run under set 9** (told and ended as in 3.7.0, as long as the lean stop is wide there): the command up to **7,200**, the stop for a drive at
+its limit after **200 ticks**, the reaction wheels' stop at **150 at once and 135 for half a second**. The plan keeps 12 counts a tick below the top there
+(nothing kept: 11 of 23 robots whole out of the deepest rung and 13.7° leant; 10 to 15 kept: 19 to 20 whole and 16°). Decided, the owner asleep:
+
+- **7,200 is the whole period: the output high without a gap.** The board's own bound was 7,000; it is 7,200 now, and the core gives more than 7,000 only
+  in a limit run under set 9, for a second at most. Whether this driver holds a duty of 100 % for a second is not measured: flight 13's first rung finds it.
+- **SF-3's third clause, 110 for a second, is as it was in a limit run.** The owner named two numbers. A wheel between 120 and 134 for more than a second
+  still ends the run there; if the catch's rungs end so, the number to ask him for is 125.
+- The dial of the wheels' stops takes 10 or 20 only.
+
+**SIMULATED** (`LIVE_BATTERY=1 python algorithm/live/ladder.py 48`: a rung as flight 13 flies it: the lean told standing, 2 s forward at the rung's speed,
+then ordered back; 48 robots, two judges, 4,800 flights). Told 18°: whole of 48, and how far the robots leant in the middle:
+
+| From | Set 8 | Set 9 |
+|---|---|---|
+| 0 (the start itself) | 43 and 42 whole, 6.8° and 6.9° | 47 and 44 whole, **8.3° and 8.5°** |
+| 0.15 m/s | 30 and 31 whole, 11.3° and 10.7° | 43 and 42 whole, **12.0° and 11.7°** |
+| **0.25 m/s** | 15 and 18 whole, 15.9° and 14.5° | 39 and 40 whole, **15.5° and 15.0°** |
+| 0.35 m/s | 10 and 11 whole (the others fell back) | 36 and 35 whole, **16.2°** |
+| 0.5 m/s | 10 and 11 whole | 33 and 33 whole, **16.3° and 16.2°** |
+
+**The goal, 15° from 0.25 m/s: reached by the robot in the middle, not by nine in ten.** Told 12°, 45 of 48 are whole from 0.25 m/s and lean 11.7°; told
+18°, 39 to 40 are whole. The robots that break are the ones whose motor is weakest under the fastest body, and a rung in a limit run keeps nothing back for
+them: falls are the purpose there. **From 0 the lean is 8°, and that is the room, not the plan:** what speeds up at 15° is at its top after 0.3 s, and the
+lean must be gone by then; a start whose lean comes on two and three times as fast leant the same (tried). From a speed the lean is deeper because a brake
+has the whole way down to gain it.
+
+**In ordinary runs** (`lean.py 48`, `gentle.py 96`, `fence.py 48`, the same world):
+
+| | Set 8 | Set 9 |
+|---|---|---|
+| The hard stop from 0.45 m/s | leans 10.0°, stands after 0.72 s, rolls on 24 cm | **12.2°, 0.55 s, 20 cm** |
+| The long lean back to 0.45 m/s | 9.2° | **12.0°** |
+| Fell, of 384 (`lean.py`) | 21, and 18 ended otherwise | 25, and 7 ended otherwise |
+| Fell, of 576 (`gentle.py`) | 134 | **70** |
+| The fence, twelve ways out | | as in section 1: 0 outside but askew by 8° |
+
+Set 8 falls twice as often in `gentle.py`'s sprints as it did without the battery: it plans with a top the motor does not have. Most of `lean.py`'s falls
+under either set are two robots of 48 (the most play in the belt, the fastest body) that swing in their first sprint until they fall; set 8's minute kept
+one of them from sprinting at all.
+
+**Room.** With the fence, the dials and this part the firmware had 96 B left of its slot. `control.c` is built small now, as every file but the algorithm
+and the arithmetic already was: 3,228 B shorter (108,808 B of 112,128), and the longest tick 0.08 ms longer: 2.89 ms under set 9 in the tick in which an
+arc is ordered at speed, 2.40 ms standing (`budget.py`; the limit is 2.9 ms of the 5).
+
+**Sets 0, 1 and 8 are 3.7.0's, tick for tick** (`same.py`: 72 runs, 472,158 ticks, every one the same).
