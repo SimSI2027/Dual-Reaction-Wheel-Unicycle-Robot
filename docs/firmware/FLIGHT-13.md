@@ -13,7 +13,7 @@ everything. Predictions first."
 
 Everything in this section is **SIMULATED** (the firmware's own C code on 32 simulated robots a block, two floors, each block from a fresh start with the
 landing told: `LIVE_BATTERY=1 python algorithm/live/day13.py 16`). "Counts" is the owner's rule: the robot was whole at the block's end **and** leant at least
-four fifths of what was told, or turned nine tenths of what was asked. No robot was outside the true landing in any of 1,000 flights.
+four fifths of what was told, or turned nine tenths of what was asked. No robot was outside the true landing in any of 1,000 flights. The two blocks "two circles as one" were added last and flown 64 times.
 
 | Question | Block | Reached (middle) | Whole | Counts |
 |---|---|---|---|---|
@@ -24,6 +24,7 @@ four fifths of what was told, or turned nine tenths of what was asked. No robot 
 | Lean from 0.5 m/s | told 16° / 20° | 15.5° / 17.0° | 24 / 20 | 23 / 15 |
 | Circle to the left | told 8° / 10° / 12° / 14° | 8.4° / 10.3° / 12.3° / 14.1° | 31 / 31 / 31 / 28 | 27 / 26 / 26 / 21 |
 | Circle to the right | told 8° / 10° / 12° / 14° | 8.2° / 10.1° / 12.0° / 14.0° | 31 / 30 / 24 / 15 | 30 / 26 / 19 / 10 |
+| Two circles as one | 720° ordered, to the left / to the right | 246° / 294° | 32 / 32 | 1 / 1: **the fence ends them** (32 and 31 of 32) |
 | Circles on end | ten ordered | 565 to 600° (1.6 rounds) | 32 | 0: **the fence ends every one** |
 | The catch (wheel stop 150 / 135) | tips of 6° / 8° / 10° | wheels to 106 / 118 / 125 | 30 / 22 / 11 | 28 / 17 / 7 |
 | Spins on the spot | a full turn each way, laws 1, 2, 3 | both turns, wheels to 100 | 32 each | 32 each (30, 30 and 25 s) |
@@ -39,7 +40,7 @@ What this says before the flight:
 - **Ten circles on end do not fit this landing.** Set 9 flies rounds as half rounds at speed with a straight at a crawl after each (the tyre's pull pays the
   reaction wheels back there): a track 1.4 m long and 0.3 m wide. After one and a half rounds the fence, which counts 0.45 % of all that was turned as doubt
   of the heading, no longer has the track inside: it ends the figure, and the robot comes home. Without a fence 12 to 14 of 16 flew three rounds and
-  [24 of 48 ten](F29-LOG.md#5-ten-spins-set-9-ct-66). So flight 13 answers "how many on end" with the fence's number, and the log says which stop ended it.
+  [24 of 48 ten](F29-LOG.md#5-ten-spins-set-9-ct-66). So flight 13 answers "how many on end" with the fence's number, and the log says which stop ended it. Two circles as one arc are flown as rounds too, and the fence ends them after 250 to 290°.
 - **The fence will speak** ("The fence.") at the end of some circles (4 to 12 of 32: a circle ends at speed towards home) and in about half of the slaloms.
   That is the fence doing its work, not a fault; a figure it ends is not flown again.
 - **A first drive that has not yet read its own lean sprints at 0.21 m/s** (1 robot in about 12): run A's first legs are there for that.

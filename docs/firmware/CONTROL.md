@@ -15,6 +15,24 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.8.0: the fence, and set 9 (F29)
+
+**Built, not flown** ([F29's log](F29-LOG.md), [flight 13's plan](FLIGHT-13.md), [CT-63 to CT-66](../firmware-spec/03-control.md), [the algorithm's chapter](../ALGORITHM.md#380-the-fence-lean-by-the-speed-that-is-left-circles-that-lean-rounds-set-9-f29-not-flown)).
+Everything here is SIMULATED, on the worlds with the battery and the motor's flown top.
+
+- **The fence** (`fence_step` in `core/control.c`; every set). The landing is told by four dials; there is a fence once all four were told. Every tick: where would the wheel
+  stand if it braked now, with 5 cm, the heading's doubt (4° as set down, more with time and with every degree turned, 20° at most), 3 % of the way and 8 cm for every hit and 5
+  for every fall counted in? Beyond: what is under way ends, the robot brakes, stands and comes home; outside it moves only inwards. An arc that goes round is judged as a circle,
+  every 60° of what it has left; a full circle gets slow in itself before it is ended. 18 ways out, 32 robots each, two floors, sets 8 and 9: none outside.
+- **Set 9** is the set after switch-on; `67 01 08` is 3.7.0 tick for tick. It has no gentle minute (a strike is forgiven after 4 s); plans its lean by what the motor's true top
+  leaves above the speed it rolls at (`top9`: the drive's strength, the battery under load, what the wheel has shown), with 7,000 while the plan leans; makes the lean a limit
+  run's arc is told by a tighter circle that gets faster; lets turn orders in a drive wait (eight); and flies an arc of two rounds or more as half rounds with straights at a crawl.
+- **Rules as dials** (`control_dial`; `6C DD VV`): twelve numbers within bounds, RAM only, taken standing.
+- **In a limit run under set 9**: the command up to 7,200, the stop for a drive at its limit after 200 ticks, the reaction wheels' stop at 150 at once and 135 for 0.5 s.
+- **20 kHz** (`hal`, HW-5): a command counts half as much again up to 512 and less and less more beyond it, nothing more from 6,000 on, so that a small command pushes as it does at 10 kHz. Proved on the host only.
+- **Not reached**: a quiet stand (a wheel above 50 for 9.7 % of the standing time, flown on flight 12; nothing changed); ten circles on end on the owner's landing (the fence
+  ends the rounds after 1.6); circles to the right as good as to the left.
+
 ## 3.7.0: lean as the way to move (F28)
 
 3.6.0 with fewer sets and one new one, **8, the set after switch-on** ([CT-57 to CT-62](../firmware-spec/03-control.md), [PR-33 to PR-36](../firmware-spec/02-protocol.md), [SF-1](../firmware-spec/04-safety.md)): set 7 with a plan

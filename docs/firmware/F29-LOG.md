@@ -302,8 +302,8 @@ a world: 15 to 19 % and 1 to 2 %, under set 8 and set 9 alike.
 back at 3 counts a tick (4 cm/s), then at −900 while it creeps forward, and so on, every 6 to 12 s. That is stick and slip: the belt with its tension wheel
 lets go only at 500 to 670 (10 kHz) or 900 to 1,000 (20 kHz). It is what "jagged standing" was, it is why the let-down waits, and it is one source of the
 slow sway: A − B swings by 6 units every 2.8 s with the roll (0.14° either way) on top of a drift that follows the creeping. **Not mended in 3.8.0**: a law
-for the belt's friction would be new behaviour for every second of standing, and the model has no such belt; flight 13 measures it (run D, standing for 40 s
-at each rate, and the same after the mend below).
+for the belt's friction would be new behaviour for every second of standing, and the model has no such belt; flight 13 measures it (run A, standing for 40 s
+at each rate in two blocks of 20 s, with the mend below).
 
 **Tried and not kept.** The let-down at half its speed at least while a wheel is near 50 (set 9): no gain in the measure (15.6 to 18 % either way), and it
 turns the body. Turning law 3 (260 °/s) does what no let-down can: a full turn costs 175 units from top to bottom for 290, takes 7 s with its wind-up and
@@ -318,7 +318,7 @@ took 2,112 for 1,920 (190 more: at speed the current flows on, and the differenc
 and standing the command's spread was 804 for 517. A dead zone half as wide again is a law half as weak around zero. **3.8.0**: at 20 kHz the hardware
 layer counts a command half as much again up to 512 and adds less and less beyond it (190 at 1,920), nothing from 6,000 on, so that the approved 7,000 and
 7,200 are exactly those; at 10 kHz (`6B 00 0A`) nothing changes, and the law, the black box and the stops see the command as before. 44 bytes. It is
-proved on the host only (`test_hal`); the simulated robot has no bridge. Flight 13's run D stands and drives at 20, 10, 10 and 20 kHz and says whether 20
+proved on the host only (`test_hal`); the simulated robot has no bridge. Flight 13's run A stands and drives at 20, 10, 10 and 20 kHz and says whether 20
 now stands as 10 does; if not, `6B 00 0A` is the way back in mid-flight.
 
 **Room.** 110,612 B of 112,128.
