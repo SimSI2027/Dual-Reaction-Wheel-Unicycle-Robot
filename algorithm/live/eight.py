@@ -1,11 +1,11 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-# Copyright (c) 2026 SimSI2027 and the DRW-Unicycle contributors
 """The endless eight (3.9.0, set 10, CT-69), simulated: how many laps on end, inside the landing.
 
     LIVE_BATTERY=1 python algorithm/live/eight.py [robots] [--world play11,play10] [--radius 15] [--ahead 8] [--seconds 150] [--limit 0] [--askew 4] [--show]
 
 Each robot is set down at the rear centre, up to --askew deg askew, with a sensor that warms and a scale that is a little off (as whole.py has them), is told
-the landing, drives --ahead quarter turns forward, turns half round on the spot to the right (that winds the reaction wheels the way the first circle unwinds
+the landing, drives --ahead quarter turns forward, turns --wind deg on the spot to the right (that winds the reaction wheels the way the first circle unwinds
 them), and is ordered what the app orders for the figure: the radius, a drive by distance, and three full circles one after the other, left, right, left. From
 there the firmware flies it. After --seconds the app says "come home", if the figure has not ended by itself before.
 
@@ -34,7 +34,7 @@ def one(task) -> dict:
     import whole
     from bench import C, Flight
 
-    library, world, number, radius, ahead, seconds, limit, askew, hold = task
+    library, world, number, radius, ahead, seconds, limit, askew, hold, wind = task
     me = whole.robot_of(number, askew, 1)
     f = Flight(library, world, number)
     f.lib.live_warm.argtypes = [bench.ctypes.c_double] * 5
@@ -66,7 +66,7 @@ def one(task) -> dict:
 
     s16 = whole.S
     f.order(GO, s16(ahead)); until(16384, 20); run(1.0)
-    f.order(TURN, s16(-1800)); until(32, 20); run(1.5)
+    f.order(TURN, s16(-10 * wind)); until(32, 20); run(1.5)
     if limit:
         f.order(LIMIT, 0x0200 | limit); run(0.4)
     f.order(LAB, 0x0200 | radius); run(0.4)
@@ -96,10 +96,10 @@ def one(task) -> dict:
     notes = figure[:, C["note"]].astype(int)
     if f.over:
         ended = f"fell or was stopped (reason {int(log[-1, C['reason']])})"
+    elif (notes == NOTE_SPENT).any() and ended != "told to stop" and not (notes[: int(np.argmax(notes == NOTE_SPENT))] == NOTE_FENCE).any():
+        ended = "its wheels spent"       # (the fence may speak after that, as the figure's last arc rolls out: that is not what ended it)
     elif (notes == NOTE_FENCE).any():
         ended = "the fence"
-    elif (notes == NOTE_SPENT).any() and ended != "told to stop":
-        ended = "its wheels spent"
     x, y = log[:, C["x"]], log[:, C["y"]]
     ab = figure[:, C["a"]] + figure[:, C["b"]]
     wheel = np.abs(figure[:, [C["a"], C["b"]]]).max() if len(figure) else 0.0
@@ -114,14 +114,14 @@ def one(task) -> dict:
             "over": 100.0 * float(fence.beyond(x, y, me["askew"][0]).max()), "fell": bool(f.over), "askew": me["askew"][0]}
 
 
-def measure(worlds, robots, radius=15, ahead=8, seconds=150.0, limit=0, askew=4.0, hold=10, first=7000, say=print, show=False) -> list[dict]:
+def measure(worlds, robots, radius=15, ahead=6, seconds=150.0, limit=0, askew=4.0, hold=10, first=7000, say=print, show=False, wind=180) -> list[dict]:
     import build
     from workers import Pool
 
     library = str(build.build("live"))
     with Pool() as pool:
-        rows = pool.map(one, [(library, w, first + i, radius, ahead, seconds, limit, askew, hold) for w in worlds for i in range(robots)], chunksize=1)
-    say(f"SIMULATED. The endless eight, set {hold}: radius {radius} cm, begun {ahead * 5.2:.0f} cm ahead of home after a half turn, {seconds:.0f} s at most"
+        rows = pool.map(one, [(library, w, first + i, radius, ahead, seconds, limit, askew, hold, wind) for w in worlds for i in range(robots)], chunksize=1)
+    say(f"SIMULATED. The endless eight, set {hold}: radius {radius} cm, begun {ahead * 5.2:.0f} cm ahead of home after a turn of {wind} deg to the right on the spot, {seconds:.0f} s at most"
         + (f", in a limit run that tells {limit} deg" if limit else "") + f"; {robots} robots a world ({', '.join(worlds)}), set down up to {askew:g} deg askew")
     for w in worlds:
         part = [r for r in rows if r["world"] == w]
@@ -148,14 +148,15 @@ def main() -> int:
     ap.add_argument("robots", nargs="?", type=int, default=16)
     ap.add_argument("--world", default="play11,play10")
     ap.add_argument("--radius", type=int, default=15)
-    ap.add_argument("--ahead", type=int, default=8)
+    ap.add_argument("--ahead", type=int, default=6)
+    ap.add_argument("--wind", type=int, default=180, help="deg turned to the right on the spot before the figure: it winds the reaction wheels")
     ap.add_argument("--seconds", type=float, default=150.0)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--askew", type=float, default=4.0)
     ap.add_argument("--set", type=int, default=10, dest="hold")
     ap.add_argument("--show", action="store_true")
     args = ap.parse_args()
-    measure(args.world.split(","), args.robots, args.radius, args.ahead, args.seconds, args.limit, args.askew, args.hold, show=args.show)
+    measure(args.world.split(","), args.robots, args.radius, args.ahead, args.seconds, args.limit, args.askew, args.hold, show=args.show, wind=args.wind)
     return 0
 
 

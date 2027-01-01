@@ -1703,10 +1703,12 @@ static __attribute__((noinline)) void fence_step(view_t *v)
         /* 3.9.0, set 10 (CT-69): the endless eight is judged as the whole figure, the disc round its crossing that its circles and their tails stay in: where that
            reaches beyond the fence the figure ends, and the robot, which is inside it, brakes, stands and comes home. (Judged circle by circle and as a drive
            straight on in between, the tails ended it: 39 cm of stopping way where it faces the side, simulated.) */
-        int32_t most = fence_over((int32_t)(ex + reach), (int32_t)ey);
-        int32_t there = fence_over((int32_t)(ex - reach), (int32_t)ey); most = there > most ? there : most;
-        there = fence_over((int32_t)(ex + reach), (int32_t)(ey + reach)); most = there > most ? there : most;
-        there = fence_over((int32_t)(ex + reach), (int32_t)(ey - reach)); most = there > most ? there : most;
+        static const float ROUND_X[8] = {1.0f, 0.7071f, 0.0f, -0.7071f, -1.0f, -0.7071f, 0.0f, 0.7071f}, ROUND_Y[8] = {0.0f, 0.7071f, 1.0f, 0.7071f, 0.0f, -0.7071f, -1.0f, -0.7071f};
+        int32_t most = -1000000;
+        for (uint8_t i = 0u; i < 8u; i++) { /* eight points of its rim, and a twelfth more for what lies between them */
+            const int32_t there = fence_over((int32_t)(ex + 1.08f * reach * ROUND_X[i]), (int32_t)(ey + 1.08f * reach * ROUND_Y[i]));
+            most = there > most ? there : most;
+        }
         acts = most > 0 && most > now;
         fence.slows = 0u;
     } else if (round) {

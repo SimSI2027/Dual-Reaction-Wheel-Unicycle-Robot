@@ -32,7 +32,8 @@ import bench
 import fence
 from bench import C, Flight
 
-GO, TURN, HOME, LAB, LIMIT, DIAL, LAW, EIGHT = 0x65, 0x10, 0x64, 0x67, 0x69, 0x6C, 0x63, 0x6D
+GO, TURN, HOME, LAB, LIMIT, DIAL, LAW = 0x65, 0x10, 0x64, 0x67, 0x69, 0x6C, 0x63
+NOTE_EIGHT = 36
 S = lambda v: v & 0xFFFF
 TURNS, DRIVES = 32, 16384
 KEY_START, KEY_STOP = bytes([0x79, 0x62, 1, 0x0A, 0x0D]), bytes([0x79, 0x62, 2, 0x0A, 0x0D])
@@ -97,7 +98,7 @@ def one(task) -> list[dict]:
         f.lib.live_hold(0)
         logs = [f.run(600)]
         believed0, true0 = f.lib.sim_heading(), float(logs[0][-1, C["yaw"]])
-        row = {"world": world, "hold": hold, "run": r, "number": number, "fences": 0, "false": 0, "over": -9.0, "fell": 0, "blocks": 0, "stops": 0, "askew": me["askew"][r], "why": []}
+        row = {"world": world, "hold": hold, "run": r, "number": number, "fences": 0, "false": 0, "over": -9.0, "fell": 0, "blocks": 0, "stops": 0, "askew": me["askew"][r], "why": [], "eights": 0, "laps": 0}
 
         def run(s: float) -> None:
             logs.append(f.run(round(s / bench.DT)))  # noqa: B023
@@ -145,7 +146,16 @@ def one(task) -> list[dict]:
                 elif kind == "set":
                     f.order(LAB, 0x0100 | step[1]); run(0.4)
                 elif kind == "eight":
-                    f.order(EIGHT, step[1] << 8 | step[2]); until(DRIVES, step[3])
+                    # the endless eight (CT-69), by frames the app has: a drive by distance and three full circles, the first to the side step[1]
+                    f.order(GO, S(40)); run(0.1)
+                    for way in (step[1], -step[1], step[1]):
+                        f.order(TURN, S(3600 * way)); run(0.1)
+                    row["eights"] += 1
+                    for _ in range(round(step[2] / 0.1)):
+                        run(0.1)
+                        last = logs[-1][-1]
+                        if f.over or (not int(last[C["flags"]]) & TURNS and abs(float(last[C["v"]])) < 1.0):
+                            break
                 elif kind == "order":
                     f.order(step[1], step[2]); run(step[3])
                 elif kind == "roll":
@@ -190,6 +200,7 @@ def one(task) -> list[dict]:
             row["false"] += false
             row["said"].append((next((n for at, n in marks if at > i), "?"), false, round(i * bench.DT), round(100 * float(x[i])), round(100 * float(y[i])), round(100 * float(over[i]))))
         row["over"] = float(over.max())
+        row["laps"] = int(((log[:, C["note"]] == NOTE_EIGHT) & (np.roll(log[:, C["note"]], 1) != NOTE_EIGHT)).sum())
         row["seconds"] = len(log) * bench.DT
         row["heading"] = float((f.lib.sim_heading() - believed0) - (log[-1, C["yaw"]] - true0))
         row["turned"] = float(np.abs(np.diff(log[:, C["yaw"]])).sum())
@@ -220,6 +231,8 @@ def measure(worlds, sets, robots, runs=2, askew=4.0, which="old", seconds=720.0,
             for q in x:
                 for name, reason in q["why"]:
                     why[(name, reason)] = why.get((name, reason), 0) + 1
+            if any(q["eights"] for q in x):
+                say(f"          the endless eight: {sum(q['eights'] for q in x)} flown, {sum(q['laps'] for q in x)} laps in all, {sum(q['laps'] for q in x) / max(1, sum(q['eights'] for q in x)):.1f} a figure")
             if why:
                 say("          ended by a fall or a stop: " + ", ".join(f"{n} (reason {c}) x{k}" for (n, c), k in sorted(why.items(), key=lambda kv: -kv[1])[:6]))
             where = {}

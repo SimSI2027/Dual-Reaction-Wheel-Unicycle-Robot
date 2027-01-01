@@ -933,7 +933,8 @@ void turn_told(control_told_t *out)
    THE LEAN. It is told (as a limit run tells it: the circle gets faster, and tighter, until it leans so): EIGHT_LEAN_LEAST in the first lap, half a degree more each
    lap, up to 12 deg, or to what a limit run told (69 02 VV). The body says no when a reaction wheel came within EIGHT_WHEEL of its stop in the lap, or the lean it
    reached stayed EIGHT_SHORT behind what was told: then the lean goes back a degree and stays.
-   When the eight ends by itself (its laps are flown, its wheels cut a circle short) the drive it is part of ends there too: it brakes and stands (control.c). */
+   When the eight ends by itself (its laps are flown, the purse has no room for the next circle, its wheels cut a circle short) the drive it is part of ends
+   there too: it brakes and stands (control.c). */
 #define EIGHT_LAPS       40u
 #define EIGHT_HOMES_FROM 170.0f    /* deg a circle has turned before it homes on the crossing */
 #define EIGHT_NEAR       900.0f    /* counts (6 cm): nearer to the crossing than this the line to it says nothing: the circle ends by the angle it had left */
@@ -951,9 +952,11 @@ void turn_told(control_told_t *out)
 #define EIGHT_LEAN_MOST  12.0f     /* deg, with no limit run */
 #define EIGHT_WHEEL      66.0f     /* units: a wheel beyond this in a lap, and the body says no (the rules cut an arc at 84) */
 #define EIGHT_SHORT      2.5f      /* deg */
+#define EIGHT_ROOM       138.0f    /* units of A + B: so far a circle may take the purse (two wheels at 69, and what A - B holds of them) */
 #define EIGHT_TIGHT      38.0f     /* counts a tick (0.5 m/s): a lean that the radius asked would need more speed than this for is flown tighter (15 cm: from 10 deg on) */
 static struct {
     bool on, endless, no, over; /* over: it ended by itself, and the drive has not been told yet */
+    bool stops;                 /* ... and it still brakes: the fence judges it by the figure's place until it stands */
     bool tails;                 /* the circle under way still rolls straight on, for its tail */
     uint8_t laps, crossings, kind, more; /* kind: of the circle under way; more: the kind that winds A + B up */
     float way;                  /* the first circle's, +1 or -1 */
@@ -988,7 +991,7 @@ static void eight_forget(void) { memset(&eight, 0, sizeof eight); }
 /* The eight's place, for the fence (control.c): its crossing, counts from home, and how far from it the figure reaches. False: no eight. */
 bool turn_eight_disc(float *x, float *y, float *reach)
 {
-    if (!eight.on) { return false; }
+    if (!eight.on && !eight.stops) { return false; }
     *x = eight.at[0]; *y = eight.at[1];
     *reach = 2.1f * turn_arc_radius() + EIGHT_TAIL + fabsf(eight.tail) + 450.0f;
     return true;
@@ -1012,13 +1015,23 @@ static float eight_next(const view_t *v, float deg)
 {
     if (!set_ten() || !eight.endless || fabsf(deg) < 359.0f) { return deg; }
     const float sign = deg > 0.0f ? 1.0f : -1.0f;
-    if (t.arc_cut) { eight_ends(); eight.over = true; t.queued = 0u; return 0.0f; } /* its wheels cut the circle short: the figure is broken, and ends */
+    if (t.arc_cut) { eight_ends(); eight.over = eight.stops = true; t.queued = 0u; return 0.0f; } /* its wheels cut the circle short: the figure is broken, and ends */
     if (!eight.on) { eight_begins(v, -sign); }
     const uint8_t kind = sign * eight.way < 0.0f ? 0u : 1u; /* 0: a circle of the first kind has ended */
     const float before = eight.purse;
     eight.spent[kind] = v->common - before;
     eight.purse = v->common;
     if (eight.crossings < 250u) { eight.crossings++; }
+    { /* The purse is at its ends at the crossings. Where the circle to come would take it beyond EIGHT_ROOM (what the last of its kind took, or as much as
+         this one), the figure ends here, upright at its crossing, and not in the middle of a circle that its wheels cut short (simulated: cut so, a wheel ran
+         to 97 in the middle and 106 at most, where the stop is 110). */
+        const float next = v->common + (eight.crossings >= 2u ? eight.spent[1u - kind] : -eight.spent[kind]);
+        if (fabsf(next) > EIGHT_ROOM || fabsf(v->common) > EIGHT_ROOM) {
+            eight_ends(); eight.over = eight.stops = true; t.queued = 0u;
+            t.note = NOTE_EIGHT; t.note_a = -(100.0f * (float)eight.laps + 2.0f * eight.lean);
+            return 0.0f;
+        }
+    }
     if (kind == 1u) { /* a lap is over */
         const float leant = eight.ticks != 0u ? eight.leant / (float)eight.ticks : 0.0f, middle = 0.5f * (before + v->common);
         /* left against right: by where the middle of the swing is, and by how far it moved in this lap */
@@ -1309,12 +1322,13 @@ static float bleed(const view_t *v)
 
 static void requests(const view_t *v)
 {
+    if (eight.stops && (fabsf(v->drive_calm) < 2.0f || t.arc != 0.0f || t.by_angle)) { eight.stops = false; }
     if (eight.on) { /* 3.9.0, set 10: what a lap of the endless eight is judged by */
         const float fastest = 0.5f * (fabsf(v->common) + fabsf(v->opposed));
         eight.wheel = fmaxf(eight.wheel, fastest);
         eight.leant += fabsf(v->lean);
         if (eight.ticks < 60000u) { eight.ticks++; }
-        if (t.arc == 0.0f && t.queued == 0u && !t.ask) { eight_ends(); eight.over = true; }
+        if (t.arc == 0.0f && t.queued == 0u && !t.ask) { eight_ends(); eight.over = eight.stops = true; }
     } else if (eight.endless && t.arc == 0.0f && t.queued == 0u && !t.ask) { eight.endless = false; }
     else if (eight.endless && t.arc != 0.0f && t.arc_goes) { eight_begins(v, t.arc > 0.0f ? 1.0f : -1.0f); } /* the first circle, as the third is asked: it too ends by the crossing */
     if (t.drops) { /* 3.3.0 */
