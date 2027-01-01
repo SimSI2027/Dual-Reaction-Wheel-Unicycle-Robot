@@ -136,6 +136,8 @@ def twin(rng, ticks: int) -> tuple[int, int]:
     skipped = len(chip.usb_out)
     for k in range(ticks):
         rx = scenario.joystick(None) if k % 100 == 0 else b""
+        if k == 60:
+            rx = scenario.command(0x6B, 10)   # 3.8.0 (HW-5): at 20 kHz the pins get half as much again of a small command; at 10 kHz what the core says, and that is compared (F30: as test_target.py does)
         if k > 1000:
             rx = (stream(rng, False) if rng.random() < 0.25 else rx)[:32]
         sent += len(rx)
@@ -288,7 +290,7 @@ def page_bounds() -> list:
     found = [(int(lo), int(hi)) for lo, hi in re.findall(r"\{(\d+), (\d+), \d+\}", text)]
     assert len(found) == 17
     pages = [found[k:k + 5] for k in (0, 5, 10)]
-    return [*pages, [(0, 600), (-200, 400), (200, 299), (0, 30), (0, 31)]]
+    return [*pages, [(0, 600), (-200, 400), (200, 399), (0, 30), (0, 31)]]   # (the third is the version: 2.0.0 to 3.9.9; it said 299 until F30, and every 3.x failed here)
 
 
 def main() -> int:

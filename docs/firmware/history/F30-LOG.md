@@ -130,12 +130,14 @@ chip, the target tests in full, the app, flight 14's plan.
 6. **The tick: 2.5 ms not reached** (2.73 for set 9, 2.86 for set 10 in the eight, whose homing and whose disc under the fence cost 0.13 ms).
 7. **The bench session must look**: whether the owner's write tool takes a whole-chip file of 177,192 bytes (it was 149,236) and the new loader; the first
    start after the write is on trial and there is no other program to fall back to.
-8. **No host test of its own for the eight's code**; the app's simulated robot flies one lap of it. `fuzz.py` was not run. The nightly campaign is still red.
+8. **No host test of its own for the eight's code**; the app's simulated robot flies one lap of it; the proof's part 4 asks that it tells its laps and ends itself. The nightly campaign is still red for its old reasons.
    **On the emulated chip** (the linked program, `firmware/tests/target/`): `test_target.py` 136 checks, one fails as it did with 3.8.0 (the sensor's clock takes
    2.89 us a bit where the test wants 2.5 to 2.8: slower, never faster); `test_rules.py` had not run since 3.2.0 (two variables of one name stopped it before
    its first case): mended, and 25 faults of 25 are answered by the rule meant. **One of them is later under set 10: lifted, with a drive that can just not
    reach SF-5's speed, the motors go off after 0.9 to 3.6 s (24 robots; two after more than 3 s), under set 9 after 0.9 to 2.6 s**; with a whole drive after
    0.1 to 2.5 s under either. Silk does it: the wheel no longer drives back to a mark it left, so it runs in vain less hard. Every one is switched off, no stop
-   was changed; the test's bound for that case is 800 ticks (was 600). For the owner to overrule.
+   was changed; the test's bound for that case is 800 ticks (was 600). For the owner to overrule. `fuzz.py` had two expectations older than 3.0.0 and 3.8.0
+   (a version below 3.0.0; the PC's twin without the drive's 20 kHz): mended, and 12 jobs of 12 pass: random bytes to the linked firmware and to the one-slot
+   loader, and the chip's program equal to the PC's build tick for tick through 54,000 of them (so building for speed changed no sum).
 9. What F29 left and F30 did not take up: a robot set down 8° askew (6 of 16 leave by 16 cm); circles to the right; the lean from standing; the first drive
    that sprints at 0.21 m/s; the app's "a rung counts only if it leant".
