@@ -122,7 +122,7 @@ def one(task) -> list[dict]:
 
         k, flown, marks = 0, 0.0, []
         laws = None
-        while flown < seconds:
+        while flown < seconds and not (which == "14" and k >= len(order[r % len(order)])):   # flight 14's runs are lists flown once, as the app flies them
             name = order[r % len(order)][k % len(order[r % len(order)])]
             k += 1
             turns, drives, steps = blocks[name]

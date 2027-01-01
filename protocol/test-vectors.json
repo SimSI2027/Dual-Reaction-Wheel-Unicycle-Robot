@@ -949,6 +949,7 @@
           { "name": "hold_set_7", "hex": "79 78 67 01 07 D3 0A 0D", "argument": 263 },
           { "name": "hold_set_8", "hex": "79 78 67 01 08 FE 0A 0D", "argument": 264 },
           { "name": "hold_set_9", "hex": "79 78 67 01 09 F9 0A 0D", "argument": 265 },
+          { "name": "hold_set_10", "hex": "79 78 67 01 0A F0 0A 0D", "argument": 266 },
           { "name": "arc_radius_0", "hex": "79 78 67 02 00 F9 0A 0D", "argument": 512 },
           { "name": "arc_radius_60", "hex": "79 78 67 02 3C 4D 0A 0D", "argument": 572 },
           { "name": "arc_radius_45", "hex": "79 78 67 02 2D 3A 0A 0D", "argument": 557 },
@@ -1025,7 +1026,7 @@
         "forbidden": [
           { "why": "gyro scale of -128 to the left (command 66)", "hex": "79 78 66 80 00 0E 0A 0D" },
           { "why": "the lab's program 5 (command 67)", "hex": "79 78 67 00 05 C8 0A 0D" },
-          { "why": "the hold's set 10", "hex": "79 78 67 01 0A F0 0A 0D" },
+          { "why": "the hold's set 11", "hex": "79 78 67 01 0B F7 0A 0D" },
           { "why": "an arc of 11 cm", "hex": "79 78 67 02 0B C8 0A 0D" },
           { "why": "an arc of 25 cm, which is not on the ladder", "hex": "79 78 67 02 19 B6 0A 0D" },
           { "why": "command 67 with a fourth kind", "hex": "79 78 67 03 00 EC 0A 0D" },

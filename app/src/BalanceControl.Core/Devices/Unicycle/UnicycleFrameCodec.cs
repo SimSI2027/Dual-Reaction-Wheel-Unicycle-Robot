@@ -134,7 +134,7 @@ public static class UnicycleFrameCodec
     public const int LabPrograms = 4;
 
     /// <summary>The sets of the standing wheel's hold that the firmware has (CT-40).</summary>
-    public const int HoldSets = 10;
+    public const int HoldSets = 11;
 
     /// <summary>The limit run's bounds (firmware-spec PR-33), as the firmware holds them: the planned lean front to back and into an arc in degrees, a tip on the spot in tenths.</summary>
     public const int LimitPitchLeast = 8;

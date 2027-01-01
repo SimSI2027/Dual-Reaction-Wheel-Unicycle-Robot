@@ -256,12 +256,12 @@ public sealed class OpenFirmwareTests
         {
             byte[] body = [0x67, (byte)(argument >> 8), (byte)argument];
             byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
-            var allowed = (argument >> 8, argument & 0xFF) is (0, <= 4) or (1, <= 9) or (2, 0 or 12 or 15 or 20 or 30 or 45 or 60); // (3.8.0: the hold's set 9)
+            var allowed = (argument >> 8, argument & 0xFF) is (0, <= 4) or (1, <= 10) or (2, 0 or 12 or 15 or 20 or 30 or 45 or 60); // (3.8.0: the hold's set 9; 3.9.0: set 10)
             Assert.Equal(allowed, Uni.ForbiddenReason(frame) is null);
             lab += allowed ? 1 : 0;
         }
 
-        Assert.Equal(22, lab);
+        Assert.Equal(23, lab);
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Distance(0)));
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Distance(41)));
     }

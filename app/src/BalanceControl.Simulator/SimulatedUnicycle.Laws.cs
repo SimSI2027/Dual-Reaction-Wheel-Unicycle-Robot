@@ -61,7 +61,7 @@ public sealed partial class SimulatedUnicycle
     private bool HasAlgorithm => _version >= UnicycleFirmware.FirstWithAlgorithm;
 
     /// <summary>The sets of the standing wheel's hold this firmware has: seven until 3.1.2, four in 3.2.0, five from 3.3.0 on.</summary>
-    private int HoldSetsHere => _version >= UnicycleFirmware.FirstWithFence ? 10 : _version >= UnicycleFirmware.FirstWithLean ? 9 : _version >= UnicycleFirmware.FirstWithRoom ? 8 : _version >= UnicycleFirmware.FirstWithArcLaw ? 7 : _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : 7;
+    private int HoldSetsHere => _version >= UnicycleFirmware.FirstWithSilk ? 11 : _version >= UnicycleFirmware.FirstWithFence ? 10 : _version >= UnicycleFirmware.FirstWithLean ? 9 : _version >= UnicycleFirmware.FirstWithRoom ? 8 : _version >= UnicycleFirmware.FirstWithArcLaw ? 7 : _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : 7;
 
     private double _lab; // seconds the lab still takes; 0: none is under way
     private double _labWhole; // ... and took when it began
@@ -84,6 +84,8 @@ public sealed partial class SimulatedUnicycle
     private int _arcCm; // the radius asked for; 0: the turning law's own
     private bool _arcWhole = true; // the last arc went round whole: a tighter radius may be taken
     private double _arcLeft; // degrees of an arc still to go round, positive = left
+    private int _eightAsked; // 3.9.0: full circles asked in turn while this drive rolls (3: the endless eight; 4: its second circle)
+    private int _eightWay; // ... and the side of the first
 
     /// <summary>The lab is under way (command 67 00 PP, 3.1.0).</summary>
     public bool IsInLab
@@ -370,7 +372,7 @@ public sealed partial class SimulatedUnicycle
         if (!_refused)
         {
             _goWay = Math.Sign(quarters); // it may still roll the other way: then it turns round first
-            (_going, _goLeft, _gone, _goLine, _goX, _goY, _arcLeft) = (1, quarters * UnicycleFrameCodec.MetresPerQuarter, 0, _heading, _x, _y, 0);
+            (_going, _goLeft, _gone, _goLine, _goX, _goY, _arcLeft, _eightAsked) = (1, quarters * UnicycleFrameCodec.MetresPerQuarter, 0, _heading, _x, _y, 0, 0);
         }
     }
 
@@ -403,6 +405,21 @@ public sealed partial class SimulatedUnicycle
             if (Math.Abs(_arcLeft) < 0.01)
             {
                 (_arcLeft, _arcWhole) = (0, true);
+                if (_eightAsked >= 3)
+                {
+                    // 3.9.0, set 10: three full circles asked in turn are the endless eight. This robot flies one lap of it (a circle each way) and says so; the
+                    // figure ends the drive it is part of.
+                    _eightAsked = _eightAsked == 3 ? 4 : 0;
+                    if (_eightAsked == 4)
+                    {
+                        _arcLeft = -Math.Sign(_eightWay) * 360.0;
+                    }
+                    else
+                    {
+                        _goLeft = 0;
+                        TellLocked(FastNoteFrame.Eight, -(100 + 9));
+                    }
+                }
             }
         }
         else

@@ -481,7 +481,7 @@ public sealed partial class SafetyController
 
     /// <summary>The sets of the standing wheel's hold the firmware read in this connection has: seven from 3.5.0 on (6: arcs under the law), six in 3.4.0 (5: it rides), five from 3.3.0 on (4: the algorithm that always answers), four in 3.2.0 (0 and 1 the old law, 2 and 3 the algorithm), seven before.</summary>
     private int HoldSetsLocked => _firmware is not { Version: >= UnicycleFirmware.FirstWithAlgorithm and var version } ? 7
-        : version >= UnicycleFirmware.FirstWithLean ? UnicycleFrameCodec.HoldSets : version >= UnicycleFirmware.FirstWithRoom ? 8 : version >= UnicycleFirmware.FirstWithArcLaw ? 7 : version >= UnicycleFirmware.FirstThatRides ? 6 : version >= UnicycleFirmware.FirstThatAnswers ? 5 : 4;
+        : version >= UnicycleFirmware.FirstWithSilk ? UnicycleFrameCodec.HoldSets : version >= UnicycleFirmware.FirstWithLean ? 10 : version >= UnicycleFirmware.FirstWithRoom ? 8 : version >= UnicycleFirmware.FirstWithArcLaw ? 7 : version >= UnicycleFirmware.FirstThatRides ? 6 : version >= UnicycleFirmware.FirstThatAnswers ? 5 : 4;
 
     /// <summary>3.7.0 has the sets 0, 1, 5, 7 and 8: a pattern made for an older firmware that asks for one of the others gets its nearest that stays.</summary>
     private int SetLocked(int set) => _firmware is { Version: var version } ? UnicycleFirmware.SetFor(version, set) : set;

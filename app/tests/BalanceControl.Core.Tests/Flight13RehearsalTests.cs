@@ -21,11 +21,12 @@ public sealed class Flight13RehearsalTests(ITestOutputHelper output)
     public void The_day_is_the_lean_circles_the_rest_and_the_free_ride()
     {
         Assert.Equal(380, Version);
-        Assert.Same(TestPattern.Flight13Day, TestPattern.FlightDay);
+        Assert.Same(TestPattern.Flight14Day, TestPattern.FlightDay); // (F30: flight 14's runs are the day now; flight 13's stay in the list)
         Assert.Equal(["Flight 13: run A, the drive and the lean", "Flight 13: run B, circles", "Flight 13: run C, the catch, spins and dials", "Flight 13: run D, the free ride"],
-            TestPattern.FlightDay.Select(p => p.Name));
+            TestPattern.Flight13Day.Select(p => p.Name));
         Assert.All(TestPattern.Flight13Day, p => Assert.True(p.FirstVersion == Version && p.RunLimit == TestPattern.LongRunLimit && p.HasBlocks));
-        Assert.All(TestPattern.FlightDayAgain, p => Assert.Same(TestPattern.Flight13FreeRide, p));
+        Assert.All(TestPattern.FlightFrom(TestPattern.Flight13Day[0].Name).Again, p => Assert.Same(TestPattern.Flight13FreeRide, p));
+        Assert.Equal(TestPattern.Flight13Day, TestPattern.FlightFrom(TestPattern.Flight13Day[0].Name).List);
 
         // Every block tells the landing, 315 cm ahead, 45 behind, 60 to either side, and then "every rule as built"; a block under set 9 only.
         foreach (var run in TestPattern.Flight13Day)

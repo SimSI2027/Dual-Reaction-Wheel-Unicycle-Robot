@@ -394,7 +394,20 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 _fast = 0;
                 break;
             case 0x10 when HasLab && _going == 1 && _goLeft > 0 && _stick == 510 && (_laws >> 4) != 0 && (_laws & 15) != 0:
-                (_refused, _arcLeft) = (false, _arcLeft + ((short)argument / 10.0)); // 3.1.0: a turn asked for while it rolls is an arc, and arcs add up
+                if (_version >= UnicycleFirmware.FirstWithSilk && _holdSet >= 10 && Math.Abs((short)argument) == 3600
+                    && (_eightAsked == 0 ? _arcLeft == 0 : _eightAsked < 3 && Math.Sign((short)argument) == (_eightAsked == 1 ? -_eightWay : _eightWay)))
+                {
+                    // 3.9.0, set 10: full circles asked in turn. The first goes round; the second waits; the third says "on and on" (Laws.cs).
+                    _refused = false;
+                    if (_eightAsked++ == 0)
+                    {
+                        (_eightWay, _arcLeft) = (Math.Sign((short)argument), (short)argument / 10.0);
+                    }
+
+                    break;
+                }
+
+                (_refused, _arcLeft, _eightAsked) = (false, _arcLeft + ((short)argument / 10.0), 0); // 3.1.0: a turn asked for while it rolls is an arc, and arcs add up
                 break;
             case 0x10:
                 _refused = !_started || _stick != 510 || _calibrating > 0 || _going != 0 || _rollBack > 0 || _lab > 0;

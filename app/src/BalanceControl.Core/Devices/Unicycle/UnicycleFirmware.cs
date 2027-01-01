@@ -222,7 +222,8 @@ public static class UnicycleFirmware
 
     /// <summary>The set to ask a firmware of this version for in place of <paramref name="set"/>: from 3.7.0 on a set that is gone is its nearest that stays (6: 7; 4: 5; 2 and 3: 1).</summary>
     public static int SetFor(int version, int set) =>
-        version >= FirstWithFence ? (SetsOfFence.Contains(set) ? set : set is >= 4 and <= 7 ? 8 : 1)
+        version >= FirstWithSilk ? (SetsOfSilk.Contains(set) ? set : set is >= 4 and <= 7 ? 8 : 1)
+        : version >= FirstWithFence ? (SetsOfFence.Contains(set) ? set : set is >= 4 and <= 7 ? 8 : set == 10 ? 9 : 1)
         : version < FirstWithLean || SetsOfLean.Contains(set) ? set : set switch { 6 => 7, 4 => 5, _ => 1 };
 
     /// <summary>
@@ -234,6 +235,16 @@ public static class UnicycleFirmware
 
     /// <summary>The sets of the hold a firmware from <see cref="FirstWithFence"/> on has: the old law without and with the hum, 3.7.0's lean, the fence's ride. One that is gone is 8 (4 to 7) or 1.</summary>
     public static IReadOnlyList<int> SetsOfFence { get; } = [0, 1, 8, 9];
+
+    /// <summary>
+    /// Open firmware 3.9.0 (the owner's order F30, 2027-01-01: "SILK AND LONG RUNS"): the hold's set 10, on after switch-on, doubts its heading by what causes the
+    /// doubt, stays where it stands calmly within 6 cm, ends steep circles on target and flies the endless eight (three full circles asked in turn while a drive
+    /// rolls: frames the app had). No frame is new but the set's own (<c>67 01 0A</c>); set 9 is 3.8.0's. Flight 14 is flown with nothing older.
+    /// </summary>
+    public const int FirstWithSilk = 390;
+
+    /// <summary>The sets of the hold a firmware from <see cref="FirstWithSilk"/> on has: the old law without and with the hum, 3.7.0's lean, the fence's ride, silk.</summary>
+    public static IReadOnlyList<int> SetsOfSilk { get; } = [0, 1, 8, 9, 10];
 
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 

@@ -81,6 +81,14 @@ public sealed partial class SafetyController
             _journal.Add(EventCategory.Safety, EventSeverity.Warning, "The fence ended it", "The robot was about to leave its landing: it brakes, stands and comes home by itself.");
             SayLocked("The fence.");
         }
+        else if (_patternStep is not null && snapshot.Note is { What: FastNoteFrame.Eight } lap)
+        {
+            // 3.9.0 (the owner's order F30): the endless eight says each lap: how many are flown, and the lean told for the next. The app counts aloud and sends nothing.
+            var (laps, lean) = (Math.Abs(lap.A) / 100, Math.Abs(lap.A) % 100 / 2.0);
+            _journal.Add(EventCategory.State, EventSeverity.Info, "A lap of the eight",
+                string.Create(CultureInfo.InvariantCulture, $"lap {laps}, the lean told {lean:0.0}°{(lap.A < 0 ? "; it takes no more lean, or ends here" : string.Empty)}"));
+            SayLocked(string.Create(CultureInfo.InvariantCulture, $"Lap {laps}."));
+        }
     }
 
     /// <summary>The robot said "a wall" in a pattern made for 3.6.0.</summary>

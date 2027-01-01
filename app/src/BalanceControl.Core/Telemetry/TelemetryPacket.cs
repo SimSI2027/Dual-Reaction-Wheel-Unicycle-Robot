@@ -172,6 +172,15 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     /// <summary>3.8.0: a dial was set (command 6C): which (<see cref="A"/>; 255: every rule as built) and its value (<see cref="B"/>; 0: as built).</summary>
     public const int DialSet = 35;
 
+    /// <summary>
+    /// 3.9.0, set 10: a lap of the endless eight is over: 100 times the laps flown plus twice the lean told for the next, in degrees (<see cref="A"/>). Negative:
+    /// the body said no and the lean stays, or the purse of the reaction wheels has no room for the next circle and the figure ends here.
+    /// </summary>
+    public const int Eight = 36;
+
+    /// <summary>3.9.0, set 10: at the middle of a lap of the endless eight: what the lap before took from A + B, all in all (<see cref="A"/>).</summary>
+    public const int EightPurse = 37;
+
     public const int EndedTurn = 1;
     public const int EndedDrive = 2;
     public const int EndedWayHome = 4;
