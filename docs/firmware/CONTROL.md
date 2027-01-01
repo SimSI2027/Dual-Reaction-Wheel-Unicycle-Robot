@@ -17,7 +17,7 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 
 ## 3.8.0: the fence, and set 9 (F29)
 
-**Built, not flown** ([F29's log](F29-LOG.md), [flight 13's plan](FLIGHT-13.md), [CT-63 to CT-66](../firmware-spec/03-control.md), [the algorithm's chapter](../ALGORITHM.md#380-the-fence-lean-by-the-speed-that-is-left-circles-that-lean-rounds-set-9-f29-not-flown)).
+**Built, not flown** ([F29's log](F29-LOG.md), [flight 13's plan](FLIGHT-13.md), [CT-63 to CT-66](../firmware-spec/03-control.md), [the algorithm's chapter](../ALGORITHM.md#380-the-fence-lean-by-the-speed-that-is-left-circles-that-lean-rounds-set-9-f29-flown-on-flight-13)).
 Everything here is SIMULATED, on the worlds with the battery and the motor's flown top.
 
 - **The fence** (`fence_step` in `core/control.c`; every set). The landing is told by four dials; there is a fence once all four were told. Every tick: where would the wheel

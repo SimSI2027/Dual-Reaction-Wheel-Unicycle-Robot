@@ -12,7 +12,7 @@ FLIGHT 13, the second part, the same robot, firmware and battery after the app w
 heading begins at 4 degrees with every start and had grown to near 20 in the long run), then the free ride. 10 kHz throughout. A run that the export split has two files.
   00        the circle to the left, 12 degrees
   01, 02    the circle to the right, 12 degrees
-  03        circles on end: two rounds, then the fence, 194 cm ahead
+  03        circles on end: one round (341 degrees), then the fence, 194 cm ahead; the turn after it was made on the spot
   04        a start that fell after 1.8 s (the lean stop)
   05 to 08  circles: left 14, right 10, left 10, right 14 degrees
   09, 10    two circles as one, to the left and to the right: the fence ended both after 190 to 200 degrees

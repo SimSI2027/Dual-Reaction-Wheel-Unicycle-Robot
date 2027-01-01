@@ -329,7 +329,7 @@ are about the bike; for the unicycle:
   rule, landing margins, app limits) ... Rank them by what they cost us. The first ten become dials: RAM only, bounded, changed in mid-run by a test pattern, back to normal at power-off. Fixed for good are only: Space stops it, a fallen robot
   switches off, the battery stop, a lost link ends in motors off, and that wheel-speed stops exist." The list is in `docs/firmware/F28-LOG.md`, section 18.
 - **Open firmware 3.8.0, the fence, set 9, rules as dials, and flight 13** (the owner's order F29, 2026-12-31, "LEAN AND SPIN"; built in F29, not on the robot until flight 13 writes
-  it; `docs/firmware/F29-LOG.md`, `docs/firmware/FLIGHT-13.md`, [decision 85](../docs/development/decisions.md)). His approvals, word for word: "LIMIT RUNS only, told and ended as in 3.7.0: the
+  it, and on the robot since then; `docs/firmware/F29-LOG.md`, `docs/firmware/FLIGHT-13.md`, `docs/firmware/history/FLIGHT-13-LOG.md`, [decision 85](../docs/development/decisions.md)). His approvals, word for word: "LIMIT RUNS only, told and ended as in 3.7.0: the
   drive's command up to 7,200; the stop for a drive at its limit after 200 ticks instead of 100; the reaction wheels' stop at 150 at once and 135 for half a second, the app's behind it."
   "Everywhere: the command up to 7,000 while the plan leans, not only while the body falls." "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18, back to normal
   at power-off." "Fixed: Space stops it, a fallen robot switches off, the battery stop, a lost link ends in motors off, wheel-speed stops exist." "NO CAMERA: assume there is none." And of the
@@ -396,8 +396,10 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 3.7.0** (written on flight 12, 2026-12-31; before it 3.6.0, flight 11, 3.5.0, flight 10, 3.3.0, flight 9, 3.1.1, flight 8, 3.0.0, flight 7, 2.9.4, flight 6, 2.9.2, flight 5, 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
+- **The robot's firmware is the open 3.8.0** (written on flight 13, 2027-01-01; before it 3.7.0, flight 12, 3.6.0, flight 11, 3.5.0, flight 10, 3.3.0, flight 9, 3.1.1, flight 8, 3.0.0, flight 7, 2.9.4, flight 6, 2.9.2, flight 5, 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
   needs the owner's approval on the day: from F7 on the one typed sentence that approves the flight day and everything in its plan.
+- **Long runs, not short ones** (the owner after flight 13, 2027-01-01): "i would like to tests to run as long as possible in a run ... lets try to collect data while the robot stands. i hate putting it down and starting the hole thing agian
+  just for less than a minute, this is insane." Every flight plan has few starts and long runs; short ones only for tests that end in a fall on purpose (the tilt limit), best in a session of their own. He loves the tight circles: every plan has some.
 - **Every run starts from the rear centre** (the owner after flight 11, 2026-12-30: "in the future, we will always start from the rear center. move will be made based on that starting point"): every flight plan and pattern is sized from there. And: "we need to lean, lean, and more leaning"; the motors' sound
   "sounds bad". The stops for the lean stay as they are until the owner names other numbers.
 - **The owner's stop at the robot is Space on a wireless keyboard** (owner, 2026-12-23); there is no game controller. Plans and checklists say Space, never a controller's button.

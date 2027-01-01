@@ -730,11 +730,17 @@ wound. Flight 12's circles, its spiral and two of its ladders therefore begin 83
 followed by a circle the other way. A turn on the spot pays in sweeps with let-downs between and always arrives: 224 turns of 90, 180 and 360°, all within 7°;
 a full turn takes 7 to 9.5 s. **Not in the firmware**: winding at the order, without turning the body (it has the means: the let-down runs either way), is F29's.
 
-### 3.8.0: the fence, lean by the speed that is left, circles that lean, rounds (set 9, F29; not flown)
+### 3.8.0: the fence, lean by the speed that is left, circles that lean, rounds (set 9, F29; flown on flight 13)
 
 **Set 9 is set 8 with four things changed, and it is the set after switch-on** ([CT-63 to CT-66](firmware-spec/03-control.md), [F29's log](firmware/F29-LOG.md),
 [flight 13's plan](firmware/FLIGHT-13.md)). Set 8 is 3.7.0's tick for tick (`python algorithm/live/same.py`: 108 runs, every value); sets 5 and 7 left the
 firmware to make room. Everything here is SIMULATED unless a line says FLOWN; the simulated world has a battery now (`LIVE_BATTERY=1`) and the motor's flown top.
+
+**FLOWN, [flight 13](firmware/history/FLIGHT-13-LOG.md), 2027-01-01, 34 minutes:** eight circles of 15 cm of eight came round at the 8 to 14° told, both ways, up to 15.4°. Front to back all ten
+rungs were whole and leant less than simulated (12.1° from 0.25 m/s for 13.5; 14.9° at most), with the command at 6,050 of 7,200: the plan holds back, not the body. Circles on end: one, ended by the fence, which
+spoke 31 times and never with an edge nearer than 38 cm: its doubt of the heading grows to 20° in a long run that in truth drifted 4°, and was too small in the first run after switch-on (16°). 20 kHz stood 22 %
+rougher than 10. A degree of turn costs 0.20 (left) and 0.28 (right) in a circle at 0.4 m/s, 0.6 to 0.8 on the spot; a second of spinning about 80, at 135 and at 190 °/s alike. **After a fast stop the robot stands
+calm 4 cm past its mark, tips 4° and shoves itself back in one step** (23 times; `docs/research/data-pack/scripts/shoves.py`): sets 8 and 9 do it, set 7 hardly.
 
 **FLOWN first: flight 12's true map of the breaking point** ([its log](firmware/history/FLIGHT-12-LOG.md#the-map-of-the-breaking-point)). The lean is counted
 from the balance point; "fell" is the lean planned and reached before the motor ran out.
@@ -785,7 +791,7 @@ run. 18 ways to leave the landing, 32 robots each on two floors, sets 8 and 9: n
 
 - **Set down askew by 8° the robot is outside in about half the runs**, by up to 17 cm (by 4°: 2 of 32 at most, by 2.4 cm): the fence counts on 4°.
 - **Ten circles on end do not fit the owner's landing**: the rounds' track is 1.4 m long, the doubt of the heading grows by 0.45 % of all that was turned,
-  and the fence ends the figure after 1.6 rounds in every simulated robot. Flight 13 flies it and writes down which stop ended it.
+  and the fence ends the figure after 1.6 rounds in every simulated robot. Flown on flight 13: one round, ended by the fence.
 - **Standing** (FLOWN, flight 12): a reaction wheel was above 50 for 9.7 % of the standing time (the goal: 2 %), and A − B swayed for 12.7 %. Traced to the
   wind-up inside a turn and the belt's stick-slip; nothing in 3.8.0 mends it. 20 kHz stood rougher because a small command moves the motor less there (the
   current has not risen when the period ends): 3.8.0 counts a small command half as much again at 20 kHz, in the hardware layer.

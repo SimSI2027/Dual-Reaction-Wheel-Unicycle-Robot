@@ -13,10 +13,10 @@
 ## How far can it lean?
 
 <a href="docs/ALGORITHM.md#the-catch-map">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/algorithm/limits-dark.svg"><img src="docs/assets/algorithm/limits-light.svg" width="830" alt="Two fans of angles drawn as large as they are. Front to back: 15.0 degrees flown, the robot's own stop at 15, physics up to 28. Sideways: 13.9 degrees flown, 12 planned, physics 13 standing and 16.5 rolling"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/algorithm/limits-dark.svg"><img src="docs/assets/algorithm/limits-light.svg" width="830" alt="Two fans of angles drawn as large as they are. Front to back: 15.0 degrees flown, the robot's own stop at 15, physics up to 28. Sideways: 15.5 degrees flown, 12 planned, physics 13 standing and 16.5 rolling"></picture>
 </a>
 
-**Flown**: on flight 12 (31 December 2026, firmware 3.7.0) the robot leant 15° front to back and 13.9° into a circle, and came upright again. It climbed ladders of harder and harder stops, leans and circles until it fell.
+**Flown**: on flight 12 (31 December 2026, firmware 3.7.0) the robot leant 15° front to back, on flight 13 (1 January 2027, firmware 3.8.0) 15.5° into a circle, and came upright again. On flight 12 it climbed ladders of harder and harder stops, leans and circles until it fell.
 **What ends it** front to back is the motor: the wheel must outrun the fall, and it tops out at 0.73 to 0.79 m/s. A stop from full speed held at 12° and fell at 14 (12.4° leant); a stop from slow held at 17 told (15.0° leant) and fell at 20 (16.4° leant); sideways a circle of 15 cm came round at 13.7°. No ladder was ended by the body alone: three by the motor, one by the reaction wheels' purse, one by a rule ([the map](docs/firmware/history/FLIGHT-12-LOG.md#the-map-of-the-breaking-point)).
 **Physics**, a linear program on the model fitted to flight 11, allows 28° front to back, 13° sideways on the spot and 16.5° in a curve at 0.5 m/s. That model's motor is too strong. [The catch map](docs/ALGORITHM.md#the-catch-map) has it by speed.
 [The map of the breaking point](docs/firmware/history/FLIGHT-12-LOG.md#the-map-of-the-breaking-point), rung by rung.
@@ -58,7 +58,8 @@ u = u_{ref} - K \, (\hat{x} - x_{ref}) \qquad\qquad \tan\varphi = \frac{v^2}{g \
 **Flown**: the recordings behind the model, and ten curves that lie on the equation above within 0.6°. The law itself since 29 December 2026: in the robot's own comparison it beat the old law in seven of eight pairs. Curves under the law since flights 10 and 11:
 84 of 100 slalom arcs ended within 4° of what was asked. **Not good yet**: tight curves (47 of 100 on flight 11) and full circles (one of four whole).
 **Leaning as the way to move** (firmware 3.7.0, flight 12): a hard stop in 0.76 s at 9.7°, half the time of flight 11. One run left its course and went down the stairs.
-**Built, not flown** (firmware 3.8.0, for flight 13): a fence in the firmware (told its landing, the robot brakes before the edge, stands and comes home, also without the PC; simulated, 18 ways out, none outside), the lean planned by the speed the motor has left (simulated, from 0.25 m/s: 13.5° held by four robots in five, 15.5° by half), circles that lean the 12° they are told, both ways, and circles on end flown as half rounds with straights that pay the reaction wheels back (physics allows 3 to 4 rounds without them). [What it is](docs/ALGORITHM.md#380-the-fence-lean-by-the-speed-that-is-left-circles-that-lean-rounds-set-9-f29-not-flown), [flight 13's plan](docs/firmware/FLIGHT-13.md).
+**Tight circles** (firmware 3.8.0, [flight 13](docs/firmware/history/FLIGHT-13-LOG.md), 1 January 2027): 34 minutes, no fall in ordinary driving, and eight circles of 15 cm out of eight came round at the 8 to 14° they were told, left and right. The owner: the best flight so far.
+**Not good yet**: its new fence (told its landing, the robot brakes before the edge, stands and comes home, also without the PC) never let it out, but spoke 31 times with no edge nearer than 38 cm, and ended every slalom; circles on end: one; and after a hard stop it shoves itself 4 cm back onto its mark, which it need not.
 
 ## See it move
 

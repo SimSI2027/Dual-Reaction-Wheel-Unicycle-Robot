@@ -1255,3 +1255,12 @@ His words: "If run A breaks off three blocks, go on to run B all the same: run B
 - **Ten circles on end do not fit the landing**: the fence ends the rounds after 1.6 (simulated). Flight 13 flies them and writes down which stop ended them.
 - **The app's lean stop and a rung's verdict are unchanged**: "held" in the app still means only that nothing broke; flight 13's log decides by the data.
 
+## 86. The owner's additions to flight 13, and what the day decided (2027-01-01, flight 13's session)
+
+The additions, word for word in substance, are in [the plan](../firmware/FLIGHT-13.md#the-owners-additions-written-before-the-days-sentence-2027-01-01).
+
+- **No run without a confirmed fence**: the app waits for the robot's answer (note 35) to each side of the landing, asks up to five times, and otherwise ends the run and the day (`SafetyController.Fence.cs`). One centimetre outside by the robot's own count ends the day too. No frame is new.
+- **The rest was flown at 10 kHz**: at 20 the body's rate was 22 % and the command 12 % above 10, over the bound of 10 % written down before.
+- **Run B's blocks were flown again one to a start** (`TestPattern.Flight13Short`): the fence's doubt of the heading grows over a run and had swallowed six circles; a start sets it back. The blocks are the plan's own, step for step. It got every circle. **The owner does not want it again**: long runs, and data gathered while the robot stands. A cure for a long run belongs in the run.
+- **No new fit**: the models of flights 9 to 11 foretell this flight as well as the last.
+- **The next simulation of a plan flies whole runs**: each block from a fresh start hid that the fence ends a long one.
