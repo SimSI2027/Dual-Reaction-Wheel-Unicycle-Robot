@@ -6,7 +6,7 @@ session for the web pages and the app and does not touch the firmware). Everythi
 
 **The frame for all four items**: new behaviour is a **new set 11**, on after switch-on only if it beats set 10 in whole simulated days; set 10 stays tick
 for tick as the way back (`67 01 0A`), set 9 may go for room. No stop changes, no new frame (the owner approves frames; none is needed here). The two
-patches below were tried under set 10 in scratch copies: where they say `set_ten()` or "set 10", the build says set 11. Both apply to
+patches below were tried under set 10 in scratch copies and **as they are they change set 10**: see section 5 for what a set 11 needs before they go in. Both apply to
 3.9.0's sources (`git apply --check` passed at HEAD on 2027-01-01; nothing under `firmware/` has changed since commit `0ba5152`):
 
 - [`next-firmware/fence-rule.patch`](next-firmware/fence-rule.patch): item 2, with the simulation's faults and the two host-test stubs.
@@ -155,12 +155,12 @@ the four minutes given):
 **What is wrong with it as tried, and the build**:
 
 1. It reuses `eight.tail` as its measure: that is a length with its own clamp. Give the lean's difference **its own state and law**: after each lap
-   `bias += K1 * middle + K2 * (middle - middle_before)`, clamped at ±3°, where `middle` is what `eight_crossing()` already computes (the purse's
-   middle, note 37). Begin it from `alg_pull()` as the tail begins (`EIGHT_PULLS`).
+   `bias += K1 * middle + K2 * (middle - middle_before)`, clamped at ±3°, where `middle` is what `eight_next()` already computes (`control_turn.c`, about line 1038: the purse's
+   middle, note 37; the tail's own law there, with `EIGHT_MIDDLE` and `EIGHT_DRIFT`, is the model for K1 and K2, whose numbers are **not chosen**). Begin it from `alg_pull()` as the tail begins (`EIGHT_PULLS`).
 2. **The first lap winds the purse before anything is known**: half of the robots end at 0 to 2 laps in every variant. Begin the figure with the
    circle that the pull of the drives before says is the cheap one, or let the first crossing already use half the bias.
 3. **The fence's disc**: the faster lobe is wider (`turn_eight_speed()` rises with the lean and the radius is kept); tell the fence the figure's true
-   reach in `turn_eight_reach()` (it has `2.1 * radius + EIGHT_TAIL + |tail| + 450`), or keep the radius of the faster lobe smaller by the same factor.
+   reach in `turn_eight_disc()` (`control_turn.c`, about line 992; it has `2.1 * radius + EIGHT_TAIL + |tail| + 450`), or keep the radius of the faster lobe smaller by the same factor.
    No robot may be outside: the goal is the order's, 20 laps inside the fence in 9 of 10.
 4. The growing lean (`EIGHT_LEAN_STEP`, half a degree a lap up to 12°) was hardly reached in these runs ("the body said no" in most): look at
    `EIGHT_WHEEL 66` with the bias in, since the faster lobe spends more of A - B at each crossing.
@@ -201,3 +201,44 @@ the fall and A - B stays small. That is a new law, not a threshold; it is the re
 
 **Unsure**: the 7 units a degree is read from eights at 4.5 to 6°, not measured at 12 to 15°; whether the cut or the wheels' own saturation acts first;
 what flight 14's tight circles say of the price at 0.33 m/s.
+
+## 5. What a builder's reading found (the last minutes of F30; read against the code, nothing run)
+
+One agent read this plan as its builder will. What it proved wrong in names is mended above; the rest is here, with file and line as it gave them
+(**not checked again by the plan's writer**).
+
+**A set 11 needs more than the patches** (so that set 10 stays tick for tick):
+
+- `set_ten()` is `hold_is() >= 10u` (`control_parts.h:140`): true under 10 and 11. The fence's rule hangs on `fwd.ten`, set by
+  `attitude_forward_ten(set_ten())` (`control.c:3251`): give it a flag of its own (`attitude_forward_eleven(bool)`, with stubs in `test_control.c` and
+  `test_windup.c`, which stub every attitude function). `eight_told()` has no test of the set at all: gate it with a new `set_eleven()`.
+- `HOLD_SETS 11` becomes 12 and `HOLD_ARE 0x703u` gets bit 11 (`modules.h:116, 119`; set 9 can only lose its bit, 10 and 11 build on `set_nine()`);
+  `HOLD_FIRST 10u` (`control.c:2673`) becomes 11 only if it wins; `commands.c:164` follows `HOLD_SETS`; the spec's row for `67 01 SS` and a row in
+  APP-CHANGES for `67 01 0B`; `--set` of `eight.py` (10), `--sets` of `whole.py` ("9,10") and of `circles.py` ("7,8") are defaults to give.
+- **The version**: `FW_VERSION 390u` (`fw_defs.h:14`) is one digit a part and the app takes 200 to 399: **3.9.1 (391) is the only number that needs no
+  change of the app**; 3.10.0 cannot be written so, 4.0.0 is refused.
+- The rule's third line must read `set < 11u` then, and it **also refuses `67 01 0A`, the way back**, after a knock.
+
+**Item 1, the note**: note 33 is sent at `control.c:3470` to `3473`, one branch of a chain that sends one note a tick, only with the motors on
+(`zero_waits`, `ZERO_TELLS_EVERY 6000u`; the getter is `attitude_zero_told()`). So note 38 needs a counter of its own (or it delays note 33), a getter
+of its own with its two stubs, and "once more when the motors go off" needs a flag as `scale_owed` has (`control.c:3466`). Notes 33 to 37 are taken in
+`modules.h:286` to `291`, 38 is free; the spec's table has row 33 but rows 34 to 37 were not found in `02-protocol.md`: add them with 38.
+`still` must count to 6,000 (the patch stops it at `FWD_STUCK`) and the rule test `>= FWD_STUCK`. `felt` is the raw norm squared in g² (`attitude.c:451`),
+only on a new sample; the drive's own push is 0.8 g for a tick a count (`attitude.c:464`).
+
+**Item 2**: `attitude_temperature()` returns at once for a raw reading outside its bounds (`attitude.c:257`): put the counting line **before** that
+return, or a dead thermometer is never "stuck". `test_attitude.c:275` feeds a constant reading for 1,000 ticks: at 2,000 the rule fires in the host
+test; say what the test expects. "Clear the knock when `fwd.hands` ends" means the tick at `attitude.c:568` where it goes from true to false. The
+faults of the numbers' runs are options the patch adds to `whole.py` and `live.c` (`FAULT=stuck|knock|knockbump|flat`, `BUMP`).
+
+**Item 4, the cut is not one number**: the rule at `control_turn.c:2314` cuts when `fastest > ARC_WHEEL - ARC_SPENT` (96 - 12 = 84, **one wheel**) **or
+`leans_on`** (line 2313: the lean itself against the purse, `2 * ANS_ARC_FULL - |A + B| < LEAN_ARC_STANDS9 * |lean|`, at any wheel speed), and the plan
+sets `t.arc_cut` too (lines 2156, 2202, `PLAN_ROOM 160`). **Raising 84 to 110 does nothing against the second and the third**: the first test must
+print which of the three cut. "7 units a degree" was A against B; a wheel carries half of A - B (line 2145), so a wheel gets 3.5 a degree from the lean
+alone and **84 / 7 = 12° is not proven arithmetic**: the wheel also carries half of A + B, which the circle winds. `ARC_WHEEL` has an `#ifndef`
+(`-DARC_WHEEL=122` for a scratch build) but also moves lines 2147, 2202, 2294 and 2367; "in a limit run only" needs a function in its place.
+
+**Open, for the builder to decide**: the measure and the margin of "beats set 10" (falls, outside, false fences, laps); K1, K2 and the sign of the
+eight's law; how the three target tests are run and with how many robots `same.py` makes its 192 runs; the host test's file for note 38 (the note is
+made in `control.c`, whose tests stub attitude); the row numbers in APP-CHANGES.
+
