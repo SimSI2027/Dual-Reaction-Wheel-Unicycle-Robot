@@ -78,6 +78,37 @@ public sealed class Flight13RehearsalTests(ITestOutputHelper output)
         Assert.Equal(own, dials);
     }
 
+    /// <summary>The owner's additions of the day (2027-01-01): "No run starts unless the robot has confirmed the fence", and "Set it down straight" before every start.</summary>
+    [Fact]
+    public void Nothing_drives_until_the_robot_has_confirmed_the_fence()
+    {
+        Assert.All(TestPattern.Flight13Day, p => Assert.EndsWith(" Set it down straight.", p.Called, StringComparison.Ordinal));
+        Assert.DoesNotContain("straight", TestPattern.Flight12Day[0].Called, StringComparison.Ordinal);
+        using var day = Day();
+        day.Robot.IgnoresLanding = true;
+        day.Begin();
+        day.Until(() => day.Said.Any(s => s.Contains("did not confirm the fence", StringComparison.Ordinal)), 400);
+        day.Until(() => !day.Safety.Status.IsRunning, 5);
+        Assert.False(day.Safety.Status.FlightOn);
+        Assert.Equal(5, Of(day, "79786C").Length); // the first side, five times, and no other
+        Assert.Empty(Of(day, "797865"));
+        Assert.Empty(Of(day, "797810"));
+        Assert.Contains(day.Said, s => s.Contains("Set it down straight.", StringComparison.Ordinal));
+    }
+
+    /// <summary>"If it ever leaves the landing by its own count ... the day stops there."</summary>
+    [Fact]
+    public void A_robot_outside_by_its_own_count_ends_the_day()
+    {
+        using var day = Day();
+        day.Begin();
+        day.Until(() => day.Safety.Status.IsRunning && Of(day, "79786C").Length >= 5, 400);
+        day.Robot.SaysFurtherLeft = 64;
+        day.Until(() => !day.Safety.Status.IsRunning, 10);
+        Assert.False(day.Safety.Status.FlightOn);
+        Assert.Contains(day.Said, s => s.Contains("It left the landing. The day stops here.", StringComparison.Ordinal));
+    }
+
     /// <summary>A firmware older than 3.8.0 is told no dial and no landing: the pattern is made for 3.8.0 and is not flown on it.</summary>
     [Fact]
     public void An_older_firmware_is_not_flown_and_gets_no_dial()

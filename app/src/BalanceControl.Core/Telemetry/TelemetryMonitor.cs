@@ -73,6 +73,9 @@ public sealed record RobotNotes(long Drives, FastNoteFrame? Drive, long Touches,
 
     /// <summary>3.7.0: how often it said at which rate its drive is driven (command 6B), and the last such word.</summary>
     public (long Count, FastNoteFrame? Last) Pwm { get; init; }
+
+    /// <summary>3.8.0: how often it said that it took a dial or a side of the landing (command 6C), and the last such word.</summary>
+    public (long Count, FastNoteFrame? Last) Dial { get; init; }
 }
 
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
@@ -461,6 +464,10 @@ public sealed class TelemetryMonitor
                 else if (note.What == FastNoteFrame.PwmChosen)
                 {
                     _told = _told with { Pwm = (_told.Pwm.Count + 1, note) };
+                }
+                else if (note.What == FastNoteFrame.DialSet)
+                {
+                    _told = _told with { Dial = (_told.Dial.Count + 1, note) };
                 }
 
                 _note = note;

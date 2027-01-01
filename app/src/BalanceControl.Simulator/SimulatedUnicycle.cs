@@ -90,6 +90,12 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
     /// <summary>The reaction wheels can hold a zero that is this far off; beyond it they run away.</summary>
     private const double HoldableMismatch = 2.5;
 
+    /// <summary>For the tests: it never says that it took a side of the landing (3.8.0, note 35).</summary>
+    public bool IgnoresLanding { get; set; }
+
+    /// <summary>For the tests: so many centimetres are added to the place it says it stands at, to its left.</summary>
+    public int SaysFurtherLeft { get; set; }
+
     private readonly object _gate = new();
     private readonly TimeProvider _time;
     private readonly bool _quiet;
@@ -426,7 +432,12 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 _refused = _version is < UnicycleFirmware.FirstWithLean or >= UnicycleFirmware.FirstWithFence; // the true place and heading: taken; nothing moves for it here (3.8.0 has no such frame)
                 break;
             case 0x6C:
-                _refused = _version < UnicycleFirmware.FirstWithFence; // 3.8.0: a dial, or a side of the landing: taken; this robot has no fence
+                _refused = _version < UnicycleFirmware.FirstWithFence; // 3.8.0: a dial, or a side of the landing: taken and said (note 35); this robot has no fence
+                if (!_refused && !IgnoresLanding)
+                {
+                    TellLocked(FastNoteFrame.DialSet, argument >> 8, argument & 0xFF);
+                }
+
                 break;
             case 0x6B:
                 _refused = _version < UnicycleFirmware.FirstWithLean || argument is not (10 or 20);

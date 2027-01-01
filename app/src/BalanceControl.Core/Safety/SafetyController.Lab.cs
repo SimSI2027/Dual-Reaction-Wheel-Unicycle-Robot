@@ -258,6 +258,30 @@ public sealed partial class SafetyController
                     again = true;
                     break;
 
+                case PatternAction.Dial when SideOfLanding(step) is { } side:
+                    // The owner's addition to flight 13: "No run starts unless the robot has confirmed the fence." A side it did not confirm is asked again.
+                    if (snapshot.Told.Dial is { Last: { } took } dial && dial.Count > _orderNotes && took.A == side && took.B == (step.Amount & 0xFF))
+                    {
+                        _landing[side - UnicycleFrameCodec.DialAhead] = took.B * 5;
+                        _order = null;
+                        return null;
+                    }
+
+                    if (sent < LabAnswer)
+                    {
+                        return null;
+                    }
+
+                    if (order.Sends >= LabSendsMost)
+                    {
+                        _order = null;
+                        _fenceMissing = step.Text; // SafetyController.Fence.cs ends the run and the flight
+                        return null;
+                    }
+
+                    again = true;
+                    break;
+
                 case PatternAction.Radius or PatternAction.Hold or PatternAction.Limit or PatternAction.Pwm or PatternAction.Dial:
                     if (sent >= LabTold)
                     {
@@ -393,6 +417,10 @@ public sealed partial class SafetyController
             else if (step.Action == PatternAction.Pwm)
             {
                 (_orderNotes, _orderValue) = (snapshot.Told.Pwm.Count, kHz);
+            }
+            else if (step.Action == PatternAction.Dial)
+            {
+                _orderNotes = snapshot.Told.Dial.Count;
             }
         }
 

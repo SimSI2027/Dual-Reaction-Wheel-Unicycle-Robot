@@ -88,6 +88,20 @@ home. After a fall or a stop the run goes on at its next block once the robot is
 **Run D, the free ride** (about 5 minutes; flown again until the battery no longer arms): to and fro, the slalom, a circle, a hard stop and the long lean,
 leaning 14° front to back and 10° into an arc; turns on the spot under the fast law; the same ride mirrored.
 
+### The owner's additions, written before the day's sentence (2027-01-01)
+
+- **No run starts unless the robot has confirmed the fence.** The landing is told standing, at the start of every block; the app waits before the first move
+  until the robot has answered each of the four sides (note 35), asks a side up to five times, and otherwise ends the run and the day.
+- **If it ever leaves the landing by its own count, or the owner says it did, the day stops there** until the session knows why. The app holds the robot's own
+  place, told once a second, against the confirmed sides: one centimetre outside ends the run and the day.
+- Before every start the app says: **"Set it down straight."**
+- **Falls are data.** A block that falls twice is left out. If the battery runs low, the day skips to what is missing: lean rungs first, then circles, spins,
+  the free ride.
+- **20 or 10 kHz**: if 20 kHz is as calm as 10 in run A's four blocks, the rest is flown at 20; if not, at 10 ("The rest at 10 kHz"). As calm: the body's rate
+  front to back and the drive's command while it stands are at most a tenth above those at 10 kHz, over both blocks of each.
+- No Space test, no ritual, no warming up, no video, no tape, no camera. The fast data is on. The tick's budget of 3.1 ms is accepted.
+- At the end one question: what was exciting, what was boring, what looked bad, and which sound was better?
+
 ## 4. What counts, and who decides
 
 A rung counts only if the robot was whole at its end and really leant (four fifths of the lean told, by the recorded pitch or roll against where it

@@ -558,6 +558,7 @@ public sealed partial class SafetyController
         _running = true;
         _runStartedAt = now;
         ForgetHomeLocked();
+        ForgetLandingLocked();
         ForgetToldLocked();
         (_scaleNotes, _scaleWatch) = (_toldBefore.Scale.Count, null);
         _lateSince = null;
@@ -921,7 +922,13 @@ public sealed partial class SafetyController
         WatchForwardLocked(now, snapshot);
         var turning = _current.Steering != 0 || TurningLocked();
         FenceSaidLocked(snapshot);
-        if (HitLocked(snapshot))
+        if (FenceFailedLocked(snapshot) is { } fence)
+        {
+            EndFlightLocked(fence.Title.ToLowerInvariant());
+            SayLocked($"{fence.Title}. The day stops here.");
+            TripRunLocked(fence.Title, fence.Why);
+        }
+        else if (HitLocked(snapshot))
         {
             // The owner's order F27: "After a hit it says so, stops the figure and does not drive on as if it knew its place."
             TripRunLocked("It hit something", "The robot felt a wall: it no longer knows its place, so the figure ends here.");

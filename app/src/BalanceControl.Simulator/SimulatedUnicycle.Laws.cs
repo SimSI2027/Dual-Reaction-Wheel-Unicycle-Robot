@@ -505,7 +505,7 @@ public sealed partial class SimulatedUnicycle
             (_homeTold, _homeToldPlace) = (0, !_homeToldPlace);
             if (_homeToldPlace)
             {
-                TellLocked(FastNoteFrame.Place, (int)Math.Round(_x * 100), (int)Math.Round(_y * 100));
+                TellLocked(FastNoteFrame.Place, (int)Math.Round(_x * 100), (int)Math.Round(_y * 100) + SaysFurtherLeft);
             }
             else
             {

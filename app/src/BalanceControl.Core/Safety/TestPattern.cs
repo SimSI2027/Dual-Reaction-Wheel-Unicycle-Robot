@@ -277,7 +277,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     public string? Before { get; init; }
 
     /// <summary>"Start in the middle.", as it is said and shown.</summary>
-    public string Where => Place is null ? string.Empty : $"Start {Place}.";
+    public string Where => Place is null ? string.Empty : $"Start {Place}.{(FirstVersion >= Devices.Unicycle.UnicycleFirmware.FirstWithFence ? " Set it down straight." : string.Empty)}";
 
     /// <summary>The run as the voice calls it, with its place.</summary>
     public string Called => Place is null ? $"{Name}." : $"{Name}. {Where}";
