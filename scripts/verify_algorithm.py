@@ -451,7 +451,7 @@ def silk_and_the_eight(full: bool) -> None:
           f"{len(day)} runs of up to 12 minutes: outside {sum(r['over'] > 0 for r in day)}, the furthest {100 * max(r['over'] for r in day):+.0f} cm from the edge (+: outside); "
           f"falls and stops {sum(r['fell'] + r['stops'] for r in day)}; the fence spoke {sum(r['fences'] for r in day)} times")
     check("SIMULATED, the owner's goal: no false fence in a 12 minute run", sum(r["false"] for r in day) == 0,
-          f"{sum(r['false'] for r in day)} times in {len(day)} runs the fence spoke with the edge more than 45 cm away: in the eights, whose disc it judges with its doubt, and in arcs that "
+          f"{sum(r['false'] for r in day)} times in {len(day)} runs the fence spoke more than 25 cm inside the true landing and 0.6 s of its speed more: in the eights, whose disc it judges with its doubt, and in arcs that "
           "wait, which it judges as if they rolled on. docs/firmware/history/F30-LOG.md, sections 2 and 8", known=True)
 
 

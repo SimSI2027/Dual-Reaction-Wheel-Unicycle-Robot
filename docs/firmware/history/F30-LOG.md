@@ -84,7 +84,7 @@ and the step back at a crawl in which the wheel sticks and slips.
   wheels; a wheel at 79 to 82 in the middle (103 at most; before the ending at the crossing: 97 and 106, with the stop at 110). **In whole runs** (320 figures
   of flight 14's day): 136 fly no whole lap, 104 one, 72 two, 8 three or four.
 - **Why the goal of 20 laps in 9 of 10 robots is not met.** At 0.33 m/s, the speed a 15 cm circle leans 4.5° at, a degree costs 0.7 units of A + B in the
-  model: a circle takes about 200 of the 160 the figure allows each way, and the other circle gives it back only if the two cost the same. The tyre's pull
+  model: a circle takes about 250 of the 160 the figure allows each way, and the other circle gives it back only if the two cost the same. The tyre's pull
   winds 18 a lap one way. Balancing the two circles by their angles makes the figure turn about its crossing, and that needs 50 cm of reach where the fence
   has 60 cm to the side less its doubt. The cheap regime, above 0.5 m/s, is beyond the plan's room outside a limit run, and in a limit run the speed swings
   between 0.1 and 0.5 m/s. **The owner's own numbers (0.20 and 0.28 a degree, flown at 0.4 m/s) are a third of the model's**: if the floor is that cheap,

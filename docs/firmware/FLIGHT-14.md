@@ -22,7 +22,7 @@ fresh start and missed the fence; here run B begins with run A's warmth and doub
 
 | | Run A, the eight first | Run B, silk | Run C, the ride |
 |---|---|---|---|
-| The fence spoke (of them falsely: more than 45 cm inside) | 88 times in 32 runs (25) | 36 (13) | 50 (33) |
+| The fence spoke (of them falsely: more than 25 cm inside the true landing, and 0.6 s of its speed more) | 88 times in 32 runs (25) | 36 (13) | 50 (33) |
 | Robots outside the true landing | none (nearest: 4 cm inside) | none (9 cm) | none (5 cm) |
 | Falls and stops by the robot | 2 | none | 4 |
 | The endless eight: laps a figure (none / one / two / three or more) | 128 figures: 53 / 39 / 33 / 3 | 64: 29 / 23 / 10 / 2 | 128: 54 / 42 / 29 / 3 |
@@ -44,7 +44,7 @@ fresh start and missed the fence; here run B begins with run A's warmth and doub
 What this says before the flight:
 
 - **The endless eight does not reach 20 laps: expect none to two, four at most.** At 0.33 m/s a degree of circle costs the reaction wheels 0.7 units of A + B,
-  a circle about 200 of the 160 the figure allows each way; the tyre's pull winds 18 a lap. The figure ends itself upright at its crossing when the next
+  a circle about 250 of the 160 the figure allows each way; the tyre's pull winds 18 a lap. The figure ends itself upright at its crossing when the next
   circle has no room (it says so: note 36, negative), stands for 20 s and comes home. What the day measures is the cost of a lap on the real floor: flown on
   flight 13 a degree cost 0.20 and 0.28 at 0.4 m/s, a third of what the model says, and **if the floor is that cheap the eight flies on**: it raises its lean by
   half a degree a lap up to 12° and is ended by "come home" after four minutes at the latest.
@@ -87,7 +87,8 @@ nothing. **Set the robot down straight**: the fence counts on 4°. The stairs bl
 Every stop is as on flight 13's ordinary blocks: the robot's lean stop at 15° (20° front to back while it brakes), the app's at 14° sideways and 21° front
 to back, a reaction wheel above 110 for 1 s, 120 for 0.5 s or 130 at once (the app: above 120), the drive wheel above 70 counts a tick for 10 ticks or 52 for
 100, the drive's command at its limit for 100 ticks, the battery at 22.2 V for 5 s, the lost link (it holds its place, 63 s). **No stop was changed in 3.9.0.**
-Space, Esc, STOP and a spoken "stop" end the run and the flight.
+Space, Esc, STOP and a spoken "stop" end the run and the flight. **Space before it is lifted**: on the emulated chip a lifted 3.9.0 switches its
+motors off after 0.1 to 2.5 s, and with a drive too weak to reach the wheel-speed stop after up to 3.6 s (set 9: 2.6 s).
 
 ## 6. Not in this day
 
