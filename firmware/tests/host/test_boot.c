@@ -171,11 +171,13 @@ static void test_image(void)
     power_cycle();
 
     CHECK_EQ(check(BL_SLOT_A), BL_IMG_HEADER_CRC); /* an erased slot */
+    make_image(BL_SLOT_A, BL_IMAGE_MAX);           /* the largest that fits: the one slot to the last byte of the flash (3.9.0) */
+    CHECK_EQ(bl_slot_check(f_read, 0, BL_SLOT_A, &hdr), BL_IMG_OK);
+    CHECK(hdr.image_size == 224768u && BL_SLOT_A_BASE + BL_SLOT_SIZE == BL_FLASH_END);
     make_image(BL_SLOT_A, 60000);
-    make_image(BL_SLOT_B, BL_IMAGE_MAX);           /* the largest that fits */
     CHECK_EQ(bl_slot_check(f_read, 0, BL_SLOT_A, &hdr), BL_IMG_OK);
     CHECK(hdr.image_size == 60000 && hdr.vector_address == 0x08009200u && hdr.version == 2 && hdr.build == 7);
-    CHECK_EQ(check(BL_SLOT_B), BL_IMG_OK);
+    CHECK_EQ(check(BL_SLOT_GONE), BL_IMG_ADDRESS); /* what was slot B is no slot */
     CHECK_EQ(check(2), BL_IMG_ADDRESS);
 
 #define DAMAGED(change, reseal, want) \
@@ -195,15 +197,15 @@ static void test_image(void)
     DAMAGED(a[200] = 1, true, BL_IMG_HEADER_FORMAT);             /* a byte that must be 0 */
     DAMAGED(put32(a + 8, 0), true, BL_IMG_SIZE);
     DAMAGED(put32(a + 8, 60002), true, BL_IMG_SIZE);             /* not a multiple of 4 */
-    DAMAGED(put32(a + 8, BL_IMAGE_MAX + 4u), true, BL_IMG_SIZE); /* would run into slot B */
-    DAMAGED(put32(a + 12, BL_SLOT_B_BASE + BL_HEADER_SIZE), true, BL_IMG_ADDRESS); /* built for the other slot */
+    DAMAGED(put32(a + 8, BL_IMAGE_MAX + 4u), true, BL_IMG_SIZE); /* would run past the end of the flash */
+    DAMAGED(put32(a + 12, 0x08024800u + BL_HEADER_SIZE), true, BL_IMG_ADDRESS); /* built for what was slot B */
     DAMAGED(put32(a + 8, 59996), true, BL_IMG_HASH);             /* a valid, wrong size */
     DAMAGED(a[24] ^= 0x80, true, BL_IMG_HASH);
     DAMAGED(a[BL_HEADER_SIZE + 12] ^= 1, false, BL_IMG_HASH);    /* one bit of the image */
     DAMAGED(put32(a + BL_HEADER_SIZE, 0x08001000u), false, BL_IMG_VECTORS);                /* stack pointer not in RAM */
     DAMAGED(put32(a + BL_HEADER_SIZE, BL_RAM_END + 4u), false, BL_IMG_VECTORS);
     DAMAGED(put32(a + BL_HEADER_SIZE + 4, BL_SLOT_A_BASE + 0x300u), false, BL_IMG_VECTORS); /* not a thumb address */
-    DAMAGED(put32(a + BL_HEADER_SIZE + 4, BL_SLOT_B_BASE + 0x301u), false, BL_IMG_VECTORS); /* jumps out of the image */
+    DAMAGED(put32(a + BL_HEADER_SIZE + 4, BL_SLOT_A_BASE + BL_HEADER_SIZE + 60000u + 0x101u), false, BL_IMG_VECTORS); /* jumps out of the image */
     a[BL_SLOT_SIZE - 1u] ^= 1; CHECK_EQ(check(BL_SLOT_A), BL_IMG_OK); /* bytes after the image are not its business */
 
     /* BL-7: the signature over header bytes 0 to 55, by the built-in key only */
@@ -350,7 +352,7 @@ static bl_decision_t decide(const bl_state_t *st, uint16_t request, bool button)
 }
 
 #define A BL_SLOT_A
-#define B BL_SLOT_B
+#define B BL_SLOT_GONE /* what was slot B: the journal may still name it, nothing starts it */
 #define NONE BL_SLOT_NONE
 #define NEVER BL_FLAG_NEVER_CONFIRMED
 #define BAD BL_FLAG_BAD
@@ -376,82 +378,82 @@ static void test_decide(void)
     d = decide(&st, BL_REQUEST_NONE, true); CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_BUTTON && !d.state_changed);
     d = decide(&st, 0x1234, false); CHECK(d.action == BL_ACT_START && d.slot == A); /* any other word is no request */
 
-    /* step 3: a slot on trial, not started yet: note the start, then start it */
-    st = (bl_state_t){9, A, B, 0, {0, NEVER}};
+    /* step 3: the slot on trial, not started yet: note the start, then start it. Nothing is confirmed then: an upload took the place of what ran (3.9.0) */
+    st = (bl_state_t){9, NONE, A, 0, {NEVER, 0}};
     d = decide(&st, BL_REQUEST_NONE, false);
-    CHECK(d.action == BL_ACT_START && d.slot == B && d.trial && !d.rolled_back && d.state_changed);
-    CHECK(d.state.trial == B && d.state.trial_starts == 1 && d.state.confirmed == A);
+    CHECK(d.action == BL_ACT_START && d.slot == A && d.trial && !d.rolled_back && d.state_changed);
+    CHECK(d.state.trial == A && d.state.trial_starts == 1 && d.state.confirmed == NONE);
 
-    /* steps 3 and 4 (Q10): three starts in all; a fourth reset gives it up */
+    /* steps 3 and 4 (Q10): three starts in all; a fourth reset gives it up, and there is no other program: update mode */
     for (int n = 2; n <= 3; n++) {
         st = d.state;
         d = decide(&st, BL_REQUEST_NONE, false);
-        CHECK(d.action == BL_ACT_START && d.slot == B && d.trial && d.state.trial_starts == n);
+        CHECK(d.action == BL_ACT_START && d.slot == A && d.trial && d.state.trial_starts == n);
     }
     st = d.state;
     d = decide(&st, BL_REQUEST_NONE, false);
-    CHECK(d.action == BL_ACT_START && d.slot == A && !d.trial && d.rolled_back && d.state_changed && asked[B] == 0);
-    CHECK(d.state.trial == NONE && d.state.trial_starts == 0 && d.state.confirmed == A && d.state.slot_flags[B] == (NEVER | BAD));
+    CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && d.rolled_back && d.state_changed && asked[A] == 0 && asked[B] == 0);
+    CHECK(d.state.trial == NONE && d.state.trial_starts == 0 && d.state.confirmed == NONE && d.state.slot_flags[A] == (NEVER | BAD));
     /* ... and it stays that way: the bad slot is not tried again */
     st = d.state;
-    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_START && d.slot == A && !d.state_changed && !d.rolled_back);
+    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_UPDATE && !d.state_changed && !d.rolled_back && asked[A] == 0);
 
     /* one start only if the watchdog fired after it */
-    st = (bl_state_t){9, A, B, 1, {0, NEVER}};
+    st = (bl_state_t){9, NONE, A, 1, {NEVER, 0}};
     watchdog_reset = true;
     d = decide(&st, BL_REQUEST_NONE, false);
-    CHECK(d.action == BL_ACT_START && d.slot == A && d.rolled_back && d.state.trial == NONE && d.state.slot_flags[B] == (NEVER | BAD));
+    CHECK(d.action == BL_ACT_UPDATE && d.rolled_back && d.state.trial == NONE && d.state.slot_flags[A] == (NEVER | BAD));
     /* a watchdog reset before the trial was ever started is not the trial's fault */
-    st = (bl_state_t){9, A, B, 0, {0, NEVER}};
+    st = (bl_state_t){9, NONE, A, 0, {NEVER, 0}};
     watchdog_reset = true;
-    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_START && d.slot == B && d.trial && d.state.trial_starts == 1);
+    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_START && d.slot == A && d.trial && d.state.trial_starts == 1);
     /* nor does a watchdog reset with no trial pending change anything */
     st = (bl_state_t){9, A, NONE, 0, {0, 0}};
     watchdog_reset = true;
     d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_START && d.slot == A && !d.state_changed);
 
     /* BL-4: the trial image confirmed itself (request word over the reset): it becomes the confirmed slot */
-    st = (bl_state_t){9, A, B, 1, {0, NEVER}};
+    st = (bl_state_t){9, NONE, A, 1, {NEVER, 0}};
     d = decide(&st, BL_REQUEST_CONFIRM, false);
-    CHECK(d.action == BL_ACT_START && d.slot == B && !d.trial && !d.rolled_back && d.state_changed);
-    CHECK(d.state.confirmed == B && d.state.trial == NONE && d.state.slot_flags[B] == 0 && d.state.slot_flags[A] == 0);
+    CHECK(d.action == BL_ACT_START && d.slot == A && !d.trial && !d.rolled_back && d.state_changed);
+    CHECK(d.state.confirmed == A && d.state.trial == NONE && d.state.slot_flags[A] == 0);
     /* a confirmation from an image that was never started on trial, or with no trial at all, counts for nothing */
-    st = (bl_state_t){9, A, B, 0, {0, NEVER}};
-    d = decide(&st, BL_REQUEST_CONFIRM, false); CHECK(d.slot == B && d.trial && d.state.confirmed == A);
+    st = (bl_state_t){9, NONE, A, 0, {NEVER, 0}};
+    d = decide(&st, BL_REQUEST_CONFIRM, false); CHECK(d.slot == A && d.trial && d.state.confirmed == NONE);
     st = (bl_state_t){9, A, NONE, 0, {0, NEVER}};
     d = decide(&st, BL_REQUEST_CONFIRM, false); CHECK(d.slot == A && !d.state_changed);
 
-    /* step 6: the trial image fails its check: never started, bad, the confirmed slot runs */
-    st = (bl_state_t){9, A, B, 0, {0, NEVER}};
-    slot_good[B] = false;
+    /* step 6: the trial image fails its check: never started, bad, update mode */
+    st = (bl_state_t){9, NONE, A, 0, {NEVER, 0}};
+    slot_good[A] = false;
     d = decide(&st, BL_REQUEST_NONE, false);
-    CHECK(d.action == BL_ACT_START && d.slot == A && d.rolled_back && d.state.trial == NONE && (d.state.slot_flags[B] & BAD));
+    CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && d.rolled_back && d.state.trial == NONE && (d.state.slot_flags[A] & BAD));
 
-    /* step 6: the confirmed slot fails its check; the other one was confirmed once: it runs */
+    /* step 6: the confirmed slot fails its check: bad, update mode. What an old record says of slot B is not looked at: it is no slot (3.9.0) */
     st = (bl_state_t){9, A, NONE, 0, {0, 0}};
     slot_good[A] = false; slot_good[B] = true;
     d = decide(&st, BL_REQUEST_NONE, false);
-    CHECK(d.action == BL_ACT_START && d.slot == B && d.rolled_back && d.state_changed && d.state.confirmed == B && d.state.slot_flags[A] == BAD);
-    /* ... but an image that was only uploaded, never confirmed, is not a fallback: update mode */
-    st = (bl_state_t){9, A, NONE, 0, {0, NEVER}};
-    d = decide(&st, BL_REQUEST_NONE, false);
-    CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && d.state.slot_flags[A] == BAD && d.state_changed && asked[B] == 0);
-    /* both gone */
-    st = (bl_state_t){9, A, NONE, 0, {0, 0}};
-    slot_good[B] = false;
-    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE);
+    CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && d.state.slot_flags[A] == BAD && d.state_changed && asked[A] == 1 && asked[B] == 0);
     /* a slot marked bad is not even checked again */
     st = (bl_state_t){9, A, NONE, 0, {BAD, BAD}};
     slot_good[A] = slot_good[B] = true;
     d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_UPDATE && asked[A] == 0 && asked[B] == 0 && !d.state_changed);
+    /* records of a chip that still had two slots: slot B confirmed, or on trial: nothing of it is started */
+    st = (bl_state_t){9, B, NONE, 0, {0, 0}};
+    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && asked[A] == 0 && asked[B] == 0);
+    st = (bl_state_t){9, A, B, 0, {0, NEVER}};
+    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_START && d.slot == A && !d.trial && asked[B] == 0);
+    d = decide(&st, BL_REQUEST_CONFIRM, false); CHECK(d.action == BL_ACT_START && d.slot == A && d.state.confirmed == A);
 
-    /* the update commands (BL-6): never the confirmed slot */
+    /* the update commands (BL-6 from 3.9.0 on): one slot, and an upload takes the place of the program that ran */
     st = (bl_state_t){9, A, NONE, 0, {0, 0}};
-    CHECK(!bl_state_begin(&st, A)); CHECK(!bl_state_begin(&st, 2)); CHECK(!bl_state_activate(&st, A));
-    CHECK(bl_state_begin(&st, B) && st.slot_flags[B] == NEVER && st.confirmed == A);
-    CHECK(bl_state_activate(&st, B) && st.trial == B && st.trial_starts == 0);
-    CHECK(bl_state_begin(&st, B) && st.trial == NONE); /* a new upload ends a pending trial of that slot */
-    st.slot_flags[B] = NEVER | BAD; CHECK(!bl_state_activate(&st, B));
+    CHECK(!bl_state_begin(&st, B)); CHECK(!bl_state_begin(&st, 2)); CHECK(!bl_state_activate(&st, A)); CHECK(!bl_state_activate(&st, B));
+    CHECK(bl_state_begin(&st, A) && st.slot_flags[A] == NEVER && st.confirmed == NONE);
+    d = decide(&st, BL_REQUEST_NONE, false);   /* the power fails now: nothing is started, though the old image may still be whole */
+    CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && asked[A] == 0);
+    CHECK(bl_state_activate(&st, A) && st.trial == A && st.trial_starts == 0);
+    CHECK(bl_state_begin(&st, A) && st.trial == NONE); /* a new upload ends a pending trial */
+    st.slot_flags[A] = NEVER | BAD; CHECK(!bl_state_activate(&st, A));
     st = (bl_state_t){9, A, NONE, 0, {BAD, 0}};       /* a confirmed slot that went bad may be written again */
     CHECK(bl_state_begin(&st, A) && st.confirmed == NONE && st.slot_flags[A] == NEVER);
 }
@@ -476,20 +478,20 @@ static void test_update_cycle(void)
     bl_journal_scan(&FLASH, &j); d = decide(&j.state, BL_REQUEST_CONFIRM, false);
     CHECK(d.action == BL_ACT_START && d.slot == A && !d.trial); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
 
-    /* a new image into B that never confirms itself: three trials, then A again, B bad */
+    /* a new image over it that never confirms itself: three trials, then update mode: with one slot there is no way back (3.9.0) */
     bl_journal_scan(&FLASH, &j);
-    st = j.state; CHECK(!bl_state_begin(&st, A)); CHECK(bl_state_begin(&st, B)); CHECK_EQ(bl_journal_append(&FLASH, &j, &st), 0);
-    st = j.state; CHECK(bl_state_activate(&st, B)); CHECK_EQ(bl_journal_append(&FLASH, &j, &st), 0);
+    st = j.state; CHECK(!bl_state_begin(&st, B)); CHECK(bl_state_begin(&st, A)); CHECK_EQ(bl_journal_append(&FLASH, &j, &st), 0);
+    st = j.state; CHECK(bl_state_activate(&st, A)); CHECK_EQ(bl_journal_append(&FLASH, &j, &st), 0);
     bl_journal_scan(&FLASH, &j); d = decide(&j.state, BL_REQUEST_NONE, false);
-    CHECK(d.slot == B && d.trial); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
+    CHECK(d.slot == A && d.trial); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
     for (int n = 2; n <= 3; n++) { /* power cycles */
         bl_journal_scan(&FLASH, &j); d = decide(&j.state, BL_REQUEST_NONE, false);
-        CHECK(d.slot == B && d.trial); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
+        CHECK(d.slot == A && d.trial); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
     }
     bl_journal_scan(&FLASH, &j); d = decide(&j.state, BL_REQUEST_NONE, false);
-    CHECK(d.action == BL_ACT_START && d.slot == A && d.rolled_back); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
+    CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && d.rolled_back); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
     bl_journal_scan(&FLASH, &j);
-    CHECK(j.state.confirmed == A && j.state.trial == NONE && j.state.slot_flags[B] == (NEVER | BAD) && j.state.seq == 10);
+    CHECK(j.state.confirmed == NONE && j.state.trial == NONE && j.state.slot_flags[A] == (NEVER | BAD) && j.state.seq == 10);
 }
 
 /*

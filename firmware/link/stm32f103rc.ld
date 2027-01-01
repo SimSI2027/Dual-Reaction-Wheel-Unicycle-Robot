@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
 /* SPDX-License-Identifier: MIT */
 /*
- * One script for the bootloader and for the firmware in slot A and slot B
+ * One script for the bootloader and for the firmware in its slot (3.9.0: one slot; until 3.8.0 slot A and slot B)
  * (07-bootloader, flash layout). scripts/build_target.py puts
  * link_flash_base and link_flash_size in front of it: an image starts after
  * its 512-byte header and runs where it lies.

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Builds the firmware (for slot A and for slot B), the bootloader and the two bench programs for the STM32F103RC.
+"""Builds the firmware (for its one slot, 220 kB since 3.9.0), the bootloader and the two bench programs for the STM32F103RC.
 
     python firmware/scripts/build_target.py            # with INVENTED board values: for the emulator and for sizes only
     python firmware/scripts/build_target.py --robot    # refuses while board_config.h has open points
@@ -40,12 +40,13 @@ BOOT = ["boot/boot_main.c", "boot/boot_update.c", "boot/vectors.c", "boot/boot_h
 # REVIEW-S6 G1. Alone in the chip, from its first byte on, without the bootloader. "look" has no motor code in it.
 BENCH = ["bench/main.c", "bench/vectors.c", "bench/bench.c", "bench/bench_delay.c", *CHIP, "hal/stm32f1/wiring.c", "hal/stm32f1/ticker.c",
          "hal/stm32f1/i2c_soft.c", "hal/stm32f1/imu.c"]
-SOURCES = {"firmware_a": FIRMWARE, "firmware_b": FIRMWARE, "bootloader": BOOT, "bench_look": BENCH, "bench_push": [*BENCH, "bench/bench_motor.c"]}
+SOURCES = {"firmware_a": FIRMWARE, "bootloader": BOOT, "bench_look": BENCH, "bench_push": [*BENCH, "bench/bench_motor.c"]}
 BENCHES = ("bench_look", "bench_push")
 
 HEADER = 512
-SLOT_SIZE = 0x1B800
-PLACES = {"firmware_a": (0x08009000 + HEADER, SLOT_SIZE - HEADER), "firmware_b": (0x08024800 + HEADER, SLOT_SIZE - HEADER),
+# 3.9.0 (F30): ONE slot over what were two of 0x1B800 (boot/bl_layout.h says what is lost). "firmware_a" keeps its name: the robot's program always lay there.
+SLOT_SIZE = 0x37000
+PLACES = {"firmware_a": (0x08009000 + HEADER, SLOT_SIZE - HEADER),
           "bootloader": (0x08000000, 0x8000), "bench_look": (0x08000000, 0x8000), "bench_push": (0x08000000, 0x8000)}
 # 3.5.0 (F26): the firmware's parts that are not named in QUICK are built with -fno-inline-functions, each by itself. The compiler copied functions that are not
 # marked `inline` into their callers, and the firmware was larger for it than its slot (114,460 bytes with set 6, where a slot holds 112,128); the small helpers that
@@ -57,8 +58,14 @@ SMALL = ["-fno-inline-functions"]
 # Unset, as in every build that is flown or summed, nothing changes.
 # 3.8.0 (F29): control.c is built small too. With the fence, the dials and the first of set 9 the firmware had 96 bytes left of its slot; built small this file is
 # 3,228 bytes shorter, and the longest tick 0.08 ms longer (budget.py: 2.89 ms under set 9 in the tick in which an arc is ordered at speed, 2.40 ms standing).
-QUICK = tuple(os.environ["FW_BUILD_QUICK"].split(",")) if os.environ.get("FW_BUILD_QUICK") else ("core/control_alg.c", "hal/stm32f1/soft_float.c")
-FASTER: dict = json.loads(os.environ.get("FW_BUILD_TRY", "{}")) or {}
+# 3.9.0 (F30): with one slot of 220 KB there is room, and everything a balancing tick runs through is built for speed again: the files of TICK with the compiler's
+# own inlining, the four largest of them with -O2 as well. Measured by budget.py under set 9, the tick in which an arc is ordered at speed: 2.81 ms as 3.8.0 was
+# built (111,884 bytes), 2.74 with the inlining (119,504), 2.70 with -O2 for the four (134,468); -O2 or -O3 for every file: 2.71 (153,444), so no more of it.
+# The sums are the same either way (-ffp-contract=off, and the arithmetic is soft_float.c's): algorithm/live/same.py holds set 9 against 3.8.0 tick for tick.
+TICK = ("core/control.c", "core/control_turn.c", "core/control_alg.c", "core/attitude.c", "hal/stm32f1/soft_float.c", "core/control_lab.c", "core/control_zero.c",
+        "core/sf_run.c", "core/fw_tick.c", "core/sample.c", "core/supervisor.c")
+QUICK = tuple(os.environ["FW_BUILD_QUICK"].split(",")) if os.environ.get("FW_BUILD_QUICK") else TICK
+FASTER: dict = json.loads(os.environ.get("FW_BUILD_TRY", "{}")) or {n: ["-O2"] for n in ("core/control.c", "core/control_turn.c", "core/control_alg.c", "core/attitude.c")}
 FLAGS = ["-target", "thumb-freestanding-eabi", "-mcpu=cortex_m3", "-std=c11", "-Os", "-g", "-ffreestanding", "-fno-builtin-printf",
          "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-fno-stack-protector", "-fno-sanitize=all", "-fno-unwind-tables",
          "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Wno-unused-command-line-argument"]

@@ -27,8 +27,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 REPO = Path(__file__).resolve().parents[2]
 
 HEADER_SIZE = 512
-SLOT_BASE = {"A": 0x08009000, "B": 0x08024800}
-IMAGE_MAX = 0x1B800 - HEADER_SIZE
+SLOT_BASE = {"A": 0x08009000}   # 3.9.0 (F30): one slot of 220 kB
+IMAGE_MAX = 0x37000 - HEADER_SIZE
 RAM_BASE, RAM_END = 0x20000000, 0x2000C000
 SIGNED_BYTES = 56
 

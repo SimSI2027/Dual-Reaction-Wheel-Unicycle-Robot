@@ -243,7 +243,7 @@ def make_packed_images() -> int:
     import test_pack_image  # beside this file
 
     broken = test_pack_image.make(BUILD)
-    print(f"{'FAIL' if broken else 'ok  '} pack_image: images for both slots, and its refusals")
+    print(f"{'FAIL' if broken else 'ok  '} pack_image: the image for the slot, and its refusals")
     return broken
 
 
@@ -440,7 +440,7 @@ def main() -> int:
         if name == "verify":
             failures += make_packed_images()
             failures += compare_images()
-            args_extra = ["build/host/packed-a.ubl", "build/host/packed-b.ubl"]
+            args_extra = ["build/host/packed-a.ubl"]
         result = subprocess.run([str(exe), *args_extra], capture_output=True, text=True, cwd=FW)
         print("\n".join(ln for ln in result.stdout.splitlines() if ln.strip() and not ln.startswith(("LINE ", "FAST ", "BBOX ", "NOTE "))))
         if name == "fast":

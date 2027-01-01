@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * H7: Ed25519 (RFC 8032, 7.1, tests 1 to 3) and the images pack_image.py makes.
- * Arguments: the packed images for slot A and slot B, signed with the RFC's
+ * Argument: the packed image for the slot, signed with the RFC's
  * test key 1 (a public test key: never a real one).
  */
 #include <string.h>
@@ -84,7 +84,7 @@ static void test_image(const char *path, uint8_t slot)
     CHECK_EQ(bl_signature_check(slot_memory, key, bl_verify_ed25519), BL_IMG_OK);
     CHECK_EQ(bl_signature_check(slot_memory, zero_key, bl_verify_ed25519), BL_IMG_KEY);
     CHECK_EQ(bl_signature_check(slot_memory, bl_public_key, bl_verify_ed25519), BL_IMG_KEY); /* none built in here */
-    CHECK_EQ(bl_slot_check(slot_read, 0, (uint8_t)(1u - slot), &header) == BL_IMG_OK, 0);
+    CHECK_EQ(bl_slot_check(slot_read, 0, BL_SLOT_GONE, &header), BL_IMG_ADDRESS); /* what was slot B */
 
     /* one changed byte anywhere: the slot check or the signature fails */
     for (size_t i = 0; i < n; i += i < BL_HEADER_SIZE ? 1u : 97u) {
@@ -103,10 +103,7 @@ static void test_image(const char *path, uint8_t slot)
 int main(int argc, char **argv)
 {
     test_vectors();
-    CHECK_EQ(argc, 3);
-    if (argc == 3) {
-        test_image(argv[1], BL_SLOT_A);
-        test_image(argv[2], BL_SLOT_B);
-    }
+    CHECK_EQ(argc, 2);
+    if (argc == 2) { test_image(argv[1], BL_SLOT_A); }
     return t_done("verify");
 }

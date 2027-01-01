@@ -7,8 +7,8 @@
  * the answer, and goes to update mode if that write fails.
  *
  * 07-bootloader (firmware/QUESTIONS.md Q10, answered):
- *  - a slot is started only if it was confirmed once, or is on trial; an image
- *    that was merely uploaded is never a fallback;
+ *  - the slot is started only if it was confirmed once, or is on trial (3.9.0:
+ *    there is one slot, and so no fallback to another);
  *  - a trial gets three starts, one if the watchdog fired after it;
  *  - an empty or unreadable journal, or no startable slot, means update mode.
  */

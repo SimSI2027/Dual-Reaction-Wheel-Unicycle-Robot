@@ -14,7 +14,7 @@ static uint32_t record_address(uint8_t page, uint16_t index)
     return BL_STATE_BASE + (uint32_t)page * BL_PAGE_SIZE + (uint32_t)index * BL_RECORD_SIZE;
 }
 
-static bool slot_value_ok(uint8_t slot) { return slot == BL_SLOT_A || slot == BL_SLOT_B || slot == BL_SLOT_NONE; }
+static bool slot_value_ok(uint8_t slot) { return slot == BL_SLOT_A || slot == BL_SLOT_GONE || slot == BL_SLOT_NONE; }
 
 void bl_state_empty(bl_state_t *st)
 {

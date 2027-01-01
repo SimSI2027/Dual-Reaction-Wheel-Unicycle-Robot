@@ -32,7 +32,8 @@ import scenario
 import test_pack_image
 import world as worlds
 
-LOADER, STATE, SLOT = 0x08000000, 0x08008000, {"a": 0x08009000, "b": 0x08024800}
+LOADER, STATE, SLOT = 0x08000000, 0x08008000, {"a": 0x08009000}   # 3.9.0 (F30): one slot, 220 kB, to the end of the flash
+SLOT_SIZE = 0x37000
 KEY = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(test_pack_image.RFC_SEED))
 STATUS = re.compile(rb"A:(-?\d+\.\d)B:(-?\d+\.\d)C:(-?\d+\.\d\d)VD:")
 checks = failed = 0
@@ -88,22 +89,33 @@ def beats(firmware: Firmware, n: int) -> None:
         firmware.tick()
 
 
+def waits_for_update(chip) -> tuple[int, bytes]:
+    """From a reset: the bootloader in update mode, nothing started: its answer to "hello" (kind 0x81 and the info). (0, b"") if it starts a firmware.
+    A start is decided within 20 million instructions (the hash of a full slot takes 12 million); then it is asked."""
+    for _ in range(100):
+        chip.run(200_000)
+        if chip.reg.get(0xE000ED08) == SLOT["a"] + 512:
+            return 0, b""
+    return Host(chip).ask(1)
+
+
 def update(images: dict) -> None:
-    """07-bootloader from an empty chip to the second update, with a trial that fails and power cuts."""
+    """07-bootloader from an empty chip to the second update, with a broken image, a trial that fails and power cuts. One slot since 3.9.0."""
     chip = chip_with_loader(images, key=False)
     host = Host(chip)
     kind, info = host.ask(1)
     check(kind == 0x81 and info[21:25] == bytes(4) and chip.core_hz == 64e6, "an empty chip waits for an update; no key built in")
-    before = packed(images, "b", "2.0.0")
-    chip.put(SLOT["b"], before)
-    kind, code = host.upload(1, packed(images, "b", "2.0.1"))
-    check(kind == 0x83 and code[1] == 10 and bytes(chip.read(SLOT["b"], len(before))) == before and host.ask(5, b"\1")[0] == 0x83,
+    check(info[:3] == bytes([1, 1, 0]) and info[14:19] == bytes(5), f"the bootloader says it is 1.1, with one slot ({info.hex()})")
+    before = packed(images, "a", "2.0.0")
+    chip.put(SLOT["a"], before)
+    kind, code = host.upload(0, packed(images, "a", "2.0.1"))
+    check(kind == 0x83 and code[1] == 10 and bytes(chip.read(SLOT["a"], len(before))) == before and host.ask(5, b"\0")[0] == 0x83,
           f"without a key an update is refused before anything is erased ({kind:#x} {code.hex()})")
 
     chip = chip_with_loader(images)
     host = Host(chip)
     kind, code = host.upload(0, packed(images, "a", "2.0.0"))
-    check(kind == 0x84, f"upload into slot A, with the real signature check ({kind:#x} {code.hex()})")
+    check(kind == 0x84, f"upload into the slot, with the real signature check ({kind:#x} {code.hex()})")
     check(host.ask(5, b"\0")[0] == 0x82, "activate")
     check(until_reset(lambda: chip.run(1_000_000), 400) == "reset", "the bootloader restarts the chip")
     chip.reset()
@@ -117,42 +129,64 @@ def update(images: dict) -> None:
     chip.power_on()
     firmware = firmware_runs(chip, "a")
     beats(firmware, 600)  # it must have been still for 2 s
-    confirmed = chip.read(SLOT["a"], 110 * 1024)
 
-    # command 50: back into the bootloader, and the other slot
+    # command 50: back into the bootloader
     chip.bluetooth(scenario.command(0x50, 0x5550))
     check(until_reset(lambda: beats(firmware, 40), 20) == "reset", "command 50 leaves the firmware")
     asked = chip.reg[0x40006C04]
     chip.reset()
     host = Host(chip)
     kind, info = host.ask(1)
-    check(kind == 0x81 and info[9] & 3 == 3 and info[25 - 4:25] != bytes(4), "update mode; slot A valid and confirmed")
-    image = packed(images, "b", "2.0.1")
-    check(host.upload(0, packed(images, "a", "2.0.1"))[0] == 0x83, "the confirmed slot is refused (BL-6)")
+    check(kind == 0x81 and info[9] & 3 == 3 and info[25 - 4:25] != bytes(4), "update mode; the slot valid and confirmed")
+    confirmed_state = chip.read(LOADER, 0x40000)
+    image = packed(images, "a", "2.0.1")
+    kind, code = host.upload(1, image)
+    check(kind == 0x83 and code[1] == 2 and chip.read(LOADER, 0x40000) == confirmed_state, f"what was slot B is refused, nothing erased ({kind:#x} {code.hex()})")
+    kind, code = host.upload(0, image + bytes(SLOT_SIZE + 4 - len(image)))
+    check(kind == 0x83 and code[1] == 3 and chip.read(LOADER, 0x40000) == confirmed_state, f"more than the slot holds is refused, nothing erased ({kind:#x} {code.hex()})")
+
+    # a broken image over the program that ran: refused, never started; the bootloader waits, and takes the whole one
     broken = bytearray(image)
     broken[5000] ^= 1
-    kind, code = host.upload(1, bytes(broken))
-    check(kind == 0x85 and code == b"\x06" and host.ask(5, b"\1")[0] == 0x83, "one wrong bit: hash refused, not activated")
-    kind, code = host.upload(1, image)
-    check(kind == 0x84 and host.ask(5, b"\1")[0] == 0x82, "upload into slot B and activate")
+    kind, code = host.upload(0, bytes(broken))
+    check(kind == 0x85 and code == b"\x06" and host.ask(5, b"\0")[0] == 0x83, "one wrong bit: hash refused, not activated")
+    for how in ("reset", "power"):
+        chip.reset() if how == "reset" else chip.power_on()
+        kind, info = waits_for_update(chip)
+        check(kind == 0x81 and info[9] & 3 == 0 and chip.motors() == (False, 0, 0, 0), f"after a {how} the broken image is not started: update mode, motors off ({kind:#x})")
+    host = Host(chip)
+    kind, code = host.upload(0, image)
+    check(kind == 0x84 and host.ask(5, b"\0")[0] == 0x82, "the whole image is taken after it, and activated")
     check(until_reset(lambda: chip.run(1_000_000), 400) == "reset", "restart")
 
-    # the trial never confirms itself (no app talks to it): after three starts the old one is back
+    # the trial never confirms itself (no app talks to it): after three starts it is given up, and there is no other program: update mode
     chip.reset()
     starts = []
-    for _ in range(4):
+    for _ in range(3):
         firmware = Firmware(chip)
         firmware.sample(LYING)
         firmware.start()
-        starts.append("b" if chip.reg[0xE000ED08] == SLOT["b"] + 512 else "a")
+        starts.append("a" if chip.reg[0xE000ED08] == SLOT["a"] + 512 else "?")
         for _ in range(300):
             firmware.tick()
         chip.reset(1 << 26)  # the reset button
-    check(starts[0] == "b" and starts[-1] == "a" and starts.count("b") <= 3, f"a trial nobody confirms is given up: {starts}")
+    kind, info = waits_for_update(chip)
+    check(starts == ["a"] * 3 and kind == 0x81 and info[9] & 4 and info[20] == 1 and chip.motors() == (False, 0, 0, 0),
+          f"a trial nobody confirms is given up after three starts: update mode, nothing started ({starts}, {kind:#x})")
+    host = Host(chip)
+    check(host.upload(0, image)[0] == 0x84 and host.ask(5, b"\0")[0] == 0x82, "and the update, sent again, is taken")
+    check(until_reset(lambda: chip.run(1_000_000), 400) == "reset", "restart")
+    chip.reset()
+    firmware = firmware_runs(chip, "a")
+    check(until_reset(lambda: beats(firmware, 40), 200) == "reset", "this time the trial confirms itself")
+    chip.reset()
+    firmware_runs(chip, "a")
 
-    # power cuts, each during an upload from the confirmed state
+    # power cuts, each during an upload from the confirmed state: the old program (cut inside the first record), or nothing; never half a program
     state = chip.read(LOADER, 0x40000)
-    for cut in (1, 2, 30, 57, 58, 200, 9000):
+    image = packed(images, "a", "2.0.2")
+    ran = []
+    for cut in (0, 7, 8, 58, 200, 9000):
         chip.put(LOADER, state)
         chip.power_on()
         chip.reg[0x40006C04] = asked  # as command 50 left it
@@ -160,15 +194,28 @@ def update(images: dict) -> None:
         chip.run(3_000_000)
         chip.cut_after = cut
         try:
-            Host(chip).upload(1, image)
+            Host(chip).upload(0, image)
             check(False, f"the power fails at flash operation {cut}")
         except Reset:
             pass
         chip.cut_after = None
         chip.power_on()
-        firmware_runs(chip, "a")
-    check(chip.read(SLOT["a"], 110 * 1024) == confirmed, "the confirmed slot never changed")
-    touched = {("state" if a < SLOT["a"] else "a" if a < SLOT["b"] else "b") if a >= STATE else "loader" for _, a in chip.flash_changes}
+        kind, info = waits_for_update(chip)
+        if kind == 0x81:
+            ran.append("-")
+            check(info[9] & 2 == 0 and chip.motors() == (False, 0, 0, 0), f"cut {cut}: update mode, nothing confirmed, motors off")
+            if ran.count("-") > 1 and cut != 9000:
+                continue   # the upload again takes half a minute here: after the first such cut and after the last (test_power.py: after every one)
+            host = Host(chip)
+            check(host.upload(0, image)[0] == 0x84 and host.ask(5, b"\0")[0] == 0x82, f"cut {cut}: the same update, sent again, goes through")
+            check(until_reset(lambda: chip.run(1_000_000), 400) == "reset", "restart")
+            chip.reset()
+            firmware_runs(chip, "a")
+        else:
+            ran.append("old")
+            check(chip.read(SLOT["a"], SLOT_SIZE) == state[SLOT["a"] - LOADER:], f"cut {cut}: the old program runs, and not a byte of it has changed")
+    check(ran[0] == "old" and ran[-1] == "-" and ran == sorted(ran, reverse=True), f"power cuts in an upload: the old program only before \"begin\" is on flash: {ran}")
+    touched = {("state" if a < SLOT["a"] else "slot") if a >= STATE else "loader" for _, a in chip.flash_changes}
     check("loader" not in touched, "the bootloader never touches itself")
     check(not chip.broken, f"rules of the chip: {chip.broken[:3]}")
 
@@ -180,11 +227,11 @@ def flash_guard(images: dict) -> None:
     symbols = build_target.symbols(build_target.OUT / "bootloader.elf")
     _, program, erase, _ = struct.unpack("<4I", chip.read(symbols["BOOT_FLASH"], 16))
     wrong = []
-    for opened, base in ((0xFF, None), (0, SLOT["a"]), (1, SLOT["b"]), (2, None)):
+    for opened, base in ((0xFF, None), (0, SLOT["a"]), (1, None), (2, None)):   # 1: what was slot B
         chip.call(symbols["boot_flash_open_slot"], 0, opened)
         for page in range(LOADER, LOADER + 0x40000 + 0x1000, 0x800):
             chip.run(5000)  # its own loop feeds the watchdog
-            allowed = STATE <= page < SLOT["a"] or (base is not None and base <= page < base + 0x1B800)
+            allowed = STATE <= page < SLOT["a"] or (base is not None and base <= page < base + SLOT_SIZE)
             before = len(chip.flash_changes)
             if (chip.call(erase, 0, page) == 0) != allowed or (len(chip.flash_changes) > before) != allowed:
                 wrong.append(("erase", opened, hex(page)))
@@ -195,7 +242,7 @@ def flash_guard(images: dict) -> None:
                 wrong.append(("program twice", opened, hex(page)))
             if chip.call(erase, 0, page + 2) == 0 or chip.call(program, 0, page + 1, 0) == 0:
                 wrong.append(("odd address", opened, hex(page)))
-    check(not wrong, f"the flash driver refuses every page but the boot state's and the open slot's: {wrong[:3]}")
+    check(not wrong, f"the flash driver refuses every page but the boot state's and the open slot's (one slot, to the end of the flash): {wrong[:3]}")
     check(not chip.broken and chip.reg[0x40022010] & 0x80, f"and locks the flash again: {chip.broken[:3]}")
 
 
@@ -331,7 +378,7 @@ def wires(images: dict) -> None:
         stuck = until_reset(lambda: chip.run(1000), 1)
     check(stuck == "watchdog", "a program that stands still is ended by the watchdog within 0.1 s")
 
-    chip = ready(images, "b")
+    chip = ready(images, "a")
     chip.crystal_hz = 12e6
     firmware = Firmware(chip)
     firmware.start()
@@ -380,6 +427,8 @@ def balance(images: dict) -> dict:
         rx = b""
         if k == 1000:
             rx = scenario.key(1)
+        elif k == 600:
+            rx = scenario.command(0x6B, 10)   # 3.8.0 (HW-5): at 20 kHz the pins get half as much again of a small command; at 10 kHz they get what the core says, and that is compared here
         elif k == 3000:
             rx = scenario.command(0x10, 900)
         elif k == stop:

@@ -25,7 +25,7 @@ firmware/
   hal/       hal.h: what the firmware needs from the board; stm32f1/: the chip, register by register
   bench/     the bench program: measures the open board values. No control law, no supervisor, no start (BENCH-GUIDE.md)
   app/       main.c: start order, tick handler, main loop; vectors.c
-  link/      one link script for the bootloader and both slots
+  link/      one link script for the bootloader and the slot
   tests/     host/ unit tests (H), replay/ recordings (R), model/ closed loop with the plant (M), target/ the linked programs
              on an emulated chip, board/ invented board values for tests
   scripts/   host_tests.py  build_target.py  budget.py  design_control.py  monte_carlo.py  figures.py  pack_image.py  privacy_scan.py
@@ -170,8 +170,7 @@ They survive a reset, not a power cut. Three 16-bit words:
 |---|---|---|---|
 | Bootloader | 0x0800 0000 to 0x0800 7FFF | 32 KB | the ROM loader only (never by itself) |
 | Boot state: journal, two pages | 0x0800 8000 to 0x0800 8FFF | 4 KB | the bootloader only |
-| Slot A: 512-byte header, then the image | 0x0800 9000 to 0x0802 47FF | 110 KB | the bootloader, during an update of slot A |
-| Slot B | 0x0802 4800 to 0x0803 FFFF | 110 KB | the bootloader, during an update of slot B |
+| The slot: 512-byte header, then the image (3.9.0: one slot; until 3.8.0 two of 110 KB) | 0x0800 9000 to 0x0803 FFFF | 220 KB | the bootloader, during an update |
 
 Images run in place: each release is linked twice (vector table at slot start + 0x200) and the updater sends the build for the slot
 that is not confirmed. The bootloader's flash driver refuses every address outside the boot-state pages and the slot named in
@@ -194,7 +193,7 @@ operation: the state read afterwards is the old one or the new one.
 5. A slot on trial whose starts are used up, or with a bad image: it did not confirm itself. Mark it bad, clear the trial, note
    "rolled back".
 6. The confirmed slot, if its image checks (header CRC, magic, format, size, slot address, vectors inside RAM and the image,
-   SHA-256). If not: mark it bad and start the other slot only if that one was confirmed once.
+   SHA-256). If not: mark it bad and wait in update mode (3.9.0: there is no other slot).
 7. Nothing startable: update mode. An image that was only uploaded is never started except through its one trial.
 
 ### Update, verification, rollback
@@ -208,7 +207,7 @@ operation: the state read afterwards is the old one or the new one.
 | `activate` | bootloader | only for the slot verified in this session; journal: on trial; reset | either not yet on trial, or on trial |
 | trial starts | bootloader, firmware | started as trial, three times at most; the firmware shows flag 1024 and refuses starts (reason 28) | the start was counted: the next reset is the next try |
 | confirmation | firmware, then bootloader | self-test passed, 30 s without watchdog reset, one valid Bluetooth frame, lying still: confirm word, reset; the bootloader writes "confirmed" | not confirmed: rolled back at the next reset |
-| fourth reset, or a watchdog reset | bootloader | rollback: trial slot bad, the confirmed slot starts, flag 2048 | the journal write is atomic: old or new state |
+| fourth reset, or a watchdog reset | bootloader | the trial is given up: the slot is bad, the bootloader waits in update mode (3.9.0; until 3.8.0 the confirmed slot started, flag 2048) | the journal write is atomic: old or new state |
 
 Recovery beyond all of this: the ROM loader over USB, which neither program can disable (HW-10, BL-9).
 
@@ -221,7 +220,7 @@ button entry: pressed = low by the schematic; Bluetooth receive goes by DMA so t
 ```
 python firmware/scripts/host_tests.py              # source rules, H tests, replay R1, model tests
 python firmware/scripts/host_tests.py --sanitize   # the same under address and undefined-behaviour sanitizers (gcc, clang)
-python firmware/scripts/build_target.py            # bootloader and both slots for the chip (zig cc), with invented board values
+python firmware/scripts/build_target.py            # bootloader and the firmware for the chip (zig cc), with invented board values
 python firmware/tests/target/test_target.py        # those programs on the emulated chip: updates, power cuts, balancing
 python firmware/scripts/privacy_scan.py            # before every commit (CLEANROOM.md)
 ```

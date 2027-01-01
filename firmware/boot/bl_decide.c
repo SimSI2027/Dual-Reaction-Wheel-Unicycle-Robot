@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "bl_decide.h"
 
-static bool is_slot(uint8_t slot) { return slot == BL_SLOT_A || slot == BL_SLOT_B; }
+static bool is_slot(uint8_t slot) { return bl_is_slot(slot); }
 
 static void give_up_trial(bl_decision_t *out)
 {
@@ -56,10 +56,9 @@ void bl_decide(const bl_decide_in_t *in, bl_decision_t *out)
         give_up_trial(out);
     }
 
-    /* Step 5: the confirmed slot; step 6: if it fails its check, the other one, if that was confirmed once. */
+    /* Step 5: the confirmed slot. Step 6: if it fails its check it is bad, and there is no other (3.9.0: one slot): update mode. */
     if (is_slot(st->confirmed)) {
         uint8_t c = st->confirmed;
-        uint8_t other = (uint8_t)(1u - c);
         if ((st->slot_flags[c] & BL_FLAG_BAD) == 0u) {
             if (in->slot_ok(in->ctx, c)) {
                 out->action = BL_ACT_START;
@@ -69,14 +68,6 @@ void bl_decide(const bl_decide_in_t *in, bl_decision_t *out)
             st->slot_flags[c] |= BL_FLAG_BAD;
             out->state_changed = true;
         }
-        if (st->slot_flags[other] == 0u && in->slot_ok(in->ctx, other)) {
-            st->confirmed = other;
-            out->state_changed = true;
-            out->rolled_back = true;
-            out->action = BL_ACT_START;
-            out->slot = other;
-            return;
-        }
     }
     out->why = BL_WHY_NO_IMAGE;
 }
@@ -84,8 +75,9 @@ void bl_decide(const bl_decide_in_t *in, bl_decision_t *out)
 bool bl_state_begin(bl_state_t *st, uint8_t slot)
 {
     if (!is_slot(slot)) { return false; }
-    if (slot == st->confirmed && (st->slot_flags[slot] & BL_FLAG_BAD) == 0u) { return false; } /* BL-6 */
-    if (slot == st->confirmed) { st->confirmed = BL_SLOT_NONE; } /* it was bad: now it is gone */
+    /* BL-6 as it is from 3.9.0 on: there is one slot, so an upload takes the place of the program that runs. From here on nothing is confirmed:
+     * whatever a power cut leaves, the bootloader starts nothing and waits for the upload again. */
+    if (slot == st->confirmed) { st->confirmed = BL_SLOT_NONE; }
     if (slot == st->trial) {
         st->trial = BL_SLOT_NONE;
         st->trial_starts = 0;
@@ -96,7 +88,7 @@ bool bl_state_begin(bl_state_t *st, uint8_t slot)
 
 bool bl_state_activate(bl_state_t *st, uint8_t slot)
 {
-    if (!is_slot(slot) || slot == st->confirmed) { return false; }
+    if (!is_slot(slot) || slot == st->confirmed) { return false; }   /* confirmed: nothing was uploaded since */
     if ((st->slot_flags[slot] & BL_FLAG_BAD) != 0u) { return false; }
     st->trial = slot;
     st->trial_starts = 0;

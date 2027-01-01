@@ -12,7 +12,7 @@
  *   4  u8  confirmed slot (0, 1, 0xFF none)
  *   5  u8  slot on trial (0, 1, 0xFF none)
  *   6  u8  how often the trial slot was started
- *   7  u8  flags of slot A        8  u8  flags of slot B
+ *   7  u8  flags of the slot      8  u8  was: flags of slot B (3.9.0: there is one slot; kept, so that an old record still reads)
  *   9  5 bytes 0
  *   14 u16 CRC-16/CCITT-FALSE of bytes 0 to 13
  *
@@ -34,7 +34,7 @@
 
 typedef struct {
     uint16_t seq;
-    uint8_t  confirmed;      /* BL_SLOT_A, BL_SLOT_B or BL_SLOT_NONE */
+    uint8_t  confirmed;      /* BL_SLOT_A or BL_SLOT_NONE (an old record may name BL_SLOT_GONE: it is started no more) */
     uint8_t  trial;
     uint8_t  trial_starts;
     uint8_t  slot_flags[2];

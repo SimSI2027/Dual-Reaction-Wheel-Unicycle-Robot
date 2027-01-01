@@ -38,6 +38,7 @@ static bool allowed(uint32_t a)
 {
     CHECK(bl_guard_allows(open_slot, a)); /* the protocol never even asks for another address */
     CHECK(protect == BL_SLOT_NONE || a < bl_slot_base(protect) || a >= bl_slot_base(protect) + BL_SLOT_SIZE);
+    CHECK(a >= BL_STATE_BASE);              /* never the bootloader itself */
     if (power_off || flash_broken) { return false; }
     ops++;
     if (ops_left == 0) { power_off = true; }
@@ -225,7 +226,7 @@ static bl_decision_t reset(uint16_t request)
     return d;
 }
 
-static void install_first(void) /* a robot with a confirmed image in slot A */
+static void install_first(void) /* a robot with a confirmed image in its slot */
 {
     memset(flash, 0xFF, sizeof flash);
     protect = BL_SLOT_NONE;
@@ -238,7 +239,6 @@ static void install_first(void) /* a robot with a confirmed image in slot A */
     CHECK(d.action == BL_ACT_START && d.slot == BL_SLOT_A && d.trial);
     d = reset(BL_REQUEST_CONFIRM);
     CHECK(d.action == BL_ACT_START && d.slot == BL_SLOT_A && !d.trial);
-    protect = BL_SLOT_A;
     boot();
 }
 
@@ -249,29 +249,37 @@ static void whole_update(void)
     install_first();
     CHECK_EQ(ask(0x01, 0, 0), 0x81);
     CHECK_EQ(to_host[4], BL_INFO_SIZE);
-    CHECK_EQ(to_host[6 + BL_INFO_SLOTS], 3);      /* A: valid, confirmed */
+    CHECK_EQ(to_host[6 + BL_INFO_VERSION + 1], 1); /* bootloader 1.1: one slot */
+    CHECK_EQ(to_host[6 + BL_INFO_SLOTS], 3);      /* the slot: valid, confirmed */
     CHECK_EQ(offset_at(6 + BL_INFO_SLOTS + 1), 0x00010002);
-    CHECK_EQ(to_host[6 + BL_INFO_SLOTS + 5], 8);  /* B: nothing */
+    CHECK(to_host[6 + BL_INFO_SLOTS + 5] == 0 && offset_at(6 + BL_INFO_SLOTS + 6) == 0);  /* what told of slot B: nothing */
     CHECK_EQ(to_host[6 + BL_INFO_TRIAL], 0xFF);
     CHECK_EQ(offset_at(6 + BL_INFO_CHIP), 0x10036414);
 
-    uint32_t total = make_image(BL_SLOT_B, BL_IMAGE_MAX, 9); /* the largest there is */
+    uint32_t total = make_image(BL_SLOT_A, BL_IMAGE_MAX, 9); /* the largest there is: 220 kB, to the last byte of the flash */
     busy_frames = 0;
-    CHECK(upload(BL_SLOT_B, total));
-    CHECK(busy_frames >= 3 && memcmp(&flash[BL_SLOT_B_BASE - BL_LOADER_BASE], image, total) == 0);
+    CHECK(upload(BL_SLOT_A, total));
+    CHECK(total == 0x37000u && busy_frames >= 6 && memcmp(&flash[BL_SLOT_A_BASE - BL_LOADER_BASE], image, total) == 0);
     CHECK_EQ(ask(0x04, 0, 0), 0x84);
     lose_answer = 1; /* the answer to "activate" is lost: the repeat still gets it */
-    CHECK_EQ(ask_activate(BL_SLOT_B), 0x82);
+    CHECK_EQ(ask_activate(BL_SLOT_A), 0x82);
     t0 = now;
     was_reset = false;
     while (!was_reset && now - t0 < 5000u) { was_reset = bl_proto_poll(&proto, now) == BL_RESET; now++; }
     CHECK(was_reset);
     bl_decision_t d = reset(0);
-    CHECK(d.action == BL_ACT_START && d.slot == BL_SLOT_B && d.trial);
+    CHECK(d.action == BL_ACT_START && d.slot == BL_SLOT_A && d.trial);
     reset(0);
     reset(0);
-    d = reset(0); /* three starts, never confirmed */
-    CHECK(d.action == BL_ACT_START && d.slot == BL_SLOT_A && d.rolled_back);
+    d = reset(0); /* three starts, never confirmed: there is no other program (3.9.0), so it waits for an update and starts nothing */
+    CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && d.rolled_back);
+    boot();       /* ... and takes one */
+    total = make_image(BL_SLOT_A, 4096, 5);
+    CHECK(upload(BL_SLOT_A, total) && ask(0x04, 0, 0) == 0x84 && ask_activate(BL_SLOT_A) == 0x82);
+    d = reset(0);
+    CHECK(d.action == BL_ACT_START && d.slot == BL_SLOT_A && d.trial);
+    d = reset(BL_REQUEST_CONFIRM);
+    CHECK(d.action == BL_ACT_START && d.slot == BL_SLOT_A && !d.trial);
 }
 
 static void refusals(void)
@@ -279,19 +287,21 @@ static void refusals(void)
     uint32_t total;
     uint8_t b[16] = {0};
     install_first();
-    total = make_image(BL_SLOT_B, 2048, 1);
+    total = make_image(BL_SLOT_A, 2048, 1);
     CHECK(ask_data(0, 16) == 0x83 && code() == BL_REF_NOT_BEGUN);
     CHECK(ask(0x04, 0, 0) == 0x83 && code() == BL_REF_NOT_BEGUN);
-    CHECK(ask_activate(BL_SLOT_B) == 0x83 && code() == BL_REF_NOT_VERIFIED);
-    CHECK(ask_begin(BL_SLOT_A, total, 0) == 0x83 && code() == BL_REF_SLOT); /* the confirmed one */
+    CHECK(ask_activate(BL_SLOT_A) == 0x83 && code() == BL_REF_NOT_VERIFIED);
+    CHECK(ask_begin(BL_SLOT_GONE, total, 0) == 0x83 && code() == BL_REF_SLOT); /* what was slot B */
     CHECK(ask_begin(2, total, 0) == 0x83 && code() == BL_REF_SLOT);
-    CHECK(ask_begin(BL_SLOT_B, BL_SLOT_SIZE + 4u, 0) == 0x83 && code() == BL_REF_SIZE);
-    CHECK(ask_begin(BL_SLOT_B, 516, 0) == 0x83 && code() == BL_REF_SIZE);
-    CHECK(ask_begin(BL_SLOT_B, total + 2u, 0) == 0x83 && code() == BL_REF_SIZE);
+    CHECK(ask_begin(BL_SLOT_A, BL_SLOT_SIZE + 4u, 0) == 0x83 && code() == BL_REF_SIZE);
+    CHECK(ask_begin(BL_SLOT_A, 516, 0) == 0x83 && code() == BL_REF_SIZE);
+    CHECK(ask_begin(BL_SLOT_A, total + 2u, 0) == 0x83 && code() == BL_REF_SIZE);
     CHECK(ask(0x02, b, 8) == 0x83 && code() == BL_REF_FORMAT);
     CHECK(ask(0x44, 0, 0) == 0x83 && code() == BL_REF_UNKNOWN);
+    CHECK(reset(0).action == BL_ACT_START);   /* a "begin" that is refused costs nothing: the program is still there and starts */
+    boot();
 
-    CHECK_EQ(ask_begin(BL_SLOT_B, total, header_crc()), 0x82);
+    CHECK_EQ(ask_begin(BL_SLOT_A, total, header_crc()), 0x82);
     CHECK_EQ(ask_data(0, 248), 0x82);
     CHECK(ask_data(400, 16) == 0x83 && code() == BL_REF_OFFSET && offset_at(8) == 248); /* a gap */
     CHECK(ask_data(0, 248) == 0x83 && code() == BL_REF_OFFSET);                         /* backward */
@@ -303,15 +313,15 @@ static void refusals(void)
     CHECK(ask_data(2480, 248) == 0x83 && code() == BL_REF_SIZE);                        /* beyond the length of "begin" */
     CHECK_EQ(ask_data(2480, 80), 0x82);
     CHECK_EQ(ask(0x04, 0, 0), 0x84);
-    CHECK(ask_activate(BL_SLOT_A) == 0x83 && code() == BL_REF_NOT_VERIFIED);
+    CHECK(ask_activate(BL_SLOT_GONE) == 0x83 && code() == BL_REF_SLOT);
     CHECK_EQ(ask(0x06, 0, 0), 0x82); /* abort: the image is gone, and what was verified with it */
-    CHECK(flash[BL_SLOT_B_BASE - BL_LOADER_BASE] == 0xFFu && !slot_ok(0, BL_SLOT_B));
-    CHECK(ask_activate(BL_SLOT_B) == 0x83 && code() == BL_REF_NOT_VERIFIED);
+    CHECK(flash[BL_SLOT_A_BASE - BL_LOADER_BASE] == 0xFFu && !slot_ok(0, BL_SLOT_A));
+    CHECK(ask_activate(BL_SLOT_A) == 0x83 && code() == BL_REF_NOT_VERIFIED);
 
     flash_broken = true;
-    CHECK(ask_begin(BL_SLOT_B, total, 0) == 0x83 && code() == BL_REF_FLASH);
+    CHECK(ask_begin(BL_SLOT_A, total, 0) == 0x83 && code() == BL_REF_FLASH);
     flash_broken = false;
-    CHECK_EQ(ask_begin(BL_SLOT_B, total, 0), 0x82);
+    CHECK_EQ(ask_begin(BL_SLOT_A, total, 0), 0x82);
     flash_broken = true;
     CHECK(ask_data(0, 248) == 0x83 && code() == BL_REF_FLASH);
     flash_broken = false;
@@ -322,16 +332,18 @@ static void refusals(void)
 static void verified_is_forgotten(void)
 {
     uint32_t total;
+    bl_decision_t d;
     install_first();
-    total = make_image(BL_SLOT_B, 2048, 1);
-    CHECK(upload(BL_SLOT_B, total) && ask(0x04, 0, 0) == 0x84);
+    total = make_image(BL_SLOT_A, 2048, 1);
+    CHECK(upload(BL_SLOT_A, total) && ask(0x04, 0, 0) == 0x84);
     boot();
-    CHECK(ask_activate(BL_SLOT_B) == 0x83 && code() == BL_REF_NOT_VERIFIED); /* a reset in between */
-    CHECK(slot_ok(0, BL_SLOT_B) && reset(0).slot == BL_SLOT_A);              /* and a merely uploaded image never starts */
+    CHECK(ask_activate(BL_SLOT_A) == 0x83 && code() == BL_REF_NOT_VERIFIED); /* a reset in between */
+    d = reset(0);
+    CHECK(slot_ok(0, BL_SLOT_A) && d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE); /* and a merely uploaded image never starts */
     boot();
-    CHECK(upload(BL_SLOT_B, total) && ask(0x04, 0, 0) == 0x84);
+    CHECK(upload(BL_SLOT_A, total) && ask(0x04, 0, 0) == 0x84);
     CHECK_EQ(ask_data(0, 248), 0x83);
-    CHECK(ask_activate(BL_SLOT_B) == 0x83 && code() == BL_REF_NOT_VERIFIED);
+    CHECK(ask_activate(BL_SLOT_A) == 0x83 && code() == BL_REF_NOT_VERIFIED);
 }
 
 static void bad_images(void)
@@ -346,21 +358,23 @@ static void bad_images(void)
     };
     install_first();
     for (unsigned i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
-        uint32_t total = make_image(BL_SLOT_B, 2048, 1) + CASES[i].size_off;
+        uint32_t total = make_image(BL_SLOT_A, 2048, 1) + CASES[i].size_off;
         image[CASES[i].at] ^= CASES[i].flip;
         if (CASES[i].fix_crc) { put32(&image[508], crc32_ieee(image, 508)); }
         signature_good = !CASES[i].bad_signature;
-        CHECK_EQ(ask_begin(BL_SLOT_B, total, header_crc() + CASES[i].crc_off), 0x82);
+        CHECK_EQ(ask_begin(BL_SLOT_A, total, header_crc() + CASES[i].crc_off), 0x82);
         for (uint32_t at = 0; at < total; at += 244) { CHECK_EQ(ask_data(at, total - at < 244 ? total - at : 244), 0x82); }
         CHECK_EQ(ask(0x04, 0, 0), 0x85);
         CHECK_EQ(to_host[6], CASES[i].want);
         signature_good = true;
-        CHECK(ask_activate(BL_SLOT_B) == 0x83 && code() == BL_REF_NOT_VERIFIED);
-        CHECK(reset(0).slot == BL_SLOT_A);
+        CHECK(ask_activate(BL_SLOT_A) == 0x83 && code() == BL_REF_NOT_VERIFIED);
+        CHECK(reset(0).action == BL_ACT_UPDATE);   /* a broken image is never started; the bootloader waits for a whole one */
         boot();
     }
-    make_image(BL_SLOT_A, 2048, 1); /* built for the other slot */
-    CHECK(upload(BL_SLOT_B, 2560) && ask(0x04, 0, 0) == 0x85 && to_host[6] == BL_IMG_ADDRESS);
+    make_image(BL_SLOT_A, 2048, 1); /* built for what was slot B */
+    put32(&image[12], 0x08024800u + BL_HEADER_SIZE);
+    put32(&image[508], crc32_ieee(image, 508));
+    CHECK(upload(BL_SLOT_A, 2560) && ask(0x04, 0, 0) == 0x85 && to_host[6] == BL_IMG_ADDRESS);
 }
 
 /* PLAN-F1 task 6: without a key no update can succeed, so "begin" must not cost a program, not even a trial's only one. */
@@ -369,53 +383,73 @@ static void no_key(void)
     static uint8_t before[FLASH_SIZE];
     for (int only_a_trial = 0; only_a_trial < 2; only_a_trial++) {
         install_first();
-        make_image(BL_SLOT_B, 2048, 1);
-        CHECK(upload(BL_SLOT_B, 2560) && ask(0x04, 0, 0) == 0x84);
-        if (only_a_trial) { /* as after bench day 2's writing: slot B on trial, nothing in slot A */
-            CHECK_EQ(ask_activate(BL_SLOT_B), 0x82);
-            memset(&flash[bl_slot_base(BL_SLOT_A) - BL_LOADER_BASE], 0xFF, BL_SLOT_SIZE);
+        make_image(BL_SLOT_A, 2048, 1);
+        if (only_a_trial) { /* as after a flight day's writing: the slot on trial, nothing confirmed */
+            CHECK(upload(BL_SLOT_A, 2560) && ask(0x04, 0, 0) == 0x84);
+            CHECK_EQ(ask_activate(BL_SLOT_A), 0x82);
         }
         boot();
         memcpy(before, flash, sizeof flash);
         memset(KEY, 0, sizeof KEY);
-        for (uint8_t slot = BL_SLOT_A; slot <= BL_SLOT_B; slot++) {
+        for (uint8_t slot = BL_SLOT_A; slot <= BL_SLOT_GONE; slot++) {
             CHECK(ask_begin(slot, 2560, header_crc()) == 0x83 && code() == BL_REF_NO_KEY);
             CHECK(ask_data(0, 248) == 0x83 && code() == BL_REF_NOT_BEGUN);
             CHECK(ask(0x04, 0, 0) == 0x83 && code() == BL_REF_NOT_BEGUN);
-            CHECK(ask_activate(slot) == 0x83 && code() == BL_REF_NOT_VERIFIED);
+            CHECK(ask_activate(slot) == 0x83 && code() == (slot == BL_SLOT_A ? BL_REF_NOT_VERIFIED : BL_REF_SLOT));
             CHECK_EQ(ask(0x06, 0, 0), 0x82); /* abort: nothing was begun, nothing is erased */
         }
         CHECK(memcmp(before, flash, sizeof flash) == 0);
         CHECK(ask(0x01, 0, 0) == 0x81 && memcmp(&to_host[6 + BL_INFO_KEY], "\0\0\0\0", 4) == 0); /* it still answers, and says so */
+        CHECK(reset(0).action == BL_ACT_START);   /* and the program, confirmed or on trial, still starts */
         KEY[0] = 1; KEY[1] = 2; KEY[2] = 3;
     }
 }
 
+/*
+ * 3.9.0, one slot: the power fails at every single flash operation of an update over the program that ran. Afterwards the bootloader starts the old
+ * program (the cut came before "begin" was on flash, and not one byte of it has changed), or the new one on trial (the very last write was whole), or
+ * NOTHING: it waits in update mode, and the same update, sent again, goes through. Never a program that is not whole.
+ */
 static void power_cuts(void)
 {
     static uint8_t before[FLASH_SIZE];
-    long all;
+    long all, old = 0, none = 0;
     uint32_t total;
     install_first();
-    total = make_image(BL_SLOT_B, 1024, 1);
+    total = make_image(BL_SLOT_A, 1024, 1);
     memcpy(before, flash, sizeof flash);
     ops = 0;
-    CHECK(upload(BL_SLOT_B, total) && ask(0x04, 0, 0) == 0x84 && ask_activate(BL_SLOT_B) == 0x82);
+    CHECK(upload(BL_SLOT_A, total) && ask(0x04, 0, 0) == 0x84 && ask_activate(BL_SLOT_A) == 0x82);
     all = ops;
     CHECK(all > 800);
     for (long cut = 0; cut < all; cut++) {
         memcpy(flash, before, sizeof flash);
         boot();
         ops_left = cut;
-        bool activated = upload(BL_SLOT_B, total) && ask(0x04, 0, 0) == 0x84 && ask_activate(BL_SLOT_B) == 0x82;
+        bool activated = upload(BL_SLOT_A, total) && ask(0x04, 0, 0) == 0x84 && ask_activate(BL_SLOT_A) == 0x82;
         CHECK(!activated && power_off);
         power_off = false;
         bl_decision_t d = reset(0);
-        /* the old firmware, or, if the cut came in the very last write and that one is whole, the verified new one on trial */
-        CHECK(d.action == BL_ACT_START && (d.slot == BL_SLOT_A || (d.trial && cut == all - 1)));
+        if (d.action == BL_ACT_START && !d.trial) {
+            old++;
+            CHECK(memcmp(&flash[BL_SLOT_A_BASE - BL_LOADER_BASE], &before[BL_SLOT_A_BASE - BL_LOADER_BASE], BL_SLOT_SIZE) == 0);
+        } else if (d.action == BL_ACT_START) {
+            CHECK(cut == all - 1 && memcmp(&flash[BL_SLOT_A_BASE - BL_LOADER_BASE], image, total) == 0);
+        } else {
+            none++;
+            CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE);
+        }
+        CHECK(memcmp(flash, before, BL_STATE_BASE - BL_LOADER_BASE) == 0); /* the bootloader itself is never touched */
         boot();
-        if (cut % 50 == 0) { CHECK(upload(BL_SLOT_B, total) && ask(0x04, 0, 0) == 0x84); } /* and it can be done again */
+        if (cut % 25 == 0 || cut > all - 12) { /* and it can be done again, to the end */
+            CHECK(upload(BL_SLOT_A, total) && ask(0x04, 0, 0) == 0x84 && ask_activate(BL_SLOT_A) == 0x82);
+            d = reset(0);
+            CHECK(d.action == BL_ACT_START && d.slot == BL_SLOT_A && d.trial && memcmp(&flash[BL_SLOT_A_BASE - BL_LOADER_BASE], image, total) == 0);
+            d = reset(BL_REQUEST_CONFIRM);
+            CHECK(d.action == BL_ACT_START && !d.trial && d.state.confirmed == BL_SLOT_A);
+        }
     }
+    CHECK(old >= 1 && old <= 12 && none > 800);   /* the old program survives only the cuts inside the first record */
 }
 
 static void link_trouble(void)
@@ -453,14 +487,13 @@ static void link_trouble(void)
 static void guard(void)
 {
     for (uint32_t a = BL_LOADER_BASE; a < BL_FLASH_END + BL_PAGE_SIZE; a += BL_PAGE_SIZE / 2u) {
-        bool state = a >= 0x08008000u && a < 0x08009000u, in_a = a >= 0x08009000u && a < 0x08024800u;
-        bool in_b = a >= 0x08024800u && a < 0x08040000u;
+        bool state = a >= 0x08008000u && a < 0x08009000u, in_a = a >= 0x08009000u && a < 0x08040000u;   /* 3.9.0: one slot, to the end of the flash */
         CHECK(bl_guard_allows(BL_SLOT_NONE, a) == state);
         CHECK(bl_guard_allows(BL_SLOT_A, a) == (state || in_a));
-        CHECK(bl_guard_allows(BL_SLOT_B, a) == (state || in_b));
+        CHECK(bl_guard_allows(BL_SLOT_GONE, a) == state);
         CHECK(bl_guard_allows(7, a) == state);
     }
-    CHECK(!bl_guard_allows(BL_SLOT_B, 0x1FFFF800u) && !bl_guard_allows(BL_SLOT_A, 0x40022000u)); /* option bytes, registers */
+    CHECK(!bl_guard_allows(BL_SLOT_GONE, 0x1FFFF800u) && !bl_guard_allows(BL_SLOT_A, 0x40022000u)); /* option bytes, registers */
 }
 
 int main(void)

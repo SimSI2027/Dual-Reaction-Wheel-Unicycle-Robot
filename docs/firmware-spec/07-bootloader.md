@@ -1,7 +1,15 @@
 # 7. Bluetooth update bootloader
 
-A small bootloader that can replace the firmware over the Bluetooth link, check what it received, try the new firmware once and go
-back to the old one if it does not confirm itself. The STM32's own ROM loader over USB stays the permanent way back.
+A small bootloader that can replace the firmware over the Bluetooth link, check what it received and try the new firmware. The STM32's own ROM loader
+over USB stays the permanent way back, and from 3.9.0 on the only one.
+
+> **3.9.0 (F30, the owner's order: "make it ONE slot over both, if nothing we use needs the second"): there is one slot of 220 KB.** Until 3.8.0 there were
+> two of 110 KB, and a new firmware was tried from the second while the first stayed as the way back. The robot never used the second: its bootloader has
+> no key built in, so it refuses every update (code 10), and every firmware so far was written by the ROM loader over USB, whole chip, into slot A. **What is
+> lost**: an update over Bluetooth, should a key ever be built in, writes over the program that runs. From "begin" on nothing is started until a whole,
+> signed image has arrived; a power cut or a lost link in the upload, or a new firmware that does not confirm itself in three starts, leaves the bootloader
+> waiting in update mode with the motors off, until an upload goes through or the ROM loader writes the chip. There is no going back to the old program
+> by itself any more ("rolled back" can no longer be said by a firmware that runs). Below, what changed is marked *(3.9.0)*.
 
 > **Using any of this is flashing.** Under the project's [safety rules](../guides/safety.md) nothing may be written to the robot's flash
 > without the owner's explicit approval, each time. Installing the bootloader the first time needs the ROM loader and a write tool,
@@ -15,12 +23,11 @@ back to the old one if it does not confirm itself. The STM32's own ROM loader ov
 |---|---|---|
 | Bootloader | 0x0800 0000 to 0x0800 7FFF | 32 KB (16 pages) |
 | Boot state, two pages | 0x0800 8000 to 0x0800 8FFF | 4 KB (2 pages) |
-| Slot A | 0x0800 9000 to 0x0802 47FF | 110 KB (55 pages) |
-| Slot B | 0x0802 4800 to 0x0803 FFFF | 110 KB (55 pages) |
+| The slot *(3.9.0; until 3.8.0 slot A ended at 0x0802 47FF and slot B followed)* | 0x0800 9000 to 0x0803 FFFF | 220 KB (110 pages) |
 
-- **BL-1** Each slot starts with a 512-byte image header; the firmware's vector table follows at slot start + 0x200 (512-byte aligned,
-  as the vector table of this chip needs). A firmware image runs **in place** from the slot it was built for: each release is linked
-  twice, once for each slot, and the updater sends the build for the slot that is not running. Nothing is ever copied between slots.
+- **BL-1** The slot starts with a 512-byte image header; the firmware's vector table follows at slot start + 0x200 (512-byte aligned,
+  as the vector table of this chip needs). A firmware image runs **in place**. *(3.9.0: one slot, one build. In the journal and in the protocol the slot's
+  number is 0; 1, which was slot B, is a number both still know and no slot: nothing of it is started, erased or written.)*
 - **BL-2** The bootloader runs from the internal oscillator, needs neither the angle sensor nor the EEPROM, and contains no code that
   switches a motor on (SF-19). Its first action is HW-9.
 
@@ -31,7 +38,7 @@ back to the old one if it does not confirm itself. The STM32's own ROM loader ov
 | 0 | 4 | magic: ASCII `UBL2` |
 | 4 | 2 | header version: 1 |
 | 6 | 2 | header size: 512 |
-| 8 | 4 | image size in bytes (after the header), a multiple of 4, at most 112 128 |
+| 8 | 4 | image size in bytes (after the header), a multiple of 4, at most 224 768 *(3.9.0; 112 128 until 3.8.0)* |
 | 12 | 4 | address of the image's vector table: slot start + 0x200 |
 | 16 | 4 | version: major, minor, patch, 0 |
 | 20 | 4 | build number |
@@ -61,13 +68,13 @@ Little-endian. The owner's private signing key is never in the repository; its p
    button is held for 3 s from power-on, or no slot holds a valid image.
 3. **Trial**: if a slot is on trial, has been started fewer than three times and this reset was not by the watchdog after such a
    start, count the start in the record and start it *(owner's decision Q10, 2026-12-14: was one start)*.
-4. **Rollback**: if a slot is on trial and was started three times, or was started and this reset is the watchdog's, the firmware did
-   not confirm itself: mark it bad, clear the trial, start the confirmed slot *(owner's decision Q10, 2026-12-14)*, and leave a "rolled back" note in a backup register for the firmware to report.
-5. Otherwise start the confirmed slot.
+4. **The trial is given up**: if the slot is on trial and was started three times, or was started and this reset is the watchdog's, the firmware did
+   not confirm itself: mark it bad, clear the trial and leave a "rolled back" note in a backup register. *(3.9.0: there is no other program to start, so
+   the bootloader then waits in update mode, and says the note in its info. Until 3.8.0 the confirmed slot was started, owner's decision Q10, 2026-12-14.)*
+5. Otherwise start the slot if it is confirmed.
 6. Before starting a slot: header CRC, magic, vector-table address equal to this slot, image size, and the SHA-256 of the image
-   (0.25 s for a full slot by the estimate of BUDGET.md *(S7: was "about 30 ms")*). A failure marks the slot bad and falls back to the other valid slot, or to update mode if there is none. Only a slot
-   that was confirmed once counts as a fallback: an image that was merely uploaded is never started except through its trial
-   *(S3: written down as built)*.
+   (0.5 s for a full slot of 220 KB by the estimate of BUDGET.md *(S7: was "about 30 ms")*). A failure marks the slot bad and leads to update mode *(3.9.0: there is no
+   other slot to fall back to)*. An image that was merely uploaded is never started except through its trial *(S3: written down as built)*.
    - **No valid application installed** *(S3: written down as built)*: an empty or unreadable journal, or no slot that may be
      started and passes its check: the bootloader waits in update mode for an update. The 120 s limit of BL-5 then only leads
      back to the same waiting.
@@ -90,7 +97,7 @@ end (2 bytes). Little-endian.
 | Type | From | Payload | Meaning |
 |---|---|---|---|
 | `01` hello | host | none | answered by info |
-| `02` begin | host | slot, total length (header + image), CRC-32 of the header | the slot must be the one not confirmed; the bootloader erases it (about 1.5 s, sending busy every 0.5 s), then acks. *(S18)* Refused with code 10 while no key is built in |
+| `02` begin | host | slot, total length (header + image), CRC-32 of the header | the slot is 0 *(3.9.0: the one slot, confirmed or not; from here on the journal says that nothing is confirmed, so a broken upload is never started)*; the bootloader erases it (about 3 s, sending busy every 0.5 s), then acks. *(S18)* Refused with code 10 while no key is built in |
 | `03` data | host | offset (4 bytes), up to 248 bytes | written at that offset if it is the next one expected; a repeat of the last frame is acked again without writing; a gap is refused with the expected offset |
 | `04` end | host | none | verify: header CRC, magic, slot address, size, SHA-256, signature. Answer verified or failed with a code |
 | `05` activate | host | slot | put a verified slot on trial, answer, then reset |
@@ -105,9 +112,10 @@ end (2 bytes). Little-endian.
 
 - **BL-5** Stop and wait: the bootloader answers each frame within 0.5 s (busy during erasing). The host repeats a frame after 1.0 s
   without an answer, at most 5 times, then gives up. The bootloader leaves update mode after 120 s without a valid frame and resets; a
-  half-written slot is then invalid and the confirmed slot starts.
+  half-written slot is then invalid, and the bootloader goes on waiting *(3.9.0: until 3.8.0 the confirmed slot started)*.
 - **BL-6** Erasing and writing only ever touch the slot named in begin, never the bootloader, never the boot-state pages through this
-  protocol, never the slot that is confirmed. *(S18)* While no key is built in, begin is refused before anything is erased: no update could succeed (BL-7), so it could only
+  protocol. *(3.9.0: "never the slot that is confirmed" is gone with the second slot. In its place: "begin" writes into the journal that nothing is
+  confirmed before the first page is erased, and only a verified image that is activated can be started again.)* *(S18)* While no key is built in, begin is refused before anything is erased: no update could succeed (BL-7), so it could only
   destroy a program, on a fresh trial the only one there is.
 - **BL-7** Verification at `end` checks the signature; an image without a valid signature by the built-in key is never activated. Older
   versions are allowed (going back must stay possible).
@@ -118,8 +126,8 @@ What this does not protect against *(S7, from REVIEW-S6, B3 and B4)*:
 
 - **Every start checks the hash, not the signature.** The signature is checked once, at `end`; an image without one cannot become confirmed by way of Bluetooth. But whoever can write
   the flash over USB with the ROM loader can write an image, its hash and the journal. That needs the robot in hand, its case open and a jumper set.
-- **In update mode anyone in Bluetooth range may erase the slot that is not confirmed**: `begin` needs no signature. The confirmed firmware stays and starts after 120 s; what is lost
-  is the way back to the older one until the next update. The robot enters update mode only with the motors off, lying still, at a command or with its button.
+- **In update mode anyone in Bluetooth range may erase the slot** *(3.9.0: the one slot, and so the program)*: `begin` needs no signature. That holds once a key is built in; while none is,
+  `begin` is refused before anything is erased (BL-6), and that is the robot's state. With a key, what is lost is the program, until a signed image is uploaded or the ROM loader writes the chip. The robot enters update mode only with the motors off, lying still, at a command or with its button.
 
 ## Recovery
 

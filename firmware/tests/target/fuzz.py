@@ -11,7 +11,7 @@ Three kinds of job:
   events must be the same, and the motors may only go on in a tick in which a whole start frame came in.
 - wild: the robot lies. Up to 600 bytes at once (more than the receive ring holds), saves, restarts into the update mode, the button.
   The motors must never go on; after a power cycle the settings are within their bounds, whatever was saved.
-- loader: the bootloader in update mode gets damaged and wrong frames. The confirmed slot stays what it is, and starts afterwards.
+- loader: the bootloader in update mode gets damaged and wrong frames. Afterwards nothing is started but a whole program, and a bootloader that waits takes the update (3.9.0: one slot).
 After each: no rule of the chip broken, no hang, and a good frame is still understood.
 Needs what test_target.py needs. No robot; the signing key is the published test key.
 """
@@ -214,7 +214,7 @@ def wild(rng, ticks: int) -> tuple[int, int]:
 
 def loader_frame(rng, image: bytes) -> bytes:
     kind = int(rng.choice([1, 2, 2, 3, 3, 3, 4, 5, 6, 7, int(rng.integers(256))]))
-    slot = int(rng.choice([0, 1, 1, 2, 255]))
+    slot = int(rng.choice([0, 0, 1, 2, 255]))
     body = {2: lambda: struct.pack("<BI", slot, int(rng.choice([len(image), 0, 1, 512, 1 << 17, 0xFFFFFFFF]))) + image[508:512],
             3: lambda: struct.pack("<I", int(rng.choice([0, 0, 248, 247, 496, 1 << 16, 0xFFFFFF00]))) + (image[:248] if rng.random() < 0.5 else rng.bytes(int(rng.integers(0, 252)))),
             5: lambda: bytes([slot])}.get(kind, lambda: rng.bytes(int(rng.integers(0, 12))) if rng.random() < 0.3 else b"")()
@@ -225,7 +225,7 @@ def loader_frame(rng, image: bytes) -> bytes:
 
 def loader(rng, frames: int) -> tuple[int, int]:
     chip, image = test_power.prepared(GIVEN[3])
-    a = chip.read(t.SLOT["a"], test_power.SLOT_SIZE)
+    old = test_power.GIVEN[3]
     sent = resets = 0
 
     def enter() -> None:
@@ -247,14 +247,20 @@ def loader(rng, frames: int) -> tuple[int, int]:
             enter()
         if chip.motors() != (False, 0, 0, 0):
             raise RuntimeError("motors in the bootloader")
-    if chip.read(t.SLOT["a"], test_power.SLOT_SIZE) != a:
-        raise RuntimeError("the confirmed slot changed")
     if chip.broken or any(at < t.STATE for _, at in chip.flash_changes):
         raise RuntimeError(f"rules of the chip: {chip.broken[:3]}")
     chip.run(2_000_000)
     chip.power_on()
-    if test_power.boots(chip) != "a":
-        raise RuntimeError("the confirmed firmware does not start afterwards")
+    # 3.9.0, one slot: a "begin" that a random frame gets right takes the program away, and that is the rule now. What must hold: nothing is started that
+    # is not a whole program, the motors stay off, and a bootloader that waits takes the update.
+    found, lies = test_power.after(chip), test_power.whole(chip, (old, image))
+    if found == "dead" or (found == "runs" and lies is None):
+        raise RuntimeError(f"afterwards: {found}, and the slot holds no whole program" if found == "runs" else "afterwards nothing answers")
+    if found == "waits":
+        test_power.update(chip, image, [""])
+        chip.power_on()
+        if test_power.boots(chip) != "a":
+            raise RuntimeError("the bootloader waited, and the update after it did not last")
     return sent, resets
 
 
@@ -273,7 +279,7 @@ def one(job: tuple[str, int]) -> tuple[str, int, int, int, str]:
 
 def prepare(images: dict, library, image: bytes, state: bytes, bounds: list) -> None:
     GIVEN[:] = [images, fwcore.Firmware(library), image, state, bounds]
-    test_power.GIVEN[:] = [images, image, state]
+    test_power.GIVEN[:] = [images, image, state, t.packed(images, "a", "2.0.0")]
 
 
 def page_bounds() -> list:
@@ -292,8 +298,8 @@ def main() -> int:
     parser.add_argument("--mode", choices=list(MODES))
     args = parser.parse_args()
     began = time.time()
-    images = {name: build_target.image(build_target.link(name)) for name in ("firmware_a", "firmware_b", "bootloader")}
-    state, image = test_power.first_install(images), t.packed(images, "b", "2.0.1")
+    images = {name: build_target.image(build_target.link(name)) for name in ("firmware_a", "bootloader")}
+    state, image = test_power.first_install(images), t.packed({**images, "firmware_a": images["firmware_a"] + bytes(8)}, "a", "2.0.1")
     jobs = [(m, n) for n in range(args.first, args.first + args.jobs) for m in MODES if args.mode in (None, m)]
     failed, total = 0, {m: [0, 0, 0] for m in MODES}
     with multiprocessing.Pool(initializer=prepare, initargs=(images, fwcore.build(), image, state, page_bounds())) as pool:

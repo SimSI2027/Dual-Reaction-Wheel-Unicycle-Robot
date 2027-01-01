@@ -9,7 +9,7 @@
 #include "sha256.h"
 
 #define LOADER_VERSION_MAJOR 1u
-#define LOADER_VERSION_MINOR 0u
+#define LOADER_VERSION_MINOR 1u   /* 1.1: one slot of 220 KB (3.9.0, F30) */
 #define LOADER_VERSION_PATCH 0u
 
 enum { T_HELLO = 0x01, T_BEGIN, T_DATA, T_END, T_ACTIVATE, T_ABORT, T_STATUS, T_LEAVE };
@@ -89,7 +89,7 @@ static void info(bl_proto_t *p)
     put32(&b[BL_INFO_CHIP], p->cfg.chip_id);
     b[BL_INFO_FLASH_KB] = (uint8_t)p->cfg.flash_kb;
     b[BL_INFO_FLASH_KB + 1u] = (uint8_t)(p->cfg.flash_kb >> 8);
-    for (uint8_t slot = BL_SLOT_A; slot <= BL_SLOT_B; slot++) {
+    for (uint8_t slot = BL_SLOT_A; slot <= BL_SLOT_A; slot++) {   /* one slot; the five bytes that told of slot B stay 0 */
         uint8_t *s = &b[BL_INFO_SLOTS + 5u * slot];
         bl_header_t h;
         if (bl_slot_check(p->cfg.flash->read, p->cfg.flash->ctx, slot, &h) == BL_IMG_OK) {
@@ -219,7 +219,7 @@ static void activate(bl_proto_t *p, const uint8_t *b, uint16_t len, uint32_t now
     bl_state_t st = p->journal->state;
 
     if (len != 1u) { refuse(p, BL_REF_FORMAT); return; }
-    if (b[0] != BL_SLOT_A && b[0] != BL_SLOT_B) { refuse(p, BL_REF_SLOT); return; }
+    if (!bl_is_slot(b[0])) { refuse(p, BL_REF_SLOT); return; }
     if (p->verified != b[0]) { refuse(p, BL_REF_NOT_VERIFIED); return; }
     if (!bl_state_activate(&st, b[0])) { refuse(p, BL_REF_SLOT); return; }
     if (bl_journal_append(p->cfg.flash, p->journal, &st) != 0) { refuse(p, BL_REF_FLASH); return; }
@@ -235,7 +235,7 @@ static void abort_transfer(bl_proto_t *p)
     int bad = 0;
 
     forget(p);
-    if (slot != BL_SLOT_NONE && slot != p->journal->state.trial && slot != p->journal->state.confirmed) {
+    if (bl_is_slot(slot) && slot != p->journal->state.trial && slot != p->journal->state.confirmed) {
         p->cfg.open_slot(p->cfg.ctx, slot);
         bad = f->erase_page(f->ctx, bl_slot_base(slot));
         p->cfg.open_slot(p->cfg.ctx, BL_SLOT_NONE);

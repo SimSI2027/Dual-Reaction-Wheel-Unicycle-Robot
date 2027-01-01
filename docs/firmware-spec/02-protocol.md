@@ -196,7 +196,7 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 | 256 | hardware fault: angle sensor or EEPROM not answering (*new*); only the sensor blocks starts (Q5) |
 | 512 | running on the internal oscillator (*new*, HW-1) |
 | 1024 | trial firmware, not yet confirmed (*new*, BL-4) |
-| 2048 | the bootloader went back to the previous firmware (*new*, 07-bootloader) |
+| 2048 | the bootloader went back to the previous firmware (*new*, 07-bootloader). *(3.9.0: with one slot there is no previous firmware; the flag is up in a firmware that was uploaded after the bootloader gave up a trial)* |
 | 4096 | a drive ended by itself: a wall was felt, or the reaction wheels were used up; until the stick is released (*F7, 2.3.0*, CT-23) |
 | 8192 | the black box of the last run waits: no app has said that it holds it (`62 0x00FD`); from the end of a run until that, or until the next run begins (*F8, 2.4.0*, PR-22) |
 | 16384 | it is coming home (command `64`): from the command until it stands at home, gives up, or the stick is moved (*F9, 2.5.0*, PR-24); or it drives by distance (command `65`, *2.7.0*, PR-25); or the lab is under way (command `67 00 PP`, *3.1.0*, PR-27) |

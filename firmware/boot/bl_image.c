@@ -16,7 +16,7 @@ static uint32_t le32(const uint8_t *p)
 
 bl_img_result_t bl_header_check(const uint8_t raw[BL_HEADER_SIZE], uint8_t slot, bl_header_t *out)
 {
-    if (slot != BL_SLOT_A && slot != BL_SLOT_B) { return BL_IMG_ADDRESS; }
+    if (!bl_is_slot(slot)) { return BL_IMG_ADDRESS; }
     if (crc32_ieee(raw, BL_HEADER_SIZE - 4u) != le32(&raw[BL_HEADER_SIZE - 4u])) { return BL_IMG_HEADER_CRC; }
     if (memcmp(raw, "UBL2", 4) != 0) { return BL_IMG_MAGIC; }
     if (raw[4] != 1u || raw[5] != 0u || raw[6] != (BL_HEADER_SIZE & 0xFFu) || raw[7] != (BL_HEADER_SIZE >> 8)) {
@@ -45,7 +45,7 @@ bl_img_result_t bl_slot_check(bl_read_fn read, void *ctx, uint8_t slot, bl_heade
     uint32_t base;
     bl_img_result_t r;
 
-    if (slot != BL_SLOT_A && slot != BL_SLOT_B) { return BL_IMG_ADDRESS; }
+    if (!bl_is_slot(slot)) { return BL_IMG_ADDRESS; }
     base = bl_slot_base(slot);
     if (read(ctx, base, buf, BL_HEADER_SIZE) != 0) { return BL_IMG_READ; }
     r = bl_header_check(buf, slot, out);

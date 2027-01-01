@@ -22,7 +22,7 @@ RFC_PUBLIC = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
 
 
 def fake_firmware(slot: str, size: int = 5001) -> bytes:
-    base = pack_image.SLOT_BASE[slot] + pack_image.HEADER_SIZE
+    base = {"B": 0x08024800}.get(slot, pack_image.SLOT_BASE["A"]) + pack_image.HEADER_SIZE   # "B": linked for what was the second slot until 3.9.0
     body = random.Random(slot).randbytes(size - 8)
     return struct.pack("<II", pack_image.RAM_END, base + 0x101) + body
 
@@ -33,7 +33,7 @@ def quietly(argv: list[str]) -> int:
 
 
 def make(out_dir: Path) -> int:
-    """Writes packed-a.ubl and packed-b.ubl into out_dir. Returns the number of failed checks."""
+    """Writes packed-a.ubl into out_dir. Returns the number of failed checks."""
     broken = 0
 
     def check(ok: bool, what: str) -> None:
@@ -47,19 +47,23 @@ def make(out_dir: Path) -> int:
         key = work / "test.key"
         key.write_text(RFC_SEED + "\n", encoding="ascii")
         check(pack_image.public_bytes(pack_image.load_key(key)).hex() == RFC_PUBLIC, "the public key of RFC test 1")
-        for slot in "AB":
+        for slot in "A":
             raw = work / f"{slot}.bin"
             raw.write_bytes(fake_firmware(slot))
             out = out_dir / f"packed-{slot.lower()}.ubl"
             args = ["pack", "--slot", slot, "--key", str(key), "--version", "2.3.4", "--build", "77", str(raw), str(out)]
             check(quietly(args) == 0, f"packing for slot {slot}")
+        (work / "B.bin").write_bytes(fake_firmware("B"))
 
         # refusals: the other slot's binary, no vector table, too large, bad version, a key inside the repository
         other = work / "B.bin"
         ok_args = ["--key", str(key), "--version", "2.0.0", "--build", "1"]
-        check(quietly(["pack", "--slot", "A", *ok_args, str(other), str(work / "x")]) == 1, "a slot B binary for slot A")
+        check(quietly(["pack", "--slot", "A", *ok_args, str(other), str(work / "x")]) == 1, "a binary linked for what was slot B")
         (work / "junk").write_bytes(bytes(64))
         check(quietly(["pack", "--slot", "A", *ok_args, str(work / "junk"), str(work / "x")]) == 1, "no stack pointer")
+        (work / "most").write_bytes(fake_firmware("A", pack_image.IMAGE_MAX))
+        check(quietly(["pack", "--slot", "A", *ok_args, str(work / "most"), str(work / "most.ubl")]) == 0 and (work / "most.ubl").stat().st_size == 0x37000, "220 kB fit")
+        check(sorted(pack_image.SLOT_BASE) == ["A"], "there is one slot")
         (work / "big").write_bytes(fake_firmware("A", pack_image.IMAGE_MAX + 4))
         check(quietly(["pack", "--slot", "A", *ok_args, str(work / "big"), str(work / "x")]) == 1, "too large")
         check(quietly(["pack", "--slot", "A", "--key", str(key), "--version", "2.0", "--build", "1",

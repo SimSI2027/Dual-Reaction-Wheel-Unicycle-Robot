@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * BL-6: where the bootloader's flash driver may erase and program at all: the
- * two boot-state pages and the one slot opened for an update. The driver asks
+ * two boot-state pages and the slot, while it is opened for an update. The driver asks
  * before every single operation; nothing above it can reach another address.
  */
 #ifndef BL_GUARD_H
@@ -15,7 +15,7 @@
 static inline bool bl_guard_allows(uint8_t open_slot, uint32_t address)
 {
     if (address >= BL_STATE_BASE && address < BL_STATE_BASE + BL_STATE_PAGES * BL_PAGE_SIZE) { return true; }
-    if (open_slot != BL_SLOT_A && open_slot != BL_SLOT_B) { return false; }
+    if (!bl_is_slot(open_slot)) { return false; }
     return address >= bl_slot_base(open_slot) && address < bl_slot_base(open_slot) + BL_SLOT_SIZE;
 }
 

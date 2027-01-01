@@ -99,15 +99,15 @@ static uint16_t command(uint8_t cc, uint16_t argument, uint8_t f[8])
     return 8;
 }
 
-static void installed(void) /* slot A confirmed, slot B uploaded, verified and activated */
+static void installed(void) /* a program was confirmed; a new one was uploaded over it (3.9.0: one slot), verified and activated */
 {
     bl_journal_t journal;
     bl_state_t st;
     memset(pages, 0xFF, sizeof pages);
     bl_state_empty(&st);
     st.confirmed = BL_SLOT_A;
-    CHECK(bl_state_begin(&st, BL_SLOT_B));
-    CHECK(bl_state_activate(&st, BL_SLOT_B));
+    CHECK(bl_state_begin(&st, BL_SLOT_A));
+    CHECK(bl_state_activate(&st, BL_SLOT_A));
     CHECK_EQ(bl_journal_scan(&FLASH, &journal), 0);
     CHECK_EQ(bl_journal_append(&FLASH, &journal, &st), 0);
     request_register = 0;
@@ -135,7 +135,7 @@ static void test_confirms(void)
     uint8_t start[5] = {0x79, 0x62, 0x01, 0x0A, 0x0D};
     installed();
     bl_decision_t r = bootloader();
-    CHECK(r.action == BL_ACT_START && r.slot == BL_SLOT_B && r.trial);
+    CHECK(r.action == BL_ACT_START && r.slot == BL_SLOT_A && r.trial);
     firmware_starts();
 
     ticks(1000, 0, 0);
@@ -148,8 +148,8 @@ static void test_confirms(void)
     request_register = BL_REQUEST_CONFIRM;
 
     r = bootloader();
-    CHECK(r.action == BL_ACT_START && r.slot == BL_SLOT_B && !r.trial && !r.rolled_back);
-    CHECK_EQ(r.state.confirmed, BL_SLOT_B);
+    CHECK(r.action == BL_ACT_START && r.slot == BL_SLOT_A && !r.trial && !r.rolled_back);
+    CHECK_EQ(r.state.confirmed, BL_SLOT_A);
     firmware_starts();
     ticks(UPDATE_CONFIRM_TICKS + 1000, NEUTRAL, 6);
     CHECK_EQ(fw_reset_request(), BL_REQUEST_NONE);       /* confirmed: nothing more to do */
@@ -177,27 +177,38 @@ static void test_cannot_confirm(void)
     /* nobody can talk to it: after three starts the bootloader goes back */
     for (int start = 1; start <= 3; start++) {
         bl_decision_t r = bootloader();
-        CHECK(r.action == BL_ACT_START && r.slot == BL_SLOT_B && r.trial);
+        CHECK(r.action == BL_ACT_START && r.slot == BL_SLOT_A && r.trial);
         firmware_starts();
         ticks(UPDATE_CONFIRM_TICKS + 2000, 0, 0);
         CHECK_EQ(fw_reset_request(), BL_REQUEST_NONE);
         power_was_off = true;
     }
+    /* 3.9.0, one slot: there is no old program to go back to. The bootloader starts nothing and waits for an update, and says "given up" there */
     bl_decision_t r = bootloader();
-    CHECK(r.action == BL_ACT_START && r.slot == BL_SLOT_A && !r.trial && r.rolled_back);
-    firmware_starts();
-    ticks(10, 0, 0);
-    fw_status(&s);
-    CHECK(s.flags & FLAG_ROLLED_BACK);
+    CHECK(r.action == BL_ACT_UPDATE && r.why == BL_WHY_NO_IMAGE && r.rolled_back);
+    r = bootloader();
+    CHECK(r.action == BL_ACT_UPDATE && r.why == BL_WHY_NO_IMAGE);   /* and at every reset after it */
 
-    /* one that hangs: one watchdog reset is enough, and the old firmware refuses starts until the power is off */
+    /* one that hangs: one watchdog reset is enough */
     installed();
     r = bootloader();
     CHECK(r.trial);
     firmware_starts();
     watchdog_fired = true;
     r = bootloader();
-    CHECK(r.slot == BL_SLOT_A && r.rolled_back);
+    CHECK(r.action == BL_ACT_UPDATE && r.why == BL_WHY_NO_IMAGE && r.rolled_back);
+
+    /* a confirmed program that the watchdog reset refuses starts until the power is off, as ever (SF-10) */
+    installed();
+    r = bootloader();
+    firmware_starts();
+    ticks(UPDATE_CONFIRM_TICKS, NEUTRAL, 6);
+    request_register = fw_reset_request();
+    r = bootloader();
+    CHECK(r.action == BL_ACT_START && !r.trial);
+    watchdog_fired = true;
+    r = bootloader();
+    CHECK(r.action == BL_ACT_START && !r.trial && !r.rolled_back);
     firmware_starts();
     ticks(1000, 0, 0);
     uint8_t start_key[5] = {0x79, 0x62, 0x01, 0x0A, 0x0D};
