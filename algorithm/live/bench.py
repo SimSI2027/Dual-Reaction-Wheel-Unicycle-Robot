@@ -43,6 +43,7 @@ FLOWN_GYRO = (15.0, 27.0, 12.0)   # ... as rough as flight 11's black boxes show
 # robot in the middle holds 51 and 57, and the others 46 to 66 at 7,000. The world has it when the environment says so (LIVE_BATTERY=1, or "23.4,2.5,0.16" for
 # another one: the workers of a pool inherit it); without, it is the world of 3.7.0's numbers: 24 V whatever is asked.
 FLOWN_BATTERY = (24.1, 2.5, 0.16)
+TYRE: tuple | None = tuple(float(x) for x in (os.environ["LIVE_TYRE"] + ",1").split(",")[:2]) if os.environ.get("LIVE_TYRE") else None
 BATTERY: tuple | None = (FLOWN_BATTERY if os.environ["LIVE_BATTERY"] == "1" else tuple(float(x) for x in os.environ["LIVE_BATTERY"].split(","))) if os.environ.get("LIVE_BATTERY") else None
 ROUGH: tuple | None = None   # set to FLOWN_GYRO to fly with it
 
@@ -131,6 +132,9 @@ def robot(kind: str, number: int, off: float = 0.2) -> tuple[dict, tuple[float, 
     P = {"new": None, "play": model.with_play, "quick": model.quick, "play9": lambda: model.with_play(model.load("params-flight9.json")),
          "play10": lambda: model.with_play(model.load("params-flight10.json")), "play11": lambda: model.with_play(model.load("params-flight11.json"))}[kind]
     p = robot_world.robot(number, off, P() if P else None)
+    if TYRE is not None:      # F30b: the tyre about the vertical as flight 13's 15 cm circles priced it (0.20 units of A + B a degree to the left and 0.28 to the
+        p["algo"]["dz"] *= TYRE[0]      # right at 0.4 m/s, where the model has 0.32 to 0.37 and 0.43 to 0.49): LIVE_TYRE=0.55,0.7 scales its damping and its
+        p["algo"]["kp"] *= TYRE[1]      # stiffness against twist to that (the pull on a straight falls with the second, from 8.6 to 6.0 units a second)
     return p, p["start"]
 
 

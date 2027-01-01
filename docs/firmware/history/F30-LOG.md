@@ -144,3 +144,93 @@ chip, the target tests in full, the app, flight 14's plan.
    loader, and the chip's program equal to the PC's build tick for tick through 54,000 of them (so building for speed changed no sum).
 9. What F29 left and F30 did not take up: a robot set down 8° askew (6 of 16 leave by 16 cm); circles to the right; the lean from standing; the first drive
    that sprints at 0.21 m/s; the app's "a rung counts only if it leant".
+
+## 9. F30b: one more hour (the owner, 2027-01-01, until 18:55)
+
+His order: two agents, one task each, reading and simulating only (the first write; the stairs), and the endless eight for the session itself. "3.9.0 is NOT
+changed, unless an agent proves it unfit to write or to fly."
+
+### 9.1 The endless eight on the flown price
+
+His question: flight 13 flew eight whole circles of 15 cm, at 0.20 units of A + B a degree to the left and 0.28 to the right at 0.4 m/s: 72 and 101 a
+circle. Is the simulation too pessimistic in tight circles?
+
+- **Yes, at the flown speed, by about half.** In a steady circle of 15 cm at 0.4 m/s the two simulated floors charge 0.32 to 0.37 a degree to the left and
+  0.43 to 0.49 to the right (`algorithm/spins.py`'s equations). **Fitted to both flown prices**: the tyre's damping about the vertical times 0.55 and its
+  stiffness against twist times 0.7 give 0.19 to 0.22 and 0.27 to 0.30 (`LIVE_TYRE=0.55,0.7`, new in `algorithm/live/bench.py`; the pull on a straight falls
+  from 8.6 to 6.0 units a second with it).
+- **But the eight does not fly where those circles flew.** Flight 13's circles leant 8 to 14° at 0.4 m/s and more; the eight's lobes roll at 0.24 to 0.30 m/s
+  and lean 4.5°. There the leaning wheel no longer rolls round by itself, and the fitted tyre too charges 0.26 to 0.35 to the left and 0.37 to 0.49 to the
+  right (95 to 126 and 133 to 176 a circle; simulated with its way in and out, one whole circle 131). Flown at such speeds, flights 10 and 11: 0.42 to 0.70.
+- **The eight as 3.9.0 has it, on the fitted tyre: 3 laps in the middle** (32 robots: none to 5 laps, the middle 3 on either floor; as modelled 1 to 2, four at most),
+  ended by itself, no fall, none outside.
+- **What ends it is not a circle's price but the drift**: a circle to the right costs a third more than one to the left (the tyre's camber), 38 to 49 units
+  a lap at the eight's speed (by the flown prices at 0.4 m/s: 29), and the purse has 160 either way: three to five laps. The figure's own mend, a straight
+  of up to 4 cm past the crossing, pays back about one unit.
+- **Beginning deeper does not help** (tried in a copy: the first lap at 8 and at 10°): none to two laps, a wheel at 100 and more, one or two falls in 16:
+  rolling over from one lean to the other at every crossing spends A - B.
+- **Half circles in turn** (`algorithm/live/halves.py`: a quarter in, half circles left, right, left, a quarter out; frames the app has; no landing told):
+  A + B swings 0.21 to 0.26 a degree turned where full circles in turn swing 0.27 to 0.38, and each swing is half as far; 22 of 24 whole on the fitted tyre
+  (15 of 24 as modelled), the fastest wheel at 67 (81). A fifth to a third cheaper, but the figure marches 30 cm a half circle: three or four to a length
+  of the landing, then it must turn round, and 3.9.0's fence ends arcs that wait. Not endless as built.
+- **The lever that works: balance the two lobes by their lean.** Tried in a copy, three lines, not in 3.9.0: the circle that winds the purse up is told up
+  to 3° more lean (it rolls faster, and a leaning wheel turns by itself), the other as much less, by the purse's middle. **On the fitted tyre 8 robots of 32
+  fly 16 to 40 laps** (40 is the four minutes it was given; none flew 10 before), the middle 4; as modelled 6 of 32 fly 8 to 35, the middle 1. Its price as
+  tried: the figure grows up to 94 cm wide (one robot 9 cm outside the landing), one fall in 32. For F31: a law on the difference of the two lobes' lean,
+  the first lap's winding, and the fence's disc with it.
+
+      static float eight_told(void) { return fmaxf(2.0f, eight.lean + (eight.crossings < 2u ? 0.0f : (eight.kind == eight.more ? 1.0f : -1.0f) * 3.0f * eight.tail / EIGHT_TAIL_MOST)); }
+      /* ... and turn_eight_lean() and turn_eight_speed() take eight_told() where they took eight.lean */
+
+- **What flight 14 must measure to settle it** (from the black box, 200 a second, in each eight): A + B at every crossing, so **what the circle to the
+  left cost and what the one to the right cost, each by itself, and how far the purse's middle moved in a lap** (note 37 says the middle); the speed and
+  the lean in the lobes. Foretold: as modelled 0.39 to 0.44 a degree left and 0.52 to 0.58 right, a drift of 40 to 50 a lap, 1 to 2 laps; on the fitted
+  tyre 0.26 to 0.35 and 0.37 to 0.49, a drift near 40, 3 laps. A flown drift of 15 a lap or less would fly on by itself; a larger one asks for the lever
+  above. The tight circle each way of the same runs gives the price at 0.33 m/s as a second reading.
+
+### 9.2 The first write (agent 1: read and simulated, changed no file; 18 minutes)
+
+**GO.** It could not prove 3.9.0 unfit to write: "No sequence I found bricks the chip beyond the ROM loader or switches a motor on." Every failure it found
+ends in "the loader waits, motors off" or "dark", and the same file or 3.8.0's, written by the chip's own loader, brings the robot back. **Not checked, and
+the one thing that matters: the owner's write tool with the larger file** (size limit, erase wait, read-back).
+
+- **What is new on the real chip**: the loader changed in two commits only (one slot; a watchdog feed in every flash read). The clock code, the flash
+  driver and the journal's format are 3.8.0's; the slot still begins at 0x08009000 and the state pages are at 0x08008000. New on silicon: flash pages 73 to
+  86 (0x08024800 to 0x0802B7FF) hold program for the first time; the loader's check runs over 140 KB, not 112; the tick's files are built with -O2; the
+  tool erases 87 pages (73) and writes 693 blocks (583). The file's last byte is at 0x0802B427.
+- **Run on the emulated chip**: the robot's own file (177,192 bytes, the ledger's sum) starts: the slot after 0.32 s, the first tick at 0.44 s; the first
+  start writes one journal record of 16 bytes and erases nothing; the watchdog's longest unfed stretch is 1 ms in the loader and 0.13 s to the first tick;
+  with the clock's multiplier never locking (8 MHz) the slot starts after 2.5 s, no reset. **3.8.0 with its two-slot loader, confirmed, then 3.9.0
+  written page by page over it with stale bytes behind the file: starts on trial, confirms itself after 30.4 s, stays. The way back: 3.8.0's file written
+  over a 3.9.0 (confirmed, with its trial run out, or with a wrong bit) starts, confirms and stays; then 3.9.0 again, the same.** One wrong bit in the new
+  pages: the loader starts nothing and waits, motors off. The trial: five switch-ons without a confirmation run, run, run, wait, wait; one watchdog reset
+  in the trial and it waits at once; the same file written again starts. 3.8.0's own journal records under a 3.9.0: it starts, as confirmed.
+- **Read only**: no code names the option bytes' key; the chip has no read protection (measured twice, findings.md) and this family none that is for good;
+  nothing is stored in flash above the file (settings are in the EEPROM, both state pages lie inside the file, so every whole-chip write replaces the
+  journal); the loader starts the watchdog (2.0 s, 1.3 to 2.7 by its oscillator) and the firmware sets 50 ms when its ticker starts; **a trial is confirmed
+  by 30 s of ticks in one go, one valid frame from the app, a good crystal clock, the settings read, and the robot lying.** The LED: on with a short dark
+  moment each second, the firmware runs; evenly twice a second, the loader waits or the firmware has a fault; dark, nothing runs.
+- **The risks, by its estimate**: the likeliest is that **the trial runs out (3 to 5 %)**: every reset counts, the one that leaves the chip's own loader,
+  a loose plug, a port opened, each switch-on; then no status line and the LED evenly twice a second: write the same file again. The tool and the larger
+  file (an erase of 1.7 to 3.5 s where it was 1.5 to 2.9): about 3 %. Power or the plug lost half way: 1 %: write again. A weak cell in the 14 new pages:
+  0.5 %: write again with a read-back; if the same, 3.8.0's file, which does not use them. Clocks, flash times against the watchdog, option bytes, stale
+  bytes: under 0.1 % each. A wrong motor start: none found (the loader has no motor code; a firmware on trial refuses starts).
+- **What the emulator fakes** (so not proven): the chip's own loader's write, a clock that locks at once, a watchdog oscillator at exactly 40 kHz, flash
+  without error flags and with fixed times, no option bytes, no brown-out, two cycles an instruction (the tick's 2.86 ms is by that count).
+
+**The bench session's checklist** (the agent's, in its words but shortened):
+
+1. Build with `fill_and_build.py`: 177,192 bytes, SHA-256 `c97ec0baeb42af3f91922434dfa1ab5eb379cc082ad0e79e9f9ff5b9a59b4be4`. Have 3.8.0's file (149,236
+   bytes, `0d71179d…069d`) ready beside it.
+2. Try the tool on its simulated chip with this file: it must take 693 blocks and 87 pages up to 0x0802B427, and its erase wait must allow 4 s or more.
+3. Robot lying, wheels free, switch off, USB in: chip 0x414, 256 KB, not read-protected. If a read or a write is refused: stop, do not unprotect.
+4. Write the whole file, with a read-back if the tool has one: all 177,192 bytes equal, also above 0x08024800.
+5. After the tool's reset (start 1 of 3) look at the LED: on, with a short dark moment each second. Evenly twice a second or dark: write again.
+6. Open no other serial port and no recorder, and do not move the plug: no further reset.
+7. Connect the app: version 3.9.0 (I390) and "on trial".
+8. Leave it lying with the app connected for 40 s: one reset by itself, then "on trial" is gone.
+9. Not confirmed on USB power: switch off, plug out, switch on (start 2), app connected, lying, 40 s: confirmed. **Never make a fourth start unconfirmed.**
+10. Switch off, plug out, switch on: 3.9.0, not on trial, the battery's true voltage, no fault.
+11. No status line and the LED evenly twice a second at any time: write the same file again; if that fails twice, write 3.8.0's file and confirm it so.
+12. In the first run watch for a stop by a late tick or a watchdog reset (the build is new): `67 01 09` does not help there, 3.8.0's file does.
+
