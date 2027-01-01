@@ -182,7 +182,7 @@ circle. Is the simulation too pessimistic in tight circles?
       static float eight_told(void) { return fmaxf(2.0f, eight.lean + (eight.crossings < 2u ? 0.0f : (eight.kind == eight.more ? 1.0f : -1.0f) * 3.0f * eight.tail / EIGHT_TAIL_MOST)); }
       /* ... and turn_eight_lean() and turn_eight_speed() take eight_told() where they took eight.lean */
 
-- **What flight 14 must measure to settle it** (from the black box, 200 a second, in each eight): A + B at every crossing, so **what the circle to the
+- **What flight 14 must measure to settle it** (from the recording's fast data, 50 a second, in each eight; the black box holds moments of 1.15 s only): A + B at every crossing, so **what the circle to the
   left cost and what the one to the right cost, each by itself, and how far the purse's middle moved in a lap** (note 37 says the middle); the speed and
   the lean in the lobes. Foretold: as modelled 0.39 to 0.44 a degree left and 0.52 to 0.58 right, a drift of 40 to 50 a lap, 1 to 2 laps; on the fitted
   tyre 0.26 to 0.35 and 0.37 to 0.49, a drift near 40, 3 laps. A flown drift of 15 a lap or less would fly on by itself; a larger one asks for the lever
@@ -233,4 +233,62 @@ the one thing that matters: the owner's write tool with the larger file** (size 
 10. Switch off, plug out, switch on: 3.9.0, not on trial, the battery's true voltage, no fault.
 11. No status line and the LED evenly twice a second at any time: write the same file again; if that fails twice, write 3.8.0's file and confirm it so.
 12. In the first run watch for a stop by a late tick or a watchdog reset (the build is new): `67 01 09` does not help there, 3.8.0's file does.
+
+### 9.3 The stairs (agent 2: read and simulated in its own copy, changed no file; 28 minutes)
+
+**3.9.0 is not proven unfit to fly, so it is not changed**: the healthy robot stayed inside in all 96 robot-runs of flight 14's day. The fault is as the
+first attack said, and a rule of 14 lines mends two of its four ways in simulation. **The rule is not in 3.9.0 and not ripe for it**: two of its thresholds
+were never seen on the real chip. It is F31's first work on the fence.
+
+**The rule** (set 10 only; `attitude.c`, `control.c`, one line in `modules.h`, a stub in two host tests):
+
+    #define FWD_STUCK   2000     /* ticks, 10 s: the thermometer's raw reading the very same so long = it does not move */
+    #define FWD_COLD    0.25f    /* deg/s: it counts as cold: the zero is that unsure */
+    #define FWD_HARD    3.0f     /* g squared (1.73 g), two samples on end, motors on: a hard knock */
+    #define FWD_KNOCKED 1000.0f  /* deg/s: the doubt is at its end within a quarter of a second */
+    bool attitude_zero_lost(void) { return fwd.ten && (fwd.knocked || fwd.still >= FWD_STUCK); }
+    /* attitude_zero_unsure(), first:  */ if (attitude_zero_lost()) { return fwd.knocked ? FWD_KNOCKED : FWD_COLD; }
+    /* attitude_temperature(), first:  */ if (raw != fwd.raw) { fwd.raw = raw; fwd.still = 0; } else if (fwd.still < FWD_STUCK) { fwd.still++; }
+    /* attitude_update(), motors on:   */ fwd.hard = felt > FWD_HARD ? (uint8_t)(fwd.hard + 1u) : 0u;
+                                          if (fwd.hard >= 2u) { fwd.knocked = true; fwd.hard = 0u; }       /* a rest with blocks clears fwd.knocked */
+    /* control.c, the fence's doubt:   */ fminf(attitude_zero_lost() ? FENCE_SLOPE_LOST /* 4096: some 10 cm about the start are inside */ : FENCE_SLOPE_TEN, ...)
+    /* control_hold_choose():          */ if (set < 10u && fence.doubt > FENCE_SLOPE_TEN) { return false; }  /* the zero is lost in this run: it stays under set 10 */
+
+A knock makes the doubt jump, a thermometer that does not move counts as cold, and "stops and stays" is the fence's own work: it brakes, comes home and
+refuses every drive from there until the next rest. The last line was needed: without it 12 of 16 knocked robots still left, by up to 87 cm, in the block
+flown under set 9, whose fence has the old doubt.
+
+**Whole runs, simulated**: flight 14's day, 3 runs, 32 robots (16 a floor), set 10. Robots outside of 32 (the furthest, cm) in runs 1, 2 and 3:
+
+| | before (3.9.0) | with the rule |
+|---|---|---|
+| healthy | 0, 0, 0; the fence spoke 88, 36, 50 times (25, 13, 33 falsely) | the same print, line for line, the eights' laps too |
+| the thermometer stuck | **29 (118)**, 2 (1), 0 | **0, 0, 0**; the fence 497, 679, 456 times (the robot stays home: each refused block counts) |
+| a knock in a drive (0.5 to 0.7 °/s of zero), felt with 2 g | **25 (40), 30 (115), 31 (142)** | **0, 0, 1 (9, in a tight circle)**; the fence 415, 420, 355 times |
+| the same knock, silent (no bump in the accelerometer) | 25 (54), 32 (137), 32 (128) | 25 (84), 30 (122), 31 (148): **not mended** |
+| a gyro whose zero does not follow the thermometer (a true slope of nothing) | 9 (12), 0, 1 (4) | the same: **not mended** |
+
+On flight 13's blocks: stuck 32 and 6 of 32 outside before, 0 and 0 after; the felt knock 32 and 32 before, 5 (6 cm) and 1 after, in the circles on end
+where the healthy robot is outside too (9 of 32 by 6 cm at HEAD: those blocks are not flown on flight 14).
+
+**What it costs, and why it waits for F31**:
+
+- Healthy, on flight 14's day: nothing in simulation, also with the knock's threshold at 1.41 and at 1.22 g. Under a fault the robot is useless by design:
+  it stays home for the rest of the run.
+- The knock is seen from about 1.75 g up: at 1.5 g on two axes none of 32 outside, at the threshold 2, 3 and 6 of 32 by up to 127 cm.
+- **Never seen on the chip**: whether the real thermometer's raw reading flickers within every 10 s, and how high the accelerometer's norm goes in a normal
+  flight (the motors, a joint in the floor, the hands at the start). A jolt by the hands before they let go would keep the run at home: the knock must be
+  cleared at let-go; not built.
+- **A side effect in the simulation**: every simulation without the warming gives the firmware a thermometer that does not move, so the rule counts it as
+  cold there (`fence.py` got better for the wrong reason). The simulated thermometer needs noise first; the proof, the quick suite and the plan's numbers
+  were not run again with the rule.
+- The silent knock can be seen by nothing the robot has. A wider doubt of the slope (0.035) was tried: the slope's case 2 of 32 by 2 cm, but the healthy
+  robot's fences go from 88 to 203 in the first run and one is outside by 10 cm. Not part of the rule.
+- Checked with the rule in: `same.py` every one of 192 runs the same (sets 0, 1, 8, 9), the host tests pass with the two stubs, the program 140,100 bytes.
+- Not examined: small knocks at every rest, the scale left against right, what the app does when `67 01 09` is refused, a note that says "the zero is lost".
+
+**For flight 14** (nothing changes in its blocks): 3.9.0 tells the sensor's temperature every 30 s only (note 33) and records no accelerometer norm, so the
+day can settle only half of it: whether the temperature moves between every two notes. **F31 begins the rule with two readings added to the notes: the
+largest norm of a run and the longest time the raw thermometer stood.** Until then: the stairs blocked with something heavy, as the plan says, and after a
+knock against the robot in flight, Space.
 
