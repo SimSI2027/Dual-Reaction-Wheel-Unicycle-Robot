@@ -187,7 +187,10 @@ def in_vain(r: Run) -> str:
     r.stand()
     r.world.drive_strength = min(1.0, (24.4 / r.drive["kv"] + r.drive["uc"]) / 6000)
     r.world.set(held="air")
-    return f"{r.off_within(600, (3, 5, 6))} ticks after it was lifted"
+    # 800 ticks since 3.9.0 (F30; 600 before). Under set 10 the standing wheel no longer drives back to a mark it left (CT-68), so a lifted wheel that can
+    # just not reach SF-5's speed runs in vain less hard: 24 robots are off after 0.9 to 3.6 s, two of them after more than 3 (set 9: 0.9 to 2.6, none);
+    # with a whole drive after 0.1 to 2.5 s under either set. Every one is switched off; no stop was changed.
+    return f"{r.off_within(800, (3, 5, 6))} ticks after it was lifted"
 
 
 def drive_blocked(r: Run) -> str:
@@ -487,11 +490,18 @@ def prepare(image: bytes, library, places: dict) -> None:
     IMAGE[:] = [image, twin, places]
 
 
-def variables(elf, names: tuple[str, ...]) -> dict[str, tuple[int, int]]:
+def variables(elf, names: dict[str, str]) -> dict[str, tuple[int, int]]:
+    """Where each named variable lies, and its size. names: the variable and the file it is in: control_alg.c has an `a` of its own since 3.2.0, and with two of a
+    name this test stopped before its first case (seen in F30; the nightly campaign had shown it since then)."""
+    found, file = [], ""
     with elf.open("rb") as f:
-        found = [(s.name, s["st_value"], s["st_size"]) for s in ELFFile(f).get_section_by_name(".symtab").iter_symbols() if s["st_info"]["type"] == "STT_OBJECT"]
-    out = {n: (a, size) for n, a, size in found if n in names}
-    assert len(out) == len(names) and len([1 for n, _, _ in found if n in names]) == len(names), found
+        for s in ELFFile(f).get_section_by_name(".symtab").iter_symbols():
+            if s["st_info"]["type"] == "STT_FILE":
+                file = s.name
+            elif s["st_info"]["type"] == "STT_OBJECT":
+                found.append((s.name, file.replace("\\", "/").rsplit("/", 1)[-1], s["st_value"], s["st_size"]))
+    out = {n: (a, size) for n, where, a, size in found if names.get(n) == where}
+    assert len(out) == len(names) and len([1 for n, where, _, _ in found if names.get(n) == where]) == len(names), found
     return out
 
 
@@ -503,7 +513,7 @@ def main() -> int:
     args = parser.parse_args()
     began = time.time()
     elf = build_target.link("firmware_a")
-    given = (build_target.image(elf), fwcore.build(), variables(elf, ("a", "c")))
+    given = (build_target.image(elf), fwcore.build(), variables(elf, {"a": "attitude.c", "c": "control.c"}))
     jobs = [(name, seed) for seed in range(args.first, args.first + args.each) for name in CASES if args.only in name]
     failed, said = 0, {}
     with multiprocessing.Pool(initializer=prepare, initargs=given) as pool:
