@@ -1321,6 +1321,27 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         .. Block13("the ride", 3, 3, Rides9, [RestPwm, .. Told(RideLimits13, Mirror(Ride13))]), Stand(1),
     ]);
 
+    // On the day (2027-01-01) the fence ended 7 of run B's 8 circles and both of its spirals before they began: its doubt of the heading grows with the time and with
+    // all that was turned (4 degrees at the start, near 20 after four circles), and the plan's simulation had begun every block fresh. So run B's blocks are flown
+    // again one to a start: the same steps, the same frames, the same stops.
+    private static TestPattern Short13(string name, params PatternStep[] block) => OfFlight13($"short, {name}", [Stand(2), .. block, Stand(1)]);
+
+    private static TestPattern ShortCircle13(bool right, int lean)
+    {
+        PatternStep[] moves = Wound13([Radius(15), Limit(2, lean), .. Circle12]);
+        return Short13($"the circle {(right ? "right" : "left")} {lean}", Rung13(right ? LadderRight : LadderLeft, Words($"{lean} degrees"), lean, 1, 3, right ? Mirror(moves) : moves));
+    }
+
+    /// <summary>Run B again, one block to a start, what is asked for most first: circles at 12 degrees, circles on end, then the other leans and two circles as one.</summary>
+    public static IReadOnlyList<TestPattern> Flight13Short { get; } =
+    [
+        ShortCircle13(false, 12), ShortCircle13(true, 12), Short13("circles on end", Block13("circles on end", 1, 3, Rides9, Rounds13)),
+        ShortCircle13(false, 14), ShortCircle13(true, 10), ShortCircle13(false, 10), ShortCircle13(true, 14),
+        Short13("two circles left", Block13("two circles as one, to the left", 1, 3, Rides9, Wound13([Radius(20), Roll(8), Arc(360, more: true), Arc(360)]))),
+        Short13("two circles right", Block13("two circles as one, to the right", 1, 3, Rides9, Mirror(Wound13([Radius(20), Roll(8), Arc(360, more: true), Arc(360)])))),
+        ShortCircle13(true, 8),
+    ];
+
     /// <summary>What flight 13 flies (the owner's order F29): the drive and the lean, circles, the catch with spins and dials, the free ride.</summary>
     public static IReadOnlyList<TestPattern> Flight13Day { get; } = [Flight13Lean, Flight13Circles, Flight13Rest, Flight13FreeRide];
 
@@ -1417,6 +1438,12 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
             return (twelve, Flight12DayAgain);
         }
 
+        var brief = Flight13Short.SkipWhile(p => p.Name != chosen).ToList();
+        if (brief.Count > 0)
+        {
+            return (brief, Flight13DayAgain);
+        }
+
         var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
@@ -1433,7 +1460,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, .. Flight12Day, .. Flight11Day, .. Flight10Day, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, .. Flight13Short, .. Flight12Day, .. Flight11Day, .. Flight10Day, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

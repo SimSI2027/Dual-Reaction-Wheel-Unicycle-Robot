@@ -109,6 +109,30 @@ public sealed class Flight13RehearsalTests(ITestOutputHelper output)
         Assert.Contains(day.Said, s => s.Contains("It left the landing. The day stops here.", StringComparison.Ordinal));
     }
 
+    /// <summary>Run B again, one block to a start: the blocks are run B's own, step for step, and the free ride follows them.</summary>
+    [Fact]
+    public void The_short_runs_are_run_Bs_blocks_one_to_a_start()
+    {
+        Assert.Equal(10, TestPattern.Flight13Short.Count);
+        var long13 = TestPattern.Flight13Circles.Steps.ToList();
+        foreach (var run in TestPattern.Flight13Short)
+        {
+            var block = run.Steps.Skip(1).SkipLast(1).ToList();
+            var at = long13.FindIndex(s => s.Block == block[0].Block);
+            Assert.True(at > 0, run.Name);
+            Assert.Equal(block, long13.GetRange(at, block.Count));
+            Assert.True(run.FirstVersion == Version && run.Approval == TestPattern.FlightApproval);
+        }
+
+        var (list, again) = TestPattern.FlightFrom(TestPattern.Flight13Short[0].Name);
+        Assert.Equal(TestPattern.Flight13Short, list);
+        Assert.All(again, p => Assert.Same(TestPattern.Flight13FreeRide, p));
+        using var day = Day([TestPattern.Flight13Short[0], TestPattern.Flight13Short[2]]);
+        day.Begin();
+        day.Until(() => !day.Safety.Status.FlightOn, 1500);
+        Assert.Contains("2 of 2 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+    }
+
     /// <summary>A firmware older than 3.8.0 is told no dial and no landing: the pattern is made for 3.8.0 and is not flown on it.</summary>
     [Fact]
     public void An_older_firmware_is_not_flown_and_gets_no_dial()
