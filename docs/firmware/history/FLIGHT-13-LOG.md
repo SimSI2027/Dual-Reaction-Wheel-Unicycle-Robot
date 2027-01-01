@@ -16,7 +16,7 @@ That got the circles, and the owner hated it (below).
 
 > this was th best flight. i especially loved the tight circles where it powers through the curve and sorta goes back where it came from, those seems to look the coolest. it looks good. sometimes after a hard run, it stops balances, and then there is an agressive push of the forward/backward wheel, seems alsmost unnecessary as it i was calm just a few ms before. look at the data and ia m sure it can show this. the tight circles are off the hook, love the. i absolutely do not like the short tests. i would like to tests to run as long as possible in a run. for specific tests i can understand and wont mind, like the tilt limit. we can set aside site just to do tilt limit testing etc. but lets try to collect data while the robot stands. i hate putting it down and starting the hole thing agian just for less than a minute, this is insane.
 
-The sound (20 or 10 kHz) was asked and not named.
+On the sound, 20 or 10 kHz: "20 seems good, but it seems to have some issues. lets work with what we can for now, we will dial in the sound later with video". Read as: 10 kHz, the calmer one, until a session for the sound, for which the owner brings in video.
 
 ## The push out of the calm
 
