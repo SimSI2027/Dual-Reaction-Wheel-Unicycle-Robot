@@ -44,7 +44,7 @@ Build this first; it is worth a write of its own before the rule is switched on.
 **The fault**: under set 10 the fence's doubt counts on a gyro zero that follows the thermometer (CT-64, CT-67). A knock in flight that moves the zero
 (flown: 0.5 to 2.9 °/s) or a thermometer that stands still puts 25 to 32 of 32 simulated robots outside the landing, by up to 1.4 m.
 
-**The rule** (14 lines; the patch is the exact change): a knock makes the doubt jump, a thermometer that does not move counts as cold, and after
+**The rule** (14 lines; the patch is the exact change **as it was tried: section 6 lists four faults in it that must be mended first**): a knock makes the doubt jump, a thermometer that does not move counts as cold, and after
 either the robot comes home and stays.
 
 ```diff
@@ -241,4 +241,55 @@ alone and **84 / 7 = 12° is not proven arithmetic**: the wheel also carries hal
 **Open, for the builder to decide**: the measure and the margin of "beats set 10" (falls, outside, false fences, laps); K1, K2 and the sign of the
 eight's law; how the three target tests are run and with how many robots `same.py` makes its 192 runs; the host test's file for note 38 (the note is
 made in `control.c`, whose tests stub attitude); the row numbers in APP-CHANGES.
+
+## 6. What an attacker's reading found in the two patches (the last minutes of F30; read against the code, nothing run)
+
+With file and line as the agent gave them; **not checked again by the plan's writer**. "Proven" is its word for what the code shows.
+
+**The fence's rule: do not build the patch as it is.**
+
+1. **The knock is not cleared where the patch says, and can outlive the run** (proven). `fwd.knocked` is cleared only at `if (a.blocks > 0)` on the
+   first sample with the motors on (`attitude.c:488`); any block that is not still puts `a.blocks` to 0 (lines 414 to 416), and the robot is raised out
+   of lying just before the start: the knock then survives into the next run and every later run comes home and stays. **Mend**: clear it where a still
+   block is accepted with the motors off (`attitude.c:419` to `421`).
+2. **A false knock at the start** (the path proven, how often not): `felt` is the raw sample, gravity in it, all three axes, and the branch runs in the
+   hands too, under every set: the set-down, the grip or the let-go above 1.73 g for 10 ms costs the whole run. A hard stop with the motors' shake or
+   a joint in the floor likewise (suspected). **Mend**: count only after `h.let_go` and not in the first second, ask three samples of four, and set
+   `FWD_HARD` from item 1's flown peak.
+3. `fwd.hard` is not put to 0 when the motors go off (proven, small): one hard sample at a run's end and one at the next start make a knock.
+4. **A hole towards the edge** (proven): `control_hold_choose()` refuses a lower set only by `fence.doubt > FENCE_SLOPE_TEN`, and the doubt is put back
+   to 72 whenever the robot does not run (`control.c:1646`). So with the motors off before a run `67 01 09` is taken although the knock survived; with a
+   stuck thermometer the doubt needs about 150 s from 72 to 744, and set 9 can be chosen all that time; after a knock there are 8 ticks. Under set 9
+   the zero counts as 0.025 °/s sure while it may be 0.5 to 2.9 °/s off. **Mend**: a second question without `fwd.ten`
+   (`fwd.knocked || fwd.still >= FWD_STUCK`) and refuse the set by that; and decide what the sets below do with a knock that happens under them.
+5. **A stuck thermometer bites slowly** (proven): `FWD_COLD` 0.25 °/s raises the doubt by 4.5 units a second: past 744 only 150 s after the 10 s, at
+   4096 after 15 minutes. "Comes home and stays" is true for a knock (0.23 s), not for the thermometer: raise `FWD_COLD` or say so.
+6. A refused set leaves set 10 on (safe), but the app's block "under set 9" is then flown or held under set 10 and said as set 9: the data is
+   mislabelled unless a note tells the app.
+7. The thermometer is read fresh every sample (`hal/stm32f1/imu.c:60` to `68`): a healthy one should flicker, unproven for this sensor; the simulated
+   one has no noise and reads 0 without warming, so it trips the rule though healthy.
+8. Suspected, not new in kind: with the doubt at its end only "nearer than before" judges the way home (`control.c:1689`), which counts 4 cm ahead for
+   1 cm sideways; with the heading drifting 0.5 to 2.9 °/s more on a way home of 10 s from 3 m that is 13 to 75 cm sideways. Read the knock worlds'
+   column "outside" for it.
+9. Fine (proven): no overflow, no NaN, no disc of negative size; `int16_t still` and `uint8_t hard` hold; start-up and the toggling of
+   `attitude_forward_ten()` do not trip the stuck test.
+
+**The balanced eight**:
+
+10. **The sign is not proven by the code** (which lobe gets what is: `eight.more` is the circle to the right, a positive tail gives it more lean and
+    speed). If the model's purse is off, it is the wrong way round on the robot. **Mend**: if the purse's middle grew two laps on end with the bias on,
+    the bias is nothing for that eight.
+11. **Two levers on one integrator** (proven): `eight.tail` moves the tail's length and the lean, and it starts at `EIGHT_PULLS * alg_pull()`, possibly
+    at its bound: the full bias comes as one step at the second crossing. Ramp it over a lap; test with the pull at its bound.
+12. **"The body says no" is shifted** (proven): line 1041 compares the lap's mean lean with `eight.lean - EIGHT_SHORT`; `fminf(most, ...)` clips only
+    the raised lobe, so near 10 to 12° the mean told is up to 1° below and a false "no" ends the ladder there; at 12° the balance has no strength left.
+    Sum the told lean and compare with that.
+13. The radius is never wider than asked, so the disc's 2.1 radii hold; but the raised lobe is up to 1.2 times faster and stops in 1.44 times the
+    way, and the speed changes by up to 40 % within the few centimetres of tail: the crossing may creep along the landing (suspected). The test: whole
+    runs with the pull at either bound, no more outside than without the patch.
+14. Fine (proven): the run's bound on the lean holds, `fmaxf(2.0f)` never bites, nothing survives from one eight to the next.
+
+**The builder decides**: where the knock is cleared (1); the threshold from a flown peak, and whether the time in the hands counts (2); what the sets
+below the new one do with a lost zero, and how the app hears of a refused set (4, 6); the size of `FWD_COLD` (5); the sign's guard and the ramp of the
+eight's bias (10, 11).
 
