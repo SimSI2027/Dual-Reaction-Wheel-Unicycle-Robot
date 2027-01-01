@@ -121,7 +121,10 @@ chip, the target tests in full, the app, flight 14's plan.
 ## 8. What F30 left, ranked
 
 1. **The endless eight flies none to two laps, not 20.** Next: a figure that may turn about its crossing (needs a landing's width or a smaller doubt), or lobes at
-   0.5 m/s with the lean that speed needs (8 to 10° at 15 cm) from the first lap, which needs the plan's room outside a limit run.
+   0.5 m/s with the lean that speed needs (8 to 10° at 15 cm) from the first lap, which needs the plan's room outside a limit run. **Tried and of no use as
+   built**: lobes of 20 and 30 cm (the fence ends every figure before its first lap: the two circles lie side by side across the landing, 4 r wide), and a
+   quarter turn before the figure (its drive then rolls across the landing). A figure whose circles lie one behind the other along the landing, 2 r wide,
+   would let r be 30 cm; it needs an entry of its own (a quarter arc into the first circle), which is not built.
 2. **False fences: about one a run on flight 14's day**, and every slalom. The fence should tell an arc that turns back from one that rolls on; the doubt
    should have a floor when the thermometer is stuck and grow at a knock (the attack's mends).
 3. **The doubt does not shrink while it stands**: nothing sees the heading. A wall's cardboard touched on purpose, or the owner's arrow keys, could.
