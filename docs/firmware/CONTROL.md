@@ -15,6 +15,20 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.9.0: silk, and set 10 (F30)
+
+**Built, not flown** ([F30's log](history/F30-LOG.md), [flight 14's plan](FLIGHT-14.md), [CT-67 to CT-70](../firmware-spec/03-control.md), [the algorithm's chapter](../ALGORITHM.md#390-the-doubt-by-its-cause-silk-circles-on-target-the-endless-eight-set-10-f30-not-flown)).
+Everything here is SIMULATED, in whole runs of twelve minutes where it says so.
+
+- **One slot of 220 KB** (bootloader 1.1): 85 KB are free, and what the tick runs through is built for speed again.
+- **Set 10** is the set after switch-on; `67 01 09` is 3.8.0 tick for tick (`algorithm/live/same.py`). No stop differs from 3.8.0's.
+- **The doubt of the heading by its cause** (`fence_step` in `core/control.c`, `attitude_zero_unsure` in `core/attitude.c`): 4° as set down, what the gyro's zero may have been
+  off by so far (it follows the thermometer from the first run on), 0.45 % of the net turn, 0.03 % of all of it; 36° at most. It does not shrink while the robot stands.
+- **Silk** (`core/control.c`, at the drive by distance): standing calmly within 6 cm of its mark it stays and the mark moves; beyond, it creeps.
+- **An arc's rate comes off over the time its lean needs to stand up** (`arc_out` in `core/control_turn.c`); a limit run's arc keeps 6 counts a tick below the top, not 12.
+- **The endless eight** (`eight_next`, `eight_steers` in `core/control_turn.c`): three full circles asked in turn; each circle homes on the crossing; the lean grows half a
+  degree a lap; the purse's middle moves where a circle begins; it ends by itself at a crossing when the purse has no room.
+
 ## 3.8.0: the fence, and set 9 (F29)
 
 **Built, not flown** ([F29's log](history/F29-LOG.md), [flight 13's plan](history/FLIGHT-13.md), [CT-63 to CT-66](../firmware-spec/03-control.md), [the algorithm's chapter](../ALGORITHM.md#380-the-fence-lean-by-the-speed-that-is-left-circles-that-lean-rounds-set-9-f29-flown-on-flight-13)).

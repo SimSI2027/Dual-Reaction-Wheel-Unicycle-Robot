@@ -27,7 +27,7 @@
 
 ## Open firmware for the Dual-Reaction-Wheel Unicycle Robot
 
-- **[The algorithm](ALGORITHM.md)** (flown since flight 9; 3.5.0 on flight 10; 3.6.0, the room to catch itself, on flight 11; 3.7.0, which leans to move, on flight 12; 3.8.0, with the fence and circles that lean what they are told, on flight 13): one law computed from a model of the robot, for a student: axes, equations, derivation, limits, objections; its proof is one command, `python scripts/verify_algorithm.py`
+- **[The algorithm](ALGORITHM.md)** (flown since flight 9; 3.5.0 on flight 10; 3.6.0, the room to catch itself, on flight 11; 3.7.0, which leans to move, on flight 12; 3.8.0, with the fence and circles that lean what they are told, on flight 13; 3.9.0, silk and the endless eight, is built for flight 14): one law computed from a model of the robot, for a student: axes, equations, derivation, limits, objections; its proof is one command, `python scripts/verify_algorithm.py`
 - **[Check it yourself](VERIFY.md)**: for outside testers: what to install, what each line proves, how to try to break it, how to report a fault
 - [Specification](firmware-spec/README.md): hardware map, protocol, control, safety rules with acceptance tests, timing, storage, update bootloader
 - [Clean-room rules](firmware-spec/CLEANROOM.md) for the session that implements it

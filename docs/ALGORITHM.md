@@ -15,7 +15,7 @@ python scripts/verify_algorithm.py --full   # some minutes more: also the simula
 ```
 
 It needs Python with the packages of `firmware/requirements-tools.txt` (numpy, scipy, a C compiler) and nothing else: the recordings are in this
-repository. **The project's CI runs it on a fresh Linux machine at every push** (the job "The algorithm's proof", in three parts side by side: `--part 1` the model, the law and the C code, `2` the fence, `3` set 9's lean and circles), so "anyone" has been tried.
+repository. **The project's CI runs it on a fresh Linux machine at every push** (the job "The algorithm's proof", in four parts side by side: `--part 1` the model, the law and the C code, `2` the fence, `3` set 9's lean and circles, `4` set 10: silk, the endless eight, flight 14 whole), so "anyone" has been tried.
 
 **Flown and simulated are never mixed.** FLOWN means read from recordings of the real robot (flights 6 to 8, in
 `docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm flew for
@@ -796,6 +796,47 @@ run. 18 ways to leave the landing, 32 robots each on two floors, sets 8 and 9: n
   wind-up inside a turn and the belt's stick-slip; nothing in 3.8.0 mends it. 20 kHz stood rougher because a small command moves the motor less there (the
   current has not risen when the period ends): 3.8.0 counts a small command half as much again at 20 kHz, in the hardware layer.
 - A third of the robots fall in the deepest rungs (told 18 to 20° front to back, 14° sideways to the right): that is what a limit run is for.
+
+### 3.9.0: the doubt by its cause, silk, circles on target, the endless eight (set 10, F30; not flown)
+
+Built in F30 ([log](firmware/history/F30-LOG.md), [flight 14's plan](firmware/FLIGHT-14.md); the rules: [CT-64 under set 10, CT-67 to CT-70](firmware-spec/03-control.md)). **Set 10 is
+the set after switch-on; set 9 is 3.8.0's tick for tick** (`python algorithm/live/same.py`). No stop differs. Everything below is **SIMULATED** with the
+firmware's own C code; "whole runs" are twelve minutes on end, one run after the other from lying cold, with a sensor that warms, a scale up to 0.3 % off
+and the robot set down up to 4° askew (`algorithm/live/whole.py`), because F29's blocks from a fresh start had missed what flight 13 then showed.
+
+**1. Which way is forward, and how sure.** The heading is the gyro's rate summed up, so its error is the sum of what the gyro's zero was off by, and of the
+scale's error times what was turned. 3.8.0 doubted by the clock (1.5° a minute) and by all the turning (0.45 %): wrong both ways, since the zero moves with the
+sensor's warmth (15.9° in the first run of flight 13, 3.7° in the next) and a scale's error cancels in turns that go back. Under set 10:
+
+- the zero follows the thermometer from the first run on: `zero = zero at the last rest + slope x (T - T at that rest)`, slope 0.035 °/s a degree until two
+  rests show the robot's own; a rest more than 0.15 °/s off the line is a knock, and the line begins again there;
+- the doubt, as a slope of the heading: `tan(4°) + sum over the run of u dt + 0.0045 |net turn| + 0.0003 (all turned)`, with `u` how unsure the zero is
+  (0.013 °/s for each degree of warmth since the last rest, 0.006 once the robot's own slope is known); 36° at most;
+- nothing the robot has sees its heading while it stands, so the doubt does not shrink there. It stops growing once the zero is known.
+
+In whole runs of flight 13's blocks, 32 robots, first run after switch-on: set 9 leaves the true landing in 31 of 32 (by up to 61 cm), set 10 in 9 of 32 (up
+to 6 cm); the fence speaks 679 and 583 times, 209 and 300 of them with the edge far away. On flight 14's day (set 10): no robot outside in 96 runs, the
+fence speaks 36 to 88 times in 32 runs, 13 to 33 of them without need. **The order's "no false fence in a 12 minute run" is not met.**
+
+**2. Silk.** The push out of the calm (flown: 33 in 838 s) was the law's own: a drive of its own to put the wheel back on the order's mark from 3 cm off, and
+a step back at a crawl in which the belt sticks and slips. Under set 10 a robot that stands calmly within 6 cm of its mark stays, and the mark moves to
+where it stands; the next order still counts from the order's own mark. Beyond 6 cm it creeps. `python algorithm/live/calm.py`: 26 pushes in 800 s of calm
+under set 9, 0.8 under set 10; in flight 14's whole runs 0.4 to 1.7 against 23 to 24 on the same drives.
+
+**3. A circle's end, and the room.** An arc's rate came off in 0.6 s whatever its lean. A body that leans q stands up at about 12 °/s, and turns on while it
+does: the end must begin `q / 12` s before the target. With that, a told circle in a limit run ends within 3° (15 and 18° told) and 19° (12°) where it
+ended 35 to 65° too far. A limit run's arc keeps 6 counts a tick of speed below the true top where it kept 12; the command then reaches 7,000 to 7,200,
+but the lean stays 11 to 12°: one circle is over before its lean is in, and two as one are cut by their wheels.
+
+**4. The endless eight.** A circle to the left winds A + B one way and one to the right the other, so circles in turn keep the purse between two ends.
+The figure is one path: each circle ends by homing on the crossing (after 170° it steers by the bearing to the crossing, not by its angle), so that the figure
+does not walk; the lean is told and grows by half a degree a lap; the middle of A + B over a lap is read at the crossing, and a PI law moves where the circle
+that winds it up begins (up to 4 cm past the crossing); at each crossing it ends itself, upright, when the circle to come has no room below 160.
+**It flies none to two laps, four at most, not twenty** (`python algorithm/live/eight.py 16 --radius 15 --ahead 6`). The price of a degree of circle in the
+model is `(33.73/v + 0.9975 - 0.01844 v)/2.721` units of A + B with v in counts a tick: 0.7 at 0.33 m/s, where a circle of 15 cm leans 4.5°; a circle costs
+about 250 and the wheels have 160 each way, so only a figure whose two circles cost the same to within a few units flies on, and the tyre's pull (18 a lap)
+and the circles' own scatter are larger than what the tail can mend within the 60 cm the fence has to the side. Flown at 0.4 m/s the owner counted 0.20 and
+0.28 a degree: if the floor is that cheap the figure flies on, and flight 14 measures it.
 
 ### The catch map
 

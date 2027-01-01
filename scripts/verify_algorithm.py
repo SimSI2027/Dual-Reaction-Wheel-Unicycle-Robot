@@ -386,19 +386,19 @@ def the_edge() -> None:
 def the_fence(full: bool) -> None:
     """Claims (3.8.0; docs/firmware-spec/03-control.md, CT-64; docs/firmware/history/F29-LOG.md, sections 1, 7 and 8). The landing is told, and the firmware keeps the
     robot inside by itself: 18 ways to leave it (a sprint, the stick held, a limit run, to either side, behind, an arc, the link lost, a push at the edge, the
-    stick again, a drive ordered again and again, the landing taken away), on two floors, under sets 8 and 9. Known fail, written down: a robot set down askew
+    stick again, a drive ordered again and again, the landing taken away; 3.9.0: arcs that wait, the attack's two), on two floors, under sets 9 and 10. Known fail, written down: a robot set down askew
     by 8 deg is outside in half the runs (the fence counts on 4 deg)."""
     sys.path[:0] = [str(ROOT / "algorithm" / "live")]
     import fence
     robots = 16 if full else 8
     os.environ["LIVE_BATTERY"] = "1"      # the world with the battery and the motor's flown top (bench.py reads it in every worker, which starts fresh)
     try:
-        rows = quiet(fence.measure, ["play11", "play10"], [8, 9], robots, say=lambda *a, **k: None)
+        rows = quiet(fence.measure, ["play11", "play10"], [9, 10], robots, say=lambda *a, **k: None)   # (3.9.0: set 10 is the set after switch-on, set 9 the way back)
     finally:
         del os.environ["LIVE_BATTERY"]
     straight = [r for r in rows if "askew" not in r["name"]]
     out = [r for r in straight if r["over"] > 0.0]
-    check("SIMULATED, the fence: set down straight, no robot is outside its landing in any of the ways to leave it, under sets 8 and 9 on two floors",
+    check("SIMULATED, the fence: set down straight, no robot is outside its landing in any of the ways to leave it, under sets 9 and 10 on two floors",
           not out, f"{len(straight)} flights, {robots} robots a case: {len(out)} outside" + (f", by {100 * max(r['over'] for r in out):.1f} cm at most ({out[0]['name']})" if out else "")
           + f"; the fence acted in {sum(r['fence'] > 0 for r in straight)}")
     four = [r for r in rows if "askew by 4" in r["name"]]
@@ -408,6 +408,46 @@ def the_fence(full: bool) -> None:
     eight = [r for r in rows if "askew by 8" in r["name"]]
     check("SIMULATED, the fence: set down askew by 8 deg no robot is outside", not any(r["over"] > 0.0 for r in eight),
           f"{sum(r['over'] > 0.0 for r in eight)} of {len(eight)} outside, by {100 * max(r['over'] for r in eight):.1f} cm at most: the fence counts on 4 deg, and the plan says \"set it down straight\"", known=True)
+
+
+def silk_and_the_eight(full: bool) -> None:
+    """Claims (3.9.0, set 10; docs/ALGORITHM.md, "3.9.0"; docs/firmware/history/F30-LOG.md; docs/firmware/FLIGHT-14.md, section 1). Silk: standing calmly within
+    6 cm of its mark the robot stays, so the command no longer jumps out of the calm: 3 pushes or fewer in 800 s of calm where set 9 has four times as many,
+    jagged standing under 2 %. The endless eight: no fall, no robot outside the true landing. Flight 14's three runs, flown whole one after the other from
+    lying cold with a sensor that warms, set down up to 4 deg askew: no robot is more than a hand's width outside. Known fails, written down: the eight does
+    not fly 20 laps (none to two, four at most); the fence still speaks without need in a twelve minute run."""
+    sys.path[:0] = [str(ROOT / "algorithm" / "live")]
+    import eight
+    import calm as pushes
+    import whole
+    robots = 16 if full else 8
+    os.environ["LIVE_BATTERY"] = "1"
+    try:
+        calm = quiet(pushes.measure, ["play11"], [9, 10], robots, seconds=200.0, say=lambda *a, **k: None)
+        figures = quiet(eight.measure, ["play11", "play10"], robots, radius=15, ahead=6, say=lambda *a, **k: None)
+        day = quiet(whole.measure, ["play11"], [10], robots, runs=3, which="14", say=lambda *a, **k: None)
+    finally:
+        del os.environ["LIVE_BATTERY"]
+    per = {h: 800.0 * sum(len(r["shoves"]) for r in calm if r["hold"] == h) / max(1.0, sum(r["calm"] for r in calm if r["hold"] == h)) for h in (9, 10)}
+    jagged = {h: 100.0 * sum(r["jagged"] for r in calm if r["hold"] == h) / max(1.0, sum(r["stood"] for r in calm if r["hold"] == h)) for h in (9, 10)}
+    check("SIMULATED, silk: under set 10 the command jumps out of the calm 3 times or fewer in 800 s, a quarter of set 9's or fewer, and jagged standing is under 2 %",
+          per[10] <= 3.0 and 4.0 * per[10] <= per[9] and jagged[10] < 2.0 and not any(r["fell"] for r in calm if r["hold"] == 10),
+          f"{robots} robots, 200 s each: pushes in 800 s of calm: set 9 {per[9]:.1f}, set 10 {per[10]:.1f} (flown, flight 13: 33 in 838 s); jagged {jagged[9]:.1f} and {jagged[10]:.1f} %")
+    laps = sorted(r["laps"] for r in figures)
+    check("SIMULATED, the endless eight: no robot falls and none is outside the true landing",
+          not any(r["fell"] for r in figures) and max(r["over"] for r in figures) <= 0.0,
+          f"{len(figures)} robots, circles of 15 cm: laps {laps[0]} to {laps[-1]}, the middle {laps[len(laps) // 2]}; nearest to an edge {-max(r['over'] for r in figures):.0f} cm inside; "
+          f"ended by itself {sum(r['ended'] == 'ended by itself' for r in figures)}, the fence {sum(r['ended'] == 'the fence' for r in figures)}")
+    check("SIMULATED, the owner's goal: 20 laps of the endless eight on end in 9 of 10 robots", laps[len(laps) // 10] >= 20,
+          f"laps {laps[0]} to {laps[-1]}: at 0.33 m/s a degree of circle costs 0.7 units of A + B in the model, a circle more than the wheels have, and the tyre's pull winds 18 a lap. "
+          "Flown at 0.4 m/s a degree cost 0.20 and 0.28: flight 14 measures it. docs/ALGORITHM.md, 3.9.0, 4", known=True)
+    check("SIMULATED, flight 14's three runs flown whole, one after the other, set down up to 4 deg askew: no robot is more than 10 cm outside the true landing",
+          max(r["over"] for r in day) <= 0.10,
+          f"{len(day)} runs of up to 12 minutes: outside {sum(r['over'] > 0 for r in day)}, the furthest {100 * max(r['over'] for r in day):+.0f} cm from the edge (+: outside); "
+          f"falls and stops {sum(r['fell'] + r['stops'] for r in day)}; the fence spoke {sum(r['fences'] for r in day)} times")
+    check("SIMULATED, the owner's goal: no false fence in a 12 minute run", sum(r["false"] for r in day) == 0,
+          f"{sum(r['false'] for r in day)} times in {len(day)} runs the fence spoke with the edge more than 45 cm away: in the eights, whose disc it judges with its doubt, and in arcs that "
+          "wait, which it judges as if they rolled on. docs/firmware/history/F30-LOG.md, sections 2 and 8", known=True)
 
 
 def lean_and_spin(full: bool) -> None:
@@ -507,7 +547,7 @@ def the_chip() -> None:
     import json
     b = json.loads((ROOT / "docs" / "firmware" / "figures" / "budget.json").read_text(encoding="utf-8"))
     ms = {hold: max(v for k, v in each.items() if k != "seed") * 2 / 72000 for hold, each in b["moves"].items()}
-    check("the longest tick of every set of the hold is under 3.1 ms (2.9 until 3.7.0; 3.8.0 has the sets 1, 8 and 9, and a landing told)", max(ms.values()) < 3.1, "; ".join(f"set {hold} {v:.2f} ms" for hold, v in ms.items()) + " (docs/firmware/figures/budget.json)")
+    check("the longest tick of every set of the hold is under 3.1 ms (2.9 until 3.7.0; the sets 1, 8, 9 and 10 with a landing told; set 10's drives have the endless eight among them)", max(ms.values()) < 3.1, "; ".join(f"set {hold} {v:.2f} ms" for hold, v in ms.items()) + " (docs/firmware/figures/budget.json)")
     r = subprocess.run([sys.executable, str(FW / "scripts" / "host_tests.py"), "--only", "blackbox"], capture_output=True, text=True, encoding="utf-8", errors="replace")
     said = [line for line in r.stdout.splitlines() if "blackbox" in line or "H9" in line or "box" in line]
     check("the black box's 24 bytes a tick come back as they were given, with the three rates and both accelerations", r.returncode == 0, "; ".join(x.strip() for x in said[:3]) or r.stdout[-200:])
@@ -540,7 +580,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--quick", action="store_true", help="without the fit and the simulated flights")
     ap.add_argument("--full", action="store_true", help="also the simulated lab and the jagged seconds of three old versions")
-    ap.add_argument("--part", choices=["1", "2", "3"], help="one part alone, as CI runs the three side by side: 1 the model, the law, the observer, the C code, the old law against the algorithm; 2 the fence; 3 set 9 with the landing told, and the catch map")
+    ap.add_argument("--part", choices=["1", "2", "3", "4"], help="one part alone, as CI runs the four side by side: 1 the model, the law, the observer, the C code, the old law against the algorithm; 2 the fence; 3 set 9 with the landing told, and the catch map; 4 set 10: silk, the endless eight, flight 14 whole")
     args = ap.parse_args()
     began = time.time()
     if args.part in (None, "1"):
@@ -567,7 +607,7 @@ def main() -> int:
             print("(Sets 2, 3, 4 and 6 left the firmware with 3.7.0. What this script proved of them until 3.6.0, the set that always answers, the set that rides against it and the arcs")
             print(" under the law, is in docs/firmware/history/F24-LOG.md, F25-LOG.md and F26-LOG.md; sets 5 and 7 are 3.6.0's tick for tick: algorithm/live/same.py)")
     if args.part in (None, "2") and not args.quick:
-        print("THE FENCE (3.8.0: simulated; not flown)")
+        print("THE FENCE (3.8.0, and 3.9.0's set 10: simulated)")
         the_fence(args.full)
         print("(Sets 5 and 7 left the firmware with 3.8.0. What this script proved of them, room to catch itself and set 8's lean against set 7, is in")
         print(" docs/firmware/history/F27-LOG.md and F28-LOG.md; set 8 is 3.7.0's tick for tick: algorithm/live/same.py)")
@@ -576,9 +616,12 @@ def main() -> int:
         lean_and_spin(args.full)
         print("THE CATCH MAP (mathematics and simulated: what any law could catch, and what set 8 does)")
         catches()
+    if args.part in (None, "4") and not args.quick:
+        print("SILK AND THE EIGHT (3.9.0, set 10: simulated; not flown)")
+        silk_and_the_eight(args.full)
     failed = [r for r in RESULTS if r[0] == "FAIL"]
     known = [r for r in RESULTS if r[0] == "KNOWN FAIL"]
-    print(f"\n{sum(r[0] == 'PASS' for r in RESULTS)} PASS, {len(failed)} FAIL, {len(known)} KNOWN FAIL (written down in docs/ALGORITHM.md){f', part {args.part} of 3' if args.part else ''}; {time.time() - began:.0f} s")
+    print(f"\n{sum(r[0] == 'PASS' for r in RESULTS)} PASS, {len(failed)} FAIL, {len(known)} KNOWN FAIL (written down in docs/ALGORITHM.md){f', part {args.part} of 4' if args.part else ''}; {time.time() - began:.0f} s")
     return 1 if failed else 0
 
 

@@ -349,6 +349,24 @@ are about the bike; for the unicycle:
   from standing, 0.15, 0.25, 0.35 and 0.5 m/s), run B circles (a told lean of 8 to 14° each way, two circles as one, circles on end), run C the catch, spins on the spot under the three turning
   laws and dials moved in pairs, run D the free ride, flown again until the battery no longer arms; each begun at the rear centre, every block said aloud and ended with "come home", under the
   rules of every flight pattern and of a run in blocks. Flight 13 is flown with 3.8.0 or later; flight 12's patterns stay in the list. **Set the robot down straight**: the fence counts on 4°.
+- **Open firmware 3.9.0, silk, set 10, the endless eight, and flight 14** (the owner's order F30, 2027-01-01, "SILK AND LONG RUNS"; built in F30, not on the robot until flight 14
+  writes it; `docs/firmware/history/F30-LOG.md`, `docs/firmware/FLIGHT-14.md`, [decision 87](../docs/development/decisions.md)). His words: "Set 9 stays tick for tick as the way back; set 8 may
+  go. New behaviour is set 10. No stop changes." "ONE slot over both, if nothing we use needs the second." "If it stands calmly within 6 cm, it stays there and moves the mark, or
+  creeps." "THE ENDLESS EIGHT ... circles in turn, along the landing, keep the purse balanced ... raise the lean by half a degree a lap until told to stop or the body says no."
+  "FLIGHT 14, ONE START, AS LONG AS THE BATTERY LASTS. My words: 'any test that does not gain data is forbidden', 'i absolutely do not like the short tests'. Two or three runs of
+  12 minutes. Every block states its question, what is measured and how many repeats make the answer sure; standing between blocks gathers data too. The endless eight with
+  growing lean is the heart. The limit tests where it falls on purpose are a day of their own."
+  **How F30 read them** (until the owner says otherwise). **The hold's sets are 0, 1, 8, 9 and 10 with 3.9.0**; set 10 is the set after switch-on; the app sends `67 01 0A` only after
+  a 3.9.0 or later was read in the same connection, and `67 01 09` is flight 13's behaviour again without a write. **No other frame is new, and no stop is changed.**
+  **The endless eight is told by frames the app had**: in a pattern made for 3.9.0, while a drive by distance rolls, three full circles asked in turn (`10` by +360°, -360°, +360°, or
+  mirrored; the app's rule for an arc covers them); under set 10 the third means "on and on", and the firmware flies circle after circle through one crossing, raises its lean by
+  half a degree a lap up to 12° (the robot's lean stop at 15° and the app's at 14° are as they were), and ends the figure and the drive by itself; "come home", a direction, a lost
+  link and every stop end it. The app says "Lap N." for each lap the robot says (note 36) and sends nothing for it. The eight is not flown in a limit run.
+  **One slot**: the bootloader has one slot of 220 KB; there is no second program to fall back to after a write (there never was one on the robot).
+  **Flight 14's patterns** (`docs/firmware/FLIGHT-14.md`, `TestPattern.Flight14Day`): run A the eight first (the calm, four eights, a tight circle each way, spins, drives to a mark
+  under sets 10 and 9, the long leg), run B silk (the calm, two eights, drives to a mark under sets 10, 9, 9 and 10, a tight circle each way, the long leg), run C the ride, flown
+  again until the battery no longer arms; one start a run, about ten minutes each, every block with the landing told and ended with "come home", none a limit run, under the rules
+  of every flight pattern and of a run in blocks. Flight 14 is flown with 3.9.0 or later; flight 13's patterns stay in the list.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.

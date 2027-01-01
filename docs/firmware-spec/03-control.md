@@ -542,6 +542,38 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
   with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
   At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
+- **CT-70 An arc's end by the lean it has; the room in a limit run's arc.** *(3.9.0, F30, set 10; the owner's order: "the plan holds the command at 6,050
+  where a limit run allows 7,200 ... Use the room. Circles from 12 degrees on turn 20 to 50 too far: end them on target".)* An arc's rate of turning comes off
+  over the time its lean needs to come up at 12 °/s, and never in less than the 0.6 s it had: a body at 15° goes on turning while it stands up, and the end
+  is begun that much earlier. In the arc of a limit run the plan keeps 6 counts a tick below the true top (12 elsewhere in a limit run). *(Simulated, one
+  told circle in a limit run, 32 robots: it ends 3° too far at most for 15 and 18° told and 19° for 12°, where set 9 ends 35 to 65° too far; the command
+  reaches 7,000 to 7,200; the lean is 0.1 to 0.7° deeper and stays 11 to 12°, because one circle is over before its lean is in.)*
+- **CT-69 The endless eight.** *(3.9.0, F30, set 10; the owner's order: "circles in turn, along the landing, keep the purse balanced: lean without a stop
+  for minutes. Plan it as one path, correct left against right from lap to lap by the purse really spent, and raise the lean by half a degree a lap until
+  told to stop or the body says no".)* **Told by frames that exist**: a third full circle asked while the first of two opposite full circles goes round means
+  "on and on"; the firmware then asks itself for the other circle each time one ends, forty laps at most. **One path**: each circle, once it has turned
+  170°, ends by homing on the crossing (the place the first began) instead of by its angle, and the next begins 2 cm past it; so the figure holds its place.
+  **The lean** is told, from 4.5°, half a degree more each lap, up to 12°; the speed is what the asked radius leans so, and the radius is not tightened
+  below it. **The purse**: at each crossing the middle of A + B over the lap is read; the circle that winds it up begins further past the crossing (a PI
+  law on that tail, 4 cm at most). **The body says no** when a wheel passed 66 in the lap or the lean stayed 2.5° short: the lean goes a degree back and
+  stays. **It ends by itself**, upright at a crossing, when the circle to come would take A + B beyond 160 by what the last of its kind took; and when a
+  circle is cut by its wheels, when it has turned 430° without finding the crossing, or after forty laps. The drive it is part of ends with it. "Come
+  home", a direction, a lost link and every stop end it as they end any arc. **The fence** judges the figure as one disc about its crossing (2.1 radii and
+  the tail and 3 cm, at eight points of its rim), until the robot stands after its end. Not flown in a limit run. Note 36 says each lap (100 times the laps
+  plus twice the lean told for the next; negative: the body said no, or the figure ends here), note 37 the purse's middle at each lap. *(Simulated,
+  `algorithm/live/eight.py`, 32 robots, 15 cm: 9 fly no whole lap, 9 one, 12 two, 2 three or four; no fall, none outside. The order's 20 laps are not
+  reached: a degree costs 0.7 units of A + B at 0.33 m/s in the model, a circle more than the wheels have.)*
+- **CT-68 Silk: no push out of the calm.** *(3.9.0, F30, set 10; the owner's order: "If it stands calmly within 6 cm, it stays there and moves the mark, or
+  creeps. Let the belt go softly, not all at once".)* When a drive by distance is over and the robot stands calmly within 6 cm of the order's mark, it
+  stays: the mark it holds moves to where it stands, and the next drive still counts from the order's own mark, so nothing adds up. Beyond 6 cm it goes back
+  at a creep (5 to 14 counts a tick by how far), not as a drive of its own. *(FLOWN, flight 13: 33 pushes past 2,500 in 838 s of calm, 23 after a drive that
+  stood 4 cm past its mark. Simulated, `algorithm/live/calm.py`, 32 robots: set 9 26 in 800 s, set 10 0.8; it stands 2.3 cm from the order's mark in the
+  middle, within 5.6 cm nine times in ten.)* It holds for the end of a drive by distance, not for the place an arc or an eight ended.
+- **CT-67 The gyro's zero by the thermometer, and how unsure it is.** *(3.9.0, F30, set 10; the owner's order: "Make the doubt large while the gyro's zero
+  still moves, small afterwards".)* The zero about the vertical follows the sensor's own temperature from the first run on: a slope of 0.035 °/s a degree
+  until two rests have shown the robot's own. A rest that lies 0.15 °/s off that line is a zero that was knocked: the line begins again there, with the first
+  slope. How unsure the zero is, in °/s, is said to the fence: 0.013 for every degree the temperature is from the last rest while the slope is the first
+  one, 0.006 once it is the robot's own. Sets 0 to 9 have 3.8.0's zero.
 - **CT-66 Rounds: full turns on end, in a drive.** *(3.8.0, F29, set 9; the owner's order: "find more: a PERIODIC circle that ends each round with the
   wheels as it began ... If physics allows ten, build it. If not, prove the largest number and say what would change it".)* An arc of two full turns or more
   (turn orders wait under set 9, up to eight of them: CT-65) is flown as **half rounds at speed with a straight after each**: a circle at speed costs the
@@ -576,6 +608,15 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   once. A round's straight (CT-66) and an arc that does not turn are judged as a drive. *(Simulated, `algorithm/live/fence.py`: 18 ways to leave, 32 robots
   each on two floors, sets 8 and 9: none outside; set down askew by 4°, 2 of 32 at most by 2.4 cm; by 8°, up to 18 of 32 by 17 cm. With the gyro's scale
   0.45 % off and ten spins: none. F29-LOG sections 1, 7 and 8.)*
+  **Under set 10** *(3.9.0, F30; the owner's order: "The fence spoke 31 times and never rightly: its doubt grows with the turning, but the real drift was 15.9
+  degrees in the first run and 3.7 in the second, which turned 7,900".)* the doubt of the heading is made of what causes it: 4° as the hands set it down; what
+  the gyro's zero may have been off by so far (the sum over the run of CT-67's unsureness: large while the sensor warms, small once its slope is known);
+  0.45 % of the net turn; 0.03 % of all that was turned; 36° at most. These parts are counted under every set, so that a change of set forgets nothing; sets
+  8 and 9 use 3.8.0's own doubt. It does not shrink while the robot stands: nothing it has sees the heading then. A circle that was slowed for the fence
+  goes on at its speed once it is inside again; the stopping way counts the speed it has. Where an arc would roll on to is judged also while another arc
+  waits. *(Simulated, whole runs of twelve minutes one after the other, a sensor that warms, set down up to 4° askew, 32 robots, `algorithm/live/whole.py`:
+  flight 13's blocks, first run: set 9 leaves the true landing in 31 of 32 by up to 61 cm, set 10 in 9 of 32 by up to 6 cm; flight 14's day, set 10: none in
+  96 runs, and the fence speaks about once a run without need.)*
 - **CT-63 Set 9, and rules as dials.** *(3.8.0, F29; the owner: "Only forward: sets 5 and 7 may go, for room. Set 8 stays tick for tick as the way back. New
   behaviour is set 9"; "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18, back to normal at power-off".)* The hold's sets
   are 0, 1, 8 and 9; **9 is the set after switch-on**, and `67 01 08` is 3.7.0's behaviour tick for tick (`algorithm/live/same.py`: 108 runs, every value).

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Silk: the push out of the calm, counted in simulated runs as flight 13's recordings were (docs/research/data-pack/scripts/shoves.py). SIMULATED.
 
-    python algorithm/live/silk.py [robots] [--world play11,play10] [--sets 9,10] [--seconds 300] [--show N]
+    python algorithm/live/calm.py [robots] [--world play11,play10] [--sets 9,10] [--seconds 300] [--show N]
 
 A run is what a flight day is made of: drives by distance of 31 to 156 cm out and back under the three driving laws, quarter and half turns, and 6 s of standing after
 each; the fence is told. Counted, from rows at 50 a second as the app records them:

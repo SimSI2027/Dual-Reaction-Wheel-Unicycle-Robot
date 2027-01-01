@@ -194,6 +194,11 @@ def flown(hold: int, library: str, p: dict, roll: float, pitch: float, seed: int
     out = {"stands": play(300), "turns": play(800, {0: scenario.command(0x10, 900)}),
            "drives": play(1200, {0: scenario.command(0x65, 24), 300: scenario.command(0x10, 3600), 700: scenario.command(0x10, -900)}),
            "back": play(700, {0: scenario.command(0x65, 0xFFFF - 7)})}
+    if hold >= 10:
+        # 3.9.0, set 10: the endless eight (CT-69) with circles of 15 cm: three full circles asked in turn while a drive rolls; 14 s of it, two laps or its end.
+        # Its ticks count among the set's "drives".
+        out["drives"] = max(out["drives"], play(2800, {0: scenario.command(0x67, 0x020F), 40: scenario.command(0x65, 40), 100: scenario.command(0x10, 3600),
+                                                       140: scenario.command(0x10, -3600 & 0xFFFF), 180: scenario.command(0x10, 3600)}))
     return out
 
 
@@ -266,7 +271,7 @@ def report(r: dict) -> str:
         "tick of all is the one in which an arc is ordered at speed, and its length depends on where the robot is in its sprint. On this model, the one before, a",
         "sprint with an arc at full speed fails about one time in eight under sets 8 and 9, and a robot that fell has no timing to give.",
         "",
-        f"The limit is {TICK_LIMIT_MS:.2f} ms of the 5 ms (05-timing; 2.5 until 3.4.0 and 2.6 until 3.6.0: 3.5.0 is built smaller, not faster, so that set 6 fits its slot, and 3.6.0 builds the attitude filter small as well, for set 7. 3.7.0 had sets 1, 5, 7 and 8 only, and 3.8.0 has 0, 1, 8 and 9. Set 8 plans its lean in every tick: a tick of a sprint with an arc takes about 2.67 ms, and the one tick in which the arc is ordered up to 2.81 (3.6.0's longest: 2.59). The limit was 2.75 when one robot had been timed, and 2.9 with three. 3.8.0 builds control.c small as well, which frees 3.2 KB and costs 0.08 ms, and its set 9 counts the rounds of its arcs: its longest tick is 2.91 ms, and the limit is 3.1, 62 % of the tick. The owner's order was to free 0.2 ms first: that was not reached. Tried and measured: soft float built with -O2 (0.09 ms longer), the attitude filter built as before (no gain), the rounding in every file (0.012 ms for 800 bytes), the turning or the law built for speed (do not fit the slot). SF-9 stops at 4.0 ms three times in a row and is not changed); the longest tick takes {milliseconds(worst):.2f} ms. Where an average balancing",
+        f"The limit is {TICK_LIMIT_MS:.2f} ms of the 5 ms (05-timing; 2.5 until 3.4.0 and 2.6 until 3.6.0: 3.5.0 is built smaller, not faster, so that set 6 fits its slot, and 3.6.0 builds the attitude filter small as well, for set 7. 3.7.0 had sets 1, 5, 7 and 8 only, and 3.8.0 has 0, 1, 8 and 9. Set 8 plans its lean in every tick: a tick of a sprint with an arc takes about 2.67 ms, and the one tick in which the arc is ordered up to 2.81 (3.6.0's longest: 2.59). The limit was 2.75 when one robot had been timed, and 2.9 with three. 3.8.0 builds control.c small as well, which frees 3.2 KB and costs 0.08 ms, and its set 9 counts the rounds of its arcs: its longest tick is 2.91 ms, and the limit is 3.1, 62 % of the tick. The owner's order was to free 0.2 ms first: that was not reached. Tried and measured: soft float built with -O2 (0.09 ms longer), the attitude filter built as before (no gain), the rounding in every file (0.012 ms for 800 bytes), the turning or the law built for speed (do not fit the slot). 3.9.0 (F30) has one slot of 220 KB, so that what runs in the tick is built for speed again (the control law, the turning, the attitude filter, soft float as it was): every set is 0.07 to 0.08 ms quicker; the owner's goal of 2.5 ms was not reached by the hour he set, and the limit stays at 3.1. Set 10's row counts the endless eight among its drives. SF-9 stops at 4.0 ms three times in a row and is not changed); the longest tick takes {milliseconds(worst):.2f} ms. Where an average balancing",
         "tick goes:",
         "",
         "| Part | Instructions | Estimate |",
@@ -305,7 +310,7 @@ def main() -> int:
     result = measure()
     library, robot = str(fwcore.build(fwcore.FW / "build" / "model-budget")), tight_robot()
     with multiprocessing.Pool(4) as pool:
-        result["moves"] = dict(zip(("1", "8", "9"), pool.map(moves, [(hold, library, robot) for hold in (1, 8, 9)])))
+        result["moves"] = dict(zip(("1", "8", "9", "10"), pool.map(moves, [(hold, library, robot) for hold in (1, 8, 9, 10)])))
     (DOCS / "figures").mkdir(parents=True, exist_ok=True)
     (DOCS / "figures" / "budget.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     (DOCS / "BUDGET.md").write_text(report(result), encoding="utf-8", newline="\n")

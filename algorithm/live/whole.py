@@ -98,7 +98,7 @@ def one(task) -> list[dict]:
         f.lib.live_hold(0)
         logs = [f.run(600)]
         believed0, true0 = f.lib.sim_heading(), float(logs[0][-1, C["yaw"]])
-        row = {"world": world, "hold": hold, "run": r, "number": number, "fences": 0, "false": 0, "over": -9.0, "fell": 0, "blocks": 0, "stops": 0, "askew": me["askew"][r], "why": [], "eights": 0, "laps": 0}
+        row = {"world": world, "hold": hold, "run": r, "number": number, "fences": 0, "false": 0, "over": -9.0, "fell": 0, "blocks": 0, "stops": 0, "askew": me["askew"][r], "why": [], "eights": 0, "flown": []}
 
         def run(s: float) -> None:
             logs.append(f.run(round(s / bench.DT)))  # noqa: B023
@@ -120,7 +120,13 @@ def one(task) -> list[dict]:
             f.lib.live_hold(0)
             logs.append(f.run(600))  # noqa: B023
 
-        k, flown, marks = 0, 0.0, []
+        k, flown, marks, sent = 0, 0.0, [], []
+
+        def spy(code: int, arg: int) -> None:
+            sent.append(sum(len(q) for q in logs))  # noqa: B023
+            Flight.order(f, code, arg)
+
+        f.order = spy
         laws = None
         while flown < seconds and not (which == "14" and k >= len(order[r % len(order)])):   # flight 14's runs are lists flown once, as the app flies them
             name = order[r % len(order)][k % len(order[r % len(order)])]
@@ -200,7 +206,22 @@ def one(task) -> list[dict]:
             row["false"] += false
             row["said"].append((next((n for at, n in marks if at > i), "?"), false, round(i * bench.DT), round(100 * float(x[i])), round(100 * float(y[i])), round(100 * float(over[i]))))
         row["over"] = float(over.max())
-        row["laps"] = int(((log[:, C["note"]] == NOTE_EIGHT) & (np.roll(log[:, C["note"]], 1) != NOTE_EIGHT)).sum())
+        # pushes out of the calm (the data pack's count, calm.py), block by block; jagged standing and a wheel above 50 over the whole run
+        import quiet
+        from calm import shoves
+        import standing
+        row["pushes"], row["calm"], a = {}, {}, 0
+        for b, name in marks:
+            said = log[a:b][log[a:b, C["note"]] == NOTE_EIGHT]
+            if name.startswith("the eight"):
+                row["flown"].append(int(np.abs(said[:, C["na"]]).max() // 100) if len(said) else 0)   # the laps the robot itself counted in this figure
+            if b - a > 400:
+                found, calm = shoves(log[a:b], [o - a for o in sent if a <= o < b])
+                row["pushes"][name] = row["pushes"].get(name, 0) + len(found)
+                row["calm"][name] = row["calm"].get(name, 0.0) + calm
+            a = b
+        st, q = standing.of(log[:, C["pwm_c"]], log[:, C["v"]], log[:, C["pitch"]]), quiet.shares(*quiet.rows50(log))
+        row["jagged"], row["stood"], row["above"], row["stands"] = float(st["jagged"]), float(st["seconds"]), float(q["above"]), float(q["stands"])
         row["seconds"] = len(log) * bench.DT
         row["heading"] = float((f.lib.sim_heading() - believed0) - (log[-1, C["yaw"]] - true0))
         row["turned"] = float(np.abs(np.diff(log[:, C["yaw"]])).sum())
@@ -231,8 +252,15 @@ def measure(worlds, sets, robots, runs=2, askew=4.0, which="old", seconds=720.0,
             for q in x:
                 for name, reason in q["why"]:
                     why[(name, reason)] = why.get((name, reason), 0) + 1
-            if any(q["eights"] for q in x):
-                say(f"          the endless eight: {sum(q['eights'] for q in x)} flown, {sum(q['laps'] for q in x)} laps in all, {sum(q['laps'] for q in x) / max(1, sum(q['eights'] for q in x)):.1f} a figure")
+            laps = np.array([n for q in x for n in q["flown"]])
+            if len(laps):
+                say(f"          the endless eight: {len(laps)} figures; laps a figure: median {np.median(laps):.0f}, mean {laps.mean():.1f}, most {laps.max()}; none: {(laps == 0).sum()}, "
+                    f"one: {(laps == 1).sum()}, two: {(laps == 2).sum()}, three or more: {(laps >= 3).sum()}")
+            names = sorted({n for q in x for n in q["calm"]}, key=lambda n: -sum(q["calm"].get(n, 0.0) for q in x))
+            calm, pushes = sum(sum(q["calm"].values()) for q in x), sum(sum(q["pushes"].values()) for q in x)
+            say(f"          pushes out of the calm: {pushes} in {calm:.0f} s of calm ({800 * pushes / max(calm, 1):.1f} in 800 s); jagged {100 * sum(q['jagged'] for q in x) / max(1, sum(q['stood'] for q in x)):.1f} %, a wheel above 50 for "
+                f"{100 * sum(q['above'] for q in x) / max(1, sum(q['stands'] for q in x)):.1f} % of the standing; by block, in 800 s: "
+                + ", ".join(f"{n} {800 * sum(q['pushes'].get(n, 0) for q in x) / max(sum(q['calm'].get(n, 0.0) for q in x), 1):.1f}" for n in names[:7]))
             if why:
                 say("          ended by a fall or a stop: " + ", ".join(f"{n} (reason {c}) x{k}" for (n, c), k in sorted(why.items(), key=lambda kv: -kv[1])[:6]))
             where = {}

@@ -137,11 +137,11 @@ jobs:
   algorithm:
     name: The algorithm's proof (docs/ALGORITHM.md)
     runs-on: ubuntu-latest
-    timeout-minutes: 50   # in three parts side by side (F27): here they take about 10, 10 and 27 minutes; the whole took 15 until 3.5.0 and over 45 with 3.6.0's chapter
+    timeout-minutes: 50   # in four parts side by side (three since F27, the fourth with 3.9.0): here they take about 10, 10 and 27 minutes; the whole took 15 until 3.5.0 and over 45 with 3.6.0's chapter
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

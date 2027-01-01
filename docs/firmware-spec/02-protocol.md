@@ -438,6 +438,12 @@ Until 3.2.0 byte 12 was the drive command (48 PWM), byte 13 the phase and its bi
   driving law that is chosen, and stops by itself; flag 16384 is set from the command until it stands at its end (the same flag as on the way home: an
   app waits for it to go out). A direction or a turn of the joystick ends it at once, "come home" ends it, a wall ends it as it ends any drive, and
   every stop of 04-safety holds. It ends with note 9 when it went as ordered; after a wall there is note 2 or 10 and no note 9.
+- **PR-38** *(F30, from 3.9.0; the owner's order of 2027-01-01: "Set 9 stays tick for tick as the way back; set 8 may go. New behaviour is set 10. No stop
+  changes".)* **Set 10, and the endless eight.** `67 01 SS` takes 0, 1, 8, 9 and 10 (`67 01 0A`; set 10 is on after switch-on, `67 01 09` is 3.8.0's
+  behaviour again); everything else is refused as before. **No other frame is new.** The endless eight ([CT-69](03-control.md)) is told by turns that exist:
+  under set 10, with a drive by distance under way, a full circle (`10` by ±360°), the opposite full circle and the first again, each asked before the one
+  before it is over; the third means "on and on". **Note 36**: a lap of the eight is over (a: 100 times the laps plus twice the lean told for the next, in
+  degrees; negative: the body said no, or the figure ends here). **Note 37**: the middle of A + B over the lap before.
 - **PR-37** *(F29, from 3.8.0; the owner's approval of 2026-12-31: "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18,
   back to normal at power-off".)* **A rule as a dial, and the landing.** Command `6C DD VV`: DD 0 to 11 one of twelve rules ([CT-63](03-control.md)), VV
   within its bounds or 0 for "as built" (dial 4: 10 or 20 only); DD 12 to 15 the landing's sides in steps of 5 cm, ahead 20 to 200, behind, to the left and to

@@ -1264,3 +1264,19 @@ The additions, word for word in substance, are in [the plan](../firmware/history
 - **Run B's blocks were flown again one to a start** (`TestPattern.Flight13Short`): the fence's doubt of the heading grows over a run and had swallowed six circles; a start sets it back. The blocks are the plan's own, step for step. It got every circle. **The owner does not want it again**: long runs, and data gathered while the robot stands. A cure for a long run belongs in the run.
 - **No new fit**: the models of flights 9 to 11 foretell this flight as well as the last.
 - **The next simulation of a plan flies whole runs**: each block from a fresh start hid that the fence ends a long one.
+
+## 87. What F30 decided: 3.9.0, set 10 and flight 14 (2027-01-01, F30; the owner away: "Don't ask: decide and write it down")
+
+The order and what came of it: [F30's log](../firmware/history/F30-LOG.md); the plan: [flight 14](../firmware/FLIGHT-14.md).
+
+- **One slot.** The bootloader has one slot of 220 KB where it had two of 110. Lost: the old program as a fall-back after an update over Bluetooth, which no robot ever had (no key is built in; the app never sends an update). A trial that does not confirm itself ends in update mode with the motors off.
+- **Set 10 is the set after switch-on; sets 0, 1, 8 and 9 are 3.8.0's tick for tick.** Set 8 stays though the owner allowed it to go: there is room.
+- **`67 01 0A` is the only new frame**, read as part of "New behaviour is set 10" (as every set before it had its number): the app sends it only after a 3.9.0 or later was read in the same connection, and a set 10 asked of 3.8.0 is its set 9.
+- **No new frame for the endless eight.** The list of frames the app may send stands as written, so the figure is told by frames it has: under set 10, a third full circle asked while the first of two opposite full circles goes round means "on and on". The app's rule for an arc (a turn by ±360° while a drive by distance rolls, up to ten one after the other) already covers the three.
+- **The fence is safe first.** The attack found that arcs that wait were not judged for where they roll on to (9 of 64 robots outside by up to 46 cm). Closed, at the price of a false fence in every slalom: the slalom is out of flight 14, one S of two arcs is flown once.
+- **The eight ends itself upright at its crossing** when the purse has no room for the next circle (A + B beyond 160), instead of being cut in mid-circle with a wheel near its stop. That costs laps (none to two for one to two) and no stop is touched.
+- **The eight is not flown in a limit run**, and no block of flight 14 is a limit run: "The limit tests where it falls on purpose are a day of their own."
+- **Flight 14 is three runs of about ten minutes**, one start each, run C flown again until the battery no longer arms; every block has its question, what is measured and how many repeats (`algorithm/live/flight14.py`, the plan's table). The app says "Lap N." for each lap the robot says (note 36) and sends nothing for it.
+- **The loader feeds the watchdog in its reads** (the attack: at 8 MHz the check of a 140 KB image would outlast it). Changed after the first power-cut tests, which were run again.
+- **Not done, and said so**: 20 laps of the eight, no false fence in twelve minutes, a doubt that shrinks while it stands, 15° where 15 is told, a tick of 2.5 ms.
+
