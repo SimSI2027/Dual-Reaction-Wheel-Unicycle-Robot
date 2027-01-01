@@ -2288,10 +2288,15 @@ int32_t control_drive_limit(void) { return catches.limit; }
                                          top: keeping 0, 11 of 23 robots whole out of the deepest rung from 0.5 m/s and 13.7 deg leant in the middle; keeping 10 to 15, 19 to
                                          20 whole and 16 deg; keeping 20, less lean again. The brake itself keeps nothing there: with 8 kept, 44 of 48 whole for 40 from 0.25 m/s, and 13 deg for 15) */
 #endif
+/* 3.9.0, set 10 (the owner, F30: "the plan holds the command at 6,050 where a limit run allows 7,200, so it leant 12 degrees where 15 was told. Use the room").
+   A circle's lean is its speed: in the arc of a limit run the plan keeps so much below the true top, not TOP_KEEPS9. */
+#ifndef TOP_KEEPS_ARC
+#define TOP_KEEPS_ARC     6.0f        /* counts a tick */
+#endif
 static __attribute__((noinline)) float room_top(void)
 {
     /* 3.8.0, set 9: by the true top; a limit run keeps nothing back for a catch beside its own lean's way out ("falls are the purpose there"); the dial DIAL_KEEPS */
-    if (set_nine()) { return top9(lean_cmd9()) - (limit_plans() ? TOP_KEEPS9 : (ROOM_W * (dial[DIAL_KEEPS] != 0u ? (float)dial[DIAL_KEEPS] - 1.0f : ROOM_LEAN) + ROOM_TIPS) * ROOM_PER_FALL); }
+    if (set_nine()) { return top9(lean_cmd9()) - (limit_plans() ? (set_ten() && control_arcs() ? TOP_KEEPS_ARC : TOP_KEEPS9) : (ROOM_W * (dial[DIAL_KEEPS] != 0u ? (float)dial[DIAL_KEEPS] - 1.0f : ROOM_LEAN) + ROOM_TIPS) * ROOM_PER_FALL); }
     return DRIVE_SPEED_PER_PWM * c.strength * ((float)DRIVE_CMD_CATCH - ANS_FRICTION) - ROOM_DV;
 }
 

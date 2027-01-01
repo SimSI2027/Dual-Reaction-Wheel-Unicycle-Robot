@@ -1143,6 +1143,13 @@ bool turn_begin(int16_t tenths)
 #ifdef FW_SIM_DEBUG
 float turn_seen[6];
 #endif
+/* 3.9.0, set 10 (CT-70; the owner, F30: "Circles from 12 degrees on turn 20 to 50 too far: end them on target"). An arc's rate comes off with the angle that is left,
+   the angle / ARC_OUT, and its lean with the rate. From a lean of 10 deg that asks the lean to come up by 17 deg/s at first, and the body does not: the course
+   ended with 5 to 8 deg of lean still on, and a leaning tyre turns the body whatever its course says (simulated, told circles of 12 to 18 deg: up to 65 deg too
+   far 0.8 s after the arc's end; flown, flight 13: 20 to 53). Under set 10 the rate comes off over as long as the lean it has needs to come up at
+   ARC_STANDS_UP: a steep circle begins to end earlier. */
+#define ARC_STANDS_UP 12.0f /* deg/s */
+static float arc_out(const view_t *v) { return set_ten() ? fmaxf(ARC_OUT, fabsf(v->lean) * (1.0f / ARC_STANDS_UP)) : ARC_OUT; }
 static float round9(const view_t *v, float way, float left, float rolls, float fast, float per_count, float room, float round)
 {
     const float speed = fabsf(rolls);
@@ -1151,7 +1158,7 @@ static float round9(const view_t *v, float way, float left, float rolls, float f
         const float own = per_count * 200.0f * speed, leans = fminf(v->arc_tan / (ARC_LEAN * speed), (ARC_CM_PER_COUNT / TIGHT_CM) * 200.0f * speed);
         if (leans > own && !(turn_eight_speed() != 0.0f && turn_eight_speed() <= EIGHT_TIGHT)) { /* (3.9.0, set 10: the eight first gets fast on the radius it was asked) */
             t.tight = true;
-            round = fminf(fast * fminf(TIGHT_RATE_MOST, leans) * (v->common * way < 0.0f ? room : 1.0f), ARC_RATE_LEAST + left / ARC_OUT);
+            round = fminf(fast * fminf(TIGHT_RATE_MOST, leans) * (v->common * way < 0.0f ? room : 1.0f), ARC_RATE_LEAST + left / arc_out(v));
         }
     }
     if (fabsf(t.arc_asked) < ROUNDS_FROM || !t.arc_goes || t.arc_cut) { t.straight = 0.0f; return round; }
@@ -2280,7 +2287,7 @@ float turn_step(const view_t *v)
                 /* (3.9.0, set 10: a circle of the endless eight does not stand up at its end: the other circle takes the lean over) */
                 const bool flows = eight.on && t.queued != 0u;
                 float round = fminf(fast * fminf(ARC_RATE_MOST, per_count * 200.0f * fabsf(rolls)) * (v->common * way < 0.0f ? room : 1.0f),
-                                         flows ? 1000.0f : ARC_RATE_LEAST + left / ARC_OUT);
+                                         flows ? 1000.0f : ARC_RATE_LEAST + left / arc_out(v));
                 if (set_nine()) { round = round9(v, way, flows ? 1000.0f : left, rolls, fast, per_count, room, round); }
                 if (eight.on) { round = eight_steers(v, way, round); }
                 t.arc_rate = towards(t.arc_rate, way * round, ARC_GAINS * DT);
