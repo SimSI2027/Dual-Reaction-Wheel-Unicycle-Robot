@@ -952,7 +952,7 @@ void turn_told(control_told_t *out)
 #define EIGHT_LEAN_MOST  12.0f     /* deg, with no limit run */
 #define EIGHT_WHEEL      66.0f     /* units: a wheel beyond this in a lap, and the body says no (the rules cut an arc at 84) */
 #define EIGHT_SHORT      2.5f      /* deg */
-#define EIGHT_ROOM       138.0f    /* units of A + B: so far a circle may take the purse (two wheels at 69, and what A - B holds of them) */
+#define EIGHT_ROOM       160.0f    /* units of A + B: so far a circle may take the purse (two wheels at 80, under the 84 that cut an arc) */
 #define EIGHT_TIGHT      38.0f     /* counts a tick (0.5 m/s): a lean that the radius asked would need more speed than this for is flown tighter (15 cm: from 10 deg on) */
 static struct {
     bool on, endless, no, over; /* over: it ended by itself, and the drive has not been told yet */
