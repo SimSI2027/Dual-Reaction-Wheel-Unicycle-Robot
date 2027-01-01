@@ -948,6 +948,7 @@
           { "name": "hold_set_6", "hex": "79 78 67 01 06 D4 0A 0D", "argument": 262 },
           { "name": "hold_set_7", "hex": "79 78 67 01 07 D3 0A 0D", "argument": 263 },
           { "name": "hold_set_8", "hex": "79 78 67 01 08 FE 0A 0D", "argument": 264 },
+          { "name": "hold_set_9", "hex": "79 78 67 01 09 F9 0A 0D", "argument": 265 },
           { "name": "arc_radius_0", "hex": "79 78 67 02 00 F9 0A 0D", "argument": 512 },
           { "name": "arc_radius_60", "hex": "79 78 67 02 3C 4D 0A 0D", "argument": 572 },
           { "name": "arc_radius_45", "hex": "79 78 67 02 2D 3A 0A 0D", "argument": 557 },
@@ -968,6 +969,25 @@
           { "name": "limit", "what": 2, "value": 22, "hex": "79 78 69 02 16 B7 0A 0D" },
           { "name": "limit", "what": 3, "value": 5, "hex": "79 78 69 03 05 DB 0A 0D" },
           { "name": "limit", "what": 3, "value": 100, "hex": "79 78 69 03 64 FB 0A 0D" }
+        ],
+        "dial_note": "Open firmware 3.8.0 (firmware-spec PR-36; the owner's approval F29, 2026-12-31): a rule as a dial, 6C DD VV. DD 0 to 11 one of twelve rules within its bounds (VV 0: as built), DD 12 to 15 the landing's sides in steps of 5 cm (ahead 20 to 200, behind, left and right 4 to 100; never 0), FF FF every rule as built. Nothing else.",
+        "dial": [
+          { "name": "dial", "which": 0, "value": 4, "hex": "79 78 6C 00 04 23 0A 0D" },
+          { "name": "dial", "which": 0, "value": 60, "hex": "79 78 6C 00 3C 8B 0A 0D" },
+          { "name": "dial", "which": 0, "value": 0, "hex": "79 78 6C 00 00 3F 0A 0D" },
+          { "name": "dial", "which": 4, "value": 20, "hex": "79 78 6C 04 14 07 0A 0D" },
+          { "name": "dial", "which": 6, "value": 3, "hex": "79 78 6C 06 03 48 0A 0D" },
+          { "name": "dial", "which": 7, "value": 11, "hex": "79 78 6C 07 0B 65 0A 0D" },
+          { "name": "dial", "which": 7, "value": 38, "hex": "79 78 6C 07 26 A6 0A 0D" },
+          { "name": "dial", "which": 8, "value": 56, "hex": "79 78 6C 08 38 3F 0A 0D" },
+          { "name": "dial", "which": 9, "value": 24, "hex": "79 78 6C 09 18 CA 0A 0D" },
+          { "name": "dial", "which": 11, "value": 14, "hex": "79 78 6C 0B 0E 82 0A 0D" },
+          { "name": "dial", "which": 11, "value": 16, "hex": "79 78 6C 0B 10 D8 0A 0D" },
+          { "name": "dial", "which": 12, "value": 63, "hex": "79 78 6C 0C 3F 7E 0A 0D" },
+          { "name": "dial", "which": 13, "value": 9, "hex": "79 78 6C 0D 09 E9 0A 0D" },
+          { "name": "dial", "which": 14, "value": 12, "hex": "79 78 6C 0E 0C CD 0A 0D" },
+          { "name": "dial", "which": 15, "value": 12, "hex": "79 78 6C 0F 0C D8 0A 0D" },
+          { "name": "dial", "which": 255, "value": 255, "hex": "79 78 6C FF FF 1B 0A 0D" }
         ],
         "truth_note": "Open firmware 3.7.0 (firmware-spec PR-30): one part of the true place and heading, 6A: the top two bits say which (0: cm ahead of home, 1: cm to its left, 2: tenths of a degree from home's direction), the other fourteen its signed value; a place within 1000 cm, a heading within 1800.",
         "truth": [
@@ -1005,7 +1025,7 @@
         "forbidden": [
           { "why": "gyro scale of -128 to the left (command 66)", "hex": "79 78 66 80 00 0E 0A 0D" },
           { "why": "the lab's program 5 (command 67)", "hex": "79 78 67 00 05 C8 0A 0D" },
-          { "why": "the hold's set 9", "hex": "79 78 67 01 09 F9 0A 0D" },
+          { "why": "the hold's set 10", "hex": "79 78 67 01 0A F0 0A 0D" },
           { "why": "an arc of 11 cm", "hex": "79 78 67 02 0B C8 0A 0D" },
           { "why": "an arc of 25 cm, which is not on the ladder", "hex": "79 78 67 02 19 B6 0A 0D" },
           { "why": "command 67 with a fourth kind", "hex": "79 78 67 03 00 EC 0A 0D" },

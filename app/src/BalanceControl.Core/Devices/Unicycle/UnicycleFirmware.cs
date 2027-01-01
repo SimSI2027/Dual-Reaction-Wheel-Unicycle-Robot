@@ -222,7 +222,18 @@ public static class UnicycleFirmware
 
     /// <summary>The set to ask a firmware of this version for in place of <paramref name="set"/>: from 3.7.0 on a set that is gone is its nearest that stays (6: 7; 4: 5; 2 and 3: 1).</summary>
     public static int SetFor(int version, int set) =>
-        version < FirstWithLean || SetsOfLean.Contains(set) ? set : set switch { 6 => 7, 4 => 5, _ => 1 };
+        version >= FirstWithFence ? (SetsOfFence.Contains(set) ? set : set is >= 4 and <= 7 ? 8 : 1)
+        : version < FirstWithLean || SetsOfLean.Contains(set) ? set : set switch { 6 => 7, 4 => 5, _ => 1 };
+
+    /// <summary>
+    /// Open firmware 3.8.0 (the owner's order F29, 2026-12-31: "A FENCE, FIRST, IN THE FIRMWARE"): the landing is told once (<c>6C 0C</c> to <c>6C 0F</c>) and the
+    /// robot keeps itself inside it; the hold's set 9, on after switch-on, leans by the speed that is left and steers under the fall; rules are dials
+    /// (<c>6C DD VV</c>, firmware-spec PR-36). Sets 5 and 7 and command 6A are gone for room; set 8 is 3.7.0's. Flight 13 is flown with nothing older.
+    /// </summary>
+    public const int FirstWithFence = 380;
+
+    /// <summary>The sets of the hold a firmware from <see cref="FirstWithFence"/> on has: the old law without and with the hum, 3.7.0's lean, the fence's ride. One that is gone is 8 (4 to 7) or 1.</summary>
+    public static IReadOnlyList<int> SetsOfFence { get; } = [0, 1, 8, 9];
 
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 

@@ -134,7 +134,7 @@ public static class UnicycleFrameCodec
     public const int LabPrograms = 4;
 
     /// <summary>The sets of the standing wheel's hold that the firmware has (CT-40).</summary>
-    public const int HoldSets = 9;
+    public const int HoldSets = 10;
 
     /// <summary>The limit run's bounds (firmware-spec PR-33), as the firmware holds them: the planned lean front to back and into an arc in degrees, a tip on the spot in tenths.</summary>
     public const int LimitPitchLeast = 8;
@@ -192,6 +192,43 @@ public static class UnicycleFrameCodec
     /// <summary>Exactly a frame of <see cref="LimitFrame"/>: built again from what it says and compared.</summary>
     private static bool IsLimitFrame(ReadOnlySpan<byte> frame) =>
         frame.Length == 8 && frame[2] == 0x69 && LimitFrame(DriveCommand.Limit(frame[3], frame[4])) is { } expected && frame.SequenceEqual(expected.Bytes.ToArray());
+
+    /// <summary>
+    /// The dials' bounds (firmware-spec PR-36), as the firmware holds them: the twelve rules (0 as a value: as built), then the landing's four sides in steps of
+    /// 5 cm: ahead, behind, to the left, to the right. The wheels' dial (4) takes 10 or 20 only.
+    /// </summary>
+    public static IReadOnlyList<(int Least, int Most)> DialRanges { get; } =
+        [(2, 60), (4, 40), (10, 20), (60, 70), (10, 20), (90, 115), (1, 7), (8, 50), (46, 60), (12, 30), (20, 40), (8, 16), (20, 200), (4, 100), (4, 100), (4, 100)];
+
+    /// <summary>The first dial that is a side of the landing: such a dial is never told 0 (a landing that was told is not taken away).</summary>
+    public const int DialAhead = 12;
+
+    /// <summary>
+    /// Command 6C (open firmware 3.8.0 on; the owner's approval F29, 2026-12-31): "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG
+    /// section 18, back to normal at power-off", and the landing the fence keeps the robot in. FF FF: every rule as built. Null for anything outside the bounds.
+    /// </summary>
+    private static UnicycleFrame? DialFrame(DriveCommand command)
+    {
+        if (command.Kind != CommandKind.Lab || (command.Argument >> 16) != 5)
+        {
+            return null;
+        }
+
+        var (which, value) = ((command.Argument >> 8) & 0xFF, command.Argument & 0xFF);
+        var allowed = (which == 0xFF && value == 0xFF)
+            || (which < DialRanges.Count && ((value == 0 && which < DialAhead) || (value >= DialRanges[which].Least && value <= DialRanges[which].Most && (which != 4 || value % 10 == 0))));
+        if (!allowed)
+        {
+            return null;
+        }
+
+        byte[] body = [0x6C, (byte)which, (byte)value];
+        return new UnicycleFrame("dial", command, [0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]);
+    }
+
+    /// <summary>Exactly a frame of <see cref="DialFrame"/>: built again from what it says and compared.</summary>
+    private static bool IsDialFrame(ReadOnlySpan<byte> frame) =>
+        frame.Length == 8 && frame[2] == 0x6C && DialFrame(DriveCommand.Dial(frame[3], frame[4])) is { } expected && frame.SequenceEqual(expected.Bytes.ToArray());
 
     /// <summary>The fourteen signed bits of a part of the true place, as a number.</summary>
     private static int TruthValue(int argument) => ((argument & 0x3FFF) ^ 0x2000) - 0x2000;
@@ -338,7 +375,7 @@ public static class UnicycleFrameCodec
     public static UnicycleFrame Find(DriveCommand command) =>
         Frames.FirstOrDefault(f => f.Command == command) ?? BeltFrame(command)
         ?? (command.Kind == CommandKind.GyroScale ? ScaleFrame(new GyroScale(command.Argument >> 8, (sbyte)command.Argument)) : null)
-        ?? NumberFrame(command) ?? LimitFrame(command) ?? TruthFrame(command)
+        ?? NumberFrame(command) ?? LimitFrame(command) ?? TruthFrame(command) ?? DialFrame(command)
         ?? throw new InvalidOperationException($"The unicycle has no frame for {command}.");
 
     /// <summary>Null only for the exact bytes of one of <see cref="Frames"/>.</summary>
@@ -357,7 +394,7 @@ public static class UnicycleFrameCodec
             return IsBeltFrame(frame) ? null : ParameterFrame;
         }
 
-        if (frame.Length > 1 && frame[0] == 0x79 && frame[1] == 0x78 && (IsScaleFrame(frame) || IsNumberFrame(frame) || IsLimitFrame(frame) || IsTruthFrame(frame)))
+        if (frame.Length > 1 && frame[0] == 0x79 && frame[1] == 0x78 && (IsScaleFrame(frame) || IsNumberFrame(frame) || IsLimitFrame(frame) || IsTruthFrame(frame) || IsDialFrame(frame)))
         {
             return null;
         }

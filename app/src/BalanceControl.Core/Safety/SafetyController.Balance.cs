@@ -920,14 +920,15 @@ public sealed partial class SafetyController
 
         WatchForwardLocked(now, snapshot);
         var turning = _current.Steering != 0 || TurningLocked();
+        FenceSaidLocked(snapshot);
         if (HitLocked(snapshot))
         {
             // The owner's order F27: "After a hit it says so, stops the figure and does not drive on as if it knew its place."
             TripRunLocked("It hit something", "The robot felt a wall: it no longer knows its place, so the figure ends here.");
         }
-        else if (snapshot.WheelPeak > rules.WheelLimit(turning, _firmware?.WheelRoom ?? 0))
+        else if (snapshot.WheelPeak > rules.WheelLimit(turning, WheelRoomLocked))
         {
-            TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the app stops above {rules.WheelLimitText(turning, _firmware?.WheelRoom ?? 0)}.");
+            TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the app stops above {rules.WheelLimitText(turning, WheelRoomLocked)}.");
         }
         else if (snapshot is { Roll: { } roll, Pitch: { } pitch, ZerosInUse: { } zero } && LeanLocked(rules, roll, pitch, zero, now) is var lean && lean > StopLeanLocked(rules))
         {

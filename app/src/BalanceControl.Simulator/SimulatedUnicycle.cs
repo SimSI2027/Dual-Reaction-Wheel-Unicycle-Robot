@@ -423,7 +423,10 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 LimitLocked(argument);
                 break;
             case 0x6A:
-                _refused = _version < UnicycleFirmware.FirstWithLean; // the true place and heading: taken; nothing moves for it here
+                _refused = _version is < UnicycleFirmware.FirstWithLean or >= UnicycleFirmware.FirstWithFence; // the true place and heading: taken; nothing moves for it here (3.8.0 has no such frame)
+                break;
+            case 0x6C:
+                _refused = _version < UnicycleFirmware.FirstWithFence; // 3.8.0: a dial, or a side of the landing: taken; this robot has no fence
                 break;
             case 0x6B:
                 _refused = _version < UnicycleFirmware.FirstWithLean || argument is not (10 or 20);

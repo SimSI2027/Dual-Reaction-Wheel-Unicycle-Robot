@@ -138,7 +138,7 @@ public sealed partial class SimulatorViewModel : ObservableObject
     [RelayCommand] private void UniTipOver() => Uni.TipOver();
 
     /// <summary>The open firmware that the page's switches put on the simulated board: the newest one, with the fast data and what its control law tells.</summary>
-    private const int OpenVersion = Core.Devices.Unicycle.UnicycleFirmware.FirstWithLean; // 3.7.0: flight 12's patterns need it
+    private const int OpenVersion = Core.Devices.Unicycle.UnicycleFirmware.FirstWithFence; // 3.8.0: flight 13's patterns need it
 
     [ObservableProperty] public partial bool UniOnTrial { get; set; }
 

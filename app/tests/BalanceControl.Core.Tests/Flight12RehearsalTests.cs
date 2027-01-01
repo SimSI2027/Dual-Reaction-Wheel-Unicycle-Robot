@@ -34,15 +34,15 @@ public sealed class Flight12RehearsalTests(ITestOutputHelper output)
     public void The_day_is_the_best_of_set_8_the_limit_run_and_the_free_ride()
     {
         Assert.Equal(370, Version);
-        Assert.Same(TestPattern.Flight12Day, TestPattern.FlightDay);
-        Assert.Equal(["Flight 12: run A, the best of set 8", "Flight 12: run B, the limit run", "Flight 12: run C, the free ride"], TestPattern.FlightDay.Select(p => p.Name));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { HasBlocks: true, FirstVersion: Version, CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval }
+        Assert.Same(TestPattern.Flight13Day, TestPattern.FlightDay); // (F29: flight 13's runs are the day now; flight 12's stay in the list)
+        Assert.Equal(["Flight 12: run A, the best of set 8", "Flight 12: run B, the limit run", "Flight 12: run C, the free ride"], TestPattern.Flight12Day.Select(p => p.Name));
+        Assert.All(TestPattern.Flight12Day, p => Assert.True(p is { HasBlocks: true, FirstVersion: Version, CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval }
             && p.RunLimit == TimeSpan.FromSeconds(720) && p.Place!.StartsWith("back, in the middle", StringComparison.Ordinal), p.Name));
         Assert.Equal(["the sound at 20 kilohertz", "the sound at 10 kilohertz", "hard stops", "the long lean", "the slalom", "tight curves", "turns on the spot", "circles to the left",
             "circles to the right", "the spiral"], BlocksOf(TestPattern.Flight12Best));
         Assert.Equal(["the ride", "turns on the spot", "the ride"], BlocksOf(TestPattern.Flight12FreeRide));
         Assert.All(TestPattern.Flight12DayAgain, p => Assert.Same(TestPattern.Flight12FreeRide, p));
-        Assert.All(TestPattern.FlightDay.SelectMany(p => p.Steps).Where(s => s.Action == PatternAction.Hold), s => Assert.Equal(8, s.Amount));
+        Assert.All(TestPattern.Flight12Day.SelectMany(p => p.Steps).Where(s => s.Action == PatternAction.Hold), s => Assert.Equal(8, s.Amount));
 
         // Falls are the purpose only where a limit is told: run A flies under the stops of every flight.
         Assert.False(TestPattern.Flight12Best.LimitRun);
@@ -79,12 +79,12 @@ public sealed class Flight12RehearsalTests(ITestOutputHelper output)
         }
 
         // Every limit a pattern can tell is one the app may send.
-        Assert.All(TestPattern.FlightDay.SelectMany(p => p.Steps).Where(s => s is { Action: PatternAction.Limit, OfLadder: null }),
+        Assert.All(TestPattern.Flight12Day.SelectMany(p => p.Steps).Where(s => s is { Action: PatternAction.Limit, OfLadder: null }),
             s => Assert.Null(UnicycleFrameCodec.ForbiddenReason(UnicycleFrameCodec.Find(BalanceControl.Core.Protocol.DriveCommand.Limit(s.Amount >> 8, s.Amount & 0xFF)).Bytes.ToArray())));
 
         // Nothing older than 3.7.0 flies them (3.6.0 has no set 8 and no limit run); flight 11's are still there to be chosen.
         using var older = Day(version: UnicycleFirmware.FirstWithRoom);
-        Assert.False(older.Safety.BeginFlight(TestPattern.FlightDay).Success);
+        Assert.False(older.Safety.BeginFlight(TestPattern.Flight12Day).Success);
         Assert.Equal(TestPattern.Flight11Day.Skip(1), TestPattern.FlightFrom("Flight 11: run B, set 7 and set 5").List);
         Assert.Equal(TestPattern.Flight12Day.Skip(2), TestPattern.FlightFrom("Flight 12: run C, the free ride").List);
     }

@@ -1227,3 +1227,31 @@ His words: "If run A breaks off three blocks, go on to run B all the same: run B
 - **Run C was not flown again** after the stairs. The owner asked for one minute instead: whole, no fault.
 - **The new fit is used by no law** (`algorithm/params-flight12.json`): it misses the motor's true top speed; first the battery goes into the model.
 - **The stairs are blocked with something heavy from now on**, before every flight, until the firmware watches the landing's edge itself.
+
+## 85. What F29 decided: 3.8.0, the fence and flight 13 (2026-12-31 and 2027-01-01, F29; the owner away: "Don't ask: decide and write it down")
+
+- **The one new frame is `79 78 6C DD VV`** (the owner: "RULES AS DIALS, the first ten: one frame, RAM only, bounded"). Twelve dials, not ten: the ten of
+  F28-LOG section 18 that can be a number, and two that the owner's other words in the same order need (how soon a strike is forgiven; the planned lean). The
+  landing's four sides go by the same frame: the owner approved one frame, and the fence has to be told its landing.
+- **The landing told is 3.15 m ahead, 0.45 m behind, 0.60 m to either side** of the rear centre: 3.65 by 1.3 m, the start half a metre in front of the wall
+  behind, and "count 5 cm less on each" side for the cardboard. **A told landing cannot be taken away** but by power-off, and there is a fence only once all
+  four sides were told.
+- **With a landing told, a lost link stops as an ended drive does**, not with the gentle stop of the link's hold: gentle, 5 of 16 were up to 8.5 cm out. The
+  hold itself, its 63 s and the motors off after them are as they were.
+- **While the fence brings it home** the stick is not heard until it was let go once, and no drive by distance is taken.
+- **The heading's doubt grows to 20° by what was turned** (12° by time alone): ten spins with a gyro scale 0.3 % off are 11°.
+- **An arc that goes round is judged as a circle**, and a full circle that reaches the fence gets slow in its own circle before it is ended (set 9 only):
+  judged as a brake straight out of it, no circle at speed fits a landing 1.2 m wide. This rule was flown in simulation, not attacked: both agents had been used.
+- **A dial is taken only standing** (motors off, or between two moves; not in a drive by distance, not on the way home).
+- **The tick's limit is 3.1 ms** (it was 3.0): set 9's plan and the fence cost 0.1.
+- **The told radius is the widest in a limit run's arc**; turn orders wait under set 9 (up to eight); rounds are half rounds with straights at a crawl and may
+  last 300 s; the stand-up reserve is 7 in a limit run's arc and in rounds.
+- **20 kHz is mended in the hardware layer** (a small command counts half as much again, HW-5): the law is told nothing of it.
+- **Set 8 keeps 3.7.0's fault** that a direction seen for one tick leaves an arc owed: it stays tick for tick; set 9 has it mended.
+- **Flight 13 turns by 180° and more under the fast turning law** where it only turns on the spot between figures: a full turn costs the reaction wheels 175
+  units there and 290 under law 1.
+- **Standing**: the goal (a wheel above 50 for less than 2 % of the standing time) is not reached and nothing was changed for it: flown, 9.7 %. The wind-up
+  inside the turn and the belt's stick-slip are for F30.
+- **Ten circles on end do not fit the landing**: the fence ends the rounds after 1.6 (simulated). Flight 13 flies them and writes down which stop ended them.
+- **The app's lean stop and a rung's verdict are unchanged**: "held" in the app still means only that nothing broke; flight 13's log decides by the data.
+

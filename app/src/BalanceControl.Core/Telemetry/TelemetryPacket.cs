@@ -166,6 +166,12 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     /// <summary>3.7.0: the gyro's zero about the vertical in use (<see cref="A"/>, 0.001 °/s) and the sensor's temperature (<see cref="B"/>, 0.01 °C): 2 s after a start and every 30 s.</summary>
     public const int GyroZero = 33;
 
+    /// <summary>3.8.0: the fence ended what was under way; the robot brakes, stands and comes home: cm ahead of home (<see cref="A"/>) and to its left (<see cref="B"/>), as it counts them.</summary>
+    public const int Fence = 34;
+
+    /// <summary>3.8.0: a dial was set (command 6C): which (<see cref="A"/>; 255: every rule as built) and its value (<see cref="B"/>; 0: as built).</summary>
+    public const int DialSet = 35;
+
     public const int EndedTurn = 1;
     public const int EndedDrive = 2;
     public const int EndedWayHome = 4;
@@ -202,6 +208,10 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         TruthTaken => string.Create(CultureInfo.CurrentCulture, $"The true place: home moves by {A / 10.0:0.0} cm and turns by {B / 10.0:0.0}°."),
         PwmChosen => string.Create(CultureInfo.CurrentCulture, $"The drive's PWM is at {A} kHz."),
         GyroZero => string.Create(CultureInfo.CurrentCulture, $"The gyro's zero about the vertical is {A / 1000.0:0.000} °/s at {B / 100.0:0.0} °C."),
+        Fence => string.Create(CultureInfo.CurrentCulture, $"The fence ended what was under way, {A} cm ahead of home and {B} cm to its left: it comes home."),
+        DialSet when A == 255 => "Every rule is as built again.",
+        DialSet when A >= 12 => string.Create(CultureInfo.CurrentCulture, $"The landing: {B * 5} cm {(A == 12 ? "ahead" : A == 13 ? "behind" : A == 14 ? "to the left" : "to the right")}."),
+        DialSet => string.Create(CultureInfo.CurrentCulture, $"Dial {A} is at {B}{(B == 0 ? " (as built)" : string.Empty)}."),
         _ => $"{char.ToUpperInvariant(Text[0])}{Text[1..]}.",
     };
 
@@ -245,6 +255,8 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         TruthTaken => "a true place was taken",
         PwmChosen => "the drive's PWM rate",
         GyroZero => "the gyro's zero and its temperature",
+        Fence => "the fence acted",
+        DialSet => "a dial was set",
         Gone => "drive by distance over",
         Held => "touched from the side",
         Learnt => "sensor's misfit learnt",

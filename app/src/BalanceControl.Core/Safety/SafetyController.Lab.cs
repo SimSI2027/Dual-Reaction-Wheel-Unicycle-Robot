@@ -50,6 +50,15 @@ public sealed partial class SafetyController
     private bool LeanLocked370 => _firmware is { Version: >= UnicycleFirmware.FirstWithLean };
 
     /// <summary>
+    /// What the app's stop for the reaction wheels is further out by in a limit run with 3.8.0 (the owner's approval F29, 2026-12-31: "LIMIT RUNS only ...: the
+    /// reaction wheels' stop at 150 at once and 135 for half a second, the app's behind it"): above 155 there, above 120 everywhere else.
+    /// </summary>
+    internal const int WheelRoomInLimitRun = 35;
+
+    private int WheelRoomLocked => (_firmware?.WheelRoom ?? 0)
+        + (_patternStep is not null && _pattern is { LimitRun: true } && LimitWideLocked && _firmware is { Version: >= UnicycleFirmware.FirstWithFence } ? WheelRoomInLimitRun : 0);
+
+    /// <summary>
     /// The gate after part 4 (F28). The wide stops of a limit run hold only while a limit is told: from a frame 69 with a limit to its end (69 00 00), to "come
     /// home", to a gap in the link or to the run's end, and <see cref="LimitFades"/> longer, as the firmware lets its own wide stops go. Until the gate they held for the
     /// whole of a pattern that has a limit anywhere.
@@ -185,7 +194,7 @@ public sealed partial class SafetyController
         var fresh = snapshot.FastCount > order.Line + 1; // the line under way when a frame went out still has the old flags
         if (step.Action == PatternAction.Rolled)
         {
-            if ((since >= LabTold && !under) || since > DistanceMost)
+            if ((since >= LabTold && !under) || since > (step.For > DistanceMost ? step.For : DistanceMost)) // (3.8.0: an arc in rounds takes minutes, and its step says how long)
             {
                 _order = null;
             }
@@ -249,7 +258,7 @@ public sealed partial class SafetyController
                     again = true;
                     break;
 
-                case PatternAction.Radius or PatternAction.Hold or PatternAction.Limit or PatternAction.Pwm:
+                case PatternAction.Radius or PatternAction.Hold or PatternAction.Limit or PatternAction.Pwm or PatternAction.Dial:
                     if (sent >= LabTold)
                     {
                         _order = null;
@@ -316,6 +325,12 @@ public sealed partial class SafetyController
             return null;
         }
 
+        if (step.Action == PatternAction.Dial && _firmware is not { Version: >= UnicycleFirmware.FirstWithFence })
+        {
+            OrderLeftLocked($"Only firmware 3.8.0 or later has it: {step.Text} is not asked for.");
+            return null;
+        }
+
         if (step.Action == PatternAction.Arc && !under)
         {
             OrderLeftLocked($"No drive is under way: {step.Text} is not asked for.");
@@ -353,6 +368,7 @@ public sealed partial class SafetyController
             PatternAction.Hold => DriveCommand.HoldSet(SetLocked(step.Amount < HoldSetsLocked ? step.Amount : 1)),
             PatternAction.Limit => DriveCommand.Limit(step.Amount >> 8, limit),
             PatternAction.Pwm => DriveCommand.Pwm(kHz),
+            PatternAction.Dial => DriveCommand.Dial(step.Amount >> 8, step.Amount & 0xFF),
             PatternAction.Push => DriveCommand.LabProgram(2),
             PatternAction.Radius => DriveCommand.ArcRadius(step.Amount),
             PatternAction.Roll => DriveCommand.Distance(step.Amount),

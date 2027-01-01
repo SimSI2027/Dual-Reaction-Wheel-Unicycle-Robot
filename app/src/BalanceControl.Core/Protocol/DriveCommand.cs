@@ -178,6 +178,9 @@ public readonly record struct DriveCommand
     /// <summary>Open firmware 3.7.0, command 6B (the owner's approval F28): the drive's PWM at 10 or 20 kHz, for a comparison by ear. RAM only.</summary>
     internal static DriveCommand Pwm(int kHz) => new(0, 0, CommandKind.Lab, 0x40000 | (kHz & 0xFF));
 
+    /// <summary>Open firmware 3.8.0, command 6C (the owner's approval F29: "RULES AS DIALS, the first ten: one frame, RAM only, bounded"): a rule as a dial, or a side of the landing. RAM only.</summary>
+    internal static DriveCommand Dial(int which, int value) => new(0, 0, CommandKind.Lab, 0x50000 | ((which & 0xFF) << 8) | (value & 0xFF));
+
     /// <summary>Open firmware 2.9.3: the gyro's scale. The device's codec has a frame for -127 to 127 either way only.</summary>
     internal static DriveCommand Scale(Devices.Unicycle.GyroScale scale) => new(0, 0, CommandKind.GyroScale, (scale.Left << 8) | (scale.Right & 0xFF));
 

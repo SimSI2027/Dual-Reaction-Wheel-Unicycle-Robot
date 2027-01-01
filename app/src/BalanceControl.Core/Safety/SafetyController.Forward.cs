@@ -61,6 +61,28 @@ public sealed partial class SafetyController
         }
     }
 
+    private long _fenceNotes;
+
+    /// <summary>
+    /// The robot said that its fence ended what was under way (3.8.0, the owner's order F29: "before the edge the robot brakes, stands and comes home"). The app
+    /// says so and sends nothing for it: the firmware takes no drive until it is home, what is left of the block is asked and left, and the block's own "come
+    /// home" ends it.
+    /// </summary>
+    private void FenceSaidLocked(TelemetrySnapshot snapshot)
+    {
+        if (snapshot.NoteCount == _fenceNotes)
+        {
+            return;
+        }
+
+        _fenceNotes = snapshot.NoteCount;
+        if (_patternStep is not null && snapshot.Note is { What: FastNoteFrame.Fence })
+        {
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, "The fence ended it", "The robot was about to leave its landing: it brakes, stands and comes home by itself.");
+            SayLocked("The fence.");
+        }
+    }
+
     /// <summary>The robot said "a wall" in a pattern made for 3.6.0.</summary>
     private bool HitLocked(TelemetrySnapshot snapshot)
     {

@@ -328,6 +328,27 @@ are about the bike; for the unicycle:
   off (simulated: every one of 16 in each of 11 ways, after 0.4 to 2.2 s in the middle and 4.9 s at most). **For F29, not built** (his words): "RULES AS DIALS. List every number that can hold the robot back (stops, guard, plan reserves, wall
   rule, landing margins, app limits) ... Rank them by what they cost us. The first ten become dials: RAM only, bounded, changed in mid-run by a test pattern, back to normal at power-off. Fixed for good are only: Space stops it, a fallen robot
   switches off, the battery stop, a lost link ends in motors off, and that wheel-speed stops exist." The list is in `docs/firmware/F28-LOG.md`, section 18.
+- **Open firmware 3.8.0, the fence, set 9, rules as dials, and flight 13** (the owner's order F29, 2026-12-31, "LEAN AND SPIN"; built in F29, not on the robot until flight 13 writes
+  it; `docs/firmware/F29-LOG.md`, `docs/firmware/FLIGHT-13.md`, [decision 85](../docs/development/decisions.md)). His approvals, word for word: "LIMIT RUNS only, told and ended as in 3.7.0: the
+  drive's command up to 7,200; the stop for a drive at its limit after 200 ticks instead of 100; the reaction wheels' stop at 150 at once and 135 for half a second, the app's behind it."
+  "Everywhere: the command up to 7,000 while the plan leans, not only while the body falls." "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18, back to normal
+  at power-off." "Fixed: Space stops it, a fallen robot switches off, the battery stop, a lost link ends in motors off, wheel-speed stops exist." "NO CAMERA: assume there is none." And of the
+  sets: "Only forward: sets 5 and 7 may go, for room. Set 8 stays tick for tick as the way back. New behaviour is set 9." And of the fence: "A FENCE, FIRST, IN THE FIRMWARE. ... The landing is
+  told once a flight; before the edge the robot brakes, stands and comes home; if it is outside it moves only inwards. ... It holds without the PC and in limit runs too. There is cardboard along
+  both sides now: count 5 cm less on each."
+  **How F29 read them** (until the owner says otherwise). **The hold's sets are 0, 1, 8 and 9 with 3.8.0**; set 9 is the set after switch-on; the app sends `67 01 09` only after a 3.8.0 or later
+  was read in the same connection, `67 01 08` is flight 12's behaviour again without a write, and to 3.8.0 it sends no set 2 to 7 and **no `6A`** (the true place: there is no camera).
+  **The one new frame is `79 78 6C DD VV`** (**a rule as a dial**): DD 0 to 11 one of twelve rules within its bounds, or 0 for "as built"; DD 12 to 15 **the landing's sides** in steps of 5 cm
+  (ahead 20 to 200, behind, left and right 4 to 100, never 0); `FF FF` every rule as built. RAM only. Behind the same experimental setting and after a version 3.8.0 or later was read in the same
+  connection, only as a step of a flight pattern made for 3.8.0, in a supervised run, with the stick released, while the robot stands between moves. Never `6C` with another argument.
+  **The fence is the firmware's**: every block of flight 13 tells the landing (315 cm ahead, 45 behind, 60 to either side of the rear centre); the robot brakes before the edge, stands and comes
+  home by itself, also with the link lost and in a limit run; the app says "The fence." and sends nothing for it. **In a limit run under set 9** the robot's stops for the reaction wheels are 150
+  at once and 135 for 0.5 s and the app ends a run above 155 (above 120 everywhere else); the drive's command may be 7,200 there and its stop at the limit counts 200 ticks. Every other stop is
+  as it was.
+  **Flight 13's patterns** (`docs/firmware/FLIGHT-13.md`, `TestPattern.Flight13Day`): run A the drive and the lean (standing and a leg at 20, 10, 10 and 20 kHz; ten rungs of the largest lean
+  from standing, 0.15, 0.25, 0.35 and 0.5 m/s), run B circles (a told lean of 8 to 14° each way, two circles as one, circles on end), run C the catch, spins on the spot under the three turning
+  laws and dials moved in pairs, run D the free ride, flown again until the battery no longer arms; each begun at the rear centre, every block said aloud and ended with "come home", under the
+  rules of every flight pattern and of a run in blocks. Flight 13 is flown with 3.8.0 or later; flight 12's patterns stay in the list. **Set the robot down straight**: the fence counts on 4°.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.

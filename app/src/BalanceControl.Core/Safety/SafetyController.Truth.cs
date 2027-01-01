@@ -81,7 +81,7 @@ public sealed partial class SafetyController
         }
 
         _releasedSince ??= now;
-        if (_truthSource is not { } source || !LabLocked || !LeanLocked370 || _mode != DriveMode.Supervised
+        if (_truthSource is not { } source || !LabLocked || !LeanLocked370 || _firmware is { Version: >= UnicycleFirmware.FirstWithFence } || _mode != DriveMode.Supervised
             || _turn is not null || _order is not null || _home is not null || _distance is not null)
         {
             _truth = null;

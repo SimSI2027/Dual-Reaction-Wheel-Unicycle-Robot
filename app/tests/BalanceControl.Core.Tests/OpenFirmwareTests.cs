@@ -45,6 +45,36 @@ public sealed class OpenFirmwareTests
     }
 
     /// <summary>
+    /// Command 6C (3.8.0; the owner's approval F29: "RULES AS DIALS, the first ten: one frame, RAM only, bounded"): of its 65536 arguments the app can build 745:
+    /// twelve rules within their bounds or as built (272), the landing's four sides (472), and "every rule as built". A landing is never told 0.
+    /// </summary>
+    [Fact]
+    public void The_dials_frames_are_the_shared_ones_and_stay_within_the_firmware_s_bounds()
+    {
+        foreach (var v in TestVectors.Unicycle.GetProperty("frames").GetProperty("open_firmware").GetProperty("dial").EnumerateArray())
+        {
+            var frame = FrameEncoder.Encode(Uni, DriveCommand.Dial(v.GetProperty("which").GetInt32(), v.GetProperty("value").GetInt32()), supervised: true, open: true);
+            Assert.Equal(TestVectors.Bytes(v), frame.Bytes.ToArray());
+            Assert.Null(Uni.ForbiddenReason(frame.Bytes.Span));
+        }
+
+        (int Least, int Most)[] ranges = [(2, 60), (4, 40), (10, 20), (60, 70), (10, 20), (90, 115), (1, 7), (8, 50), (46, 60), (12, 30), (20, 40), (8, 16), (20, 200), (4, 100), (4, 100), (4, 100)];
+        var taken = 0;
+        for (var argument = 0; argument <= 0xFFFF; argument++)
+        {
+            var (which, value) = (argument >> 8, argument & 0xFF);
+            byte[] body = [0x6C, (byte)which, (byte)value];
+            byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
+            var allowed = argument == 0xFFFF
+                || (which < 16 && ((value == 0 && which < 12) || (value >= ranges[which].Least && value <= ranges[which].Most && (which != 4 || value % 10 == 0))));
+            Assert.Equal(allowed, Uni.ForbiddenReason(frame) is null);
+            taken += allowed ? 1 : 0;
+        }
+
+        Assert.Equal(745, taken);
+    }
+
+    /// <summary>
     /// Command 69 (3.7.0; the owner's approval F28): the limit run. Of its 65536 arguments the app can build 1 + 19 + 15 + 96: the end, a lean front to back of
     /// 8 to 26°, a lean into an arc of 8 to 22°, a tip of 0.5 to 10.0°. Only in a supervised run, only with the open firmware.
     /// </summary>
@@ -207,7 +237,7 @@ public sealed class OpenFirmwareTests
         {
             byte[] body = [(byte)command, 0, 0];
             byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
-            Assert.Equal(command is 0x60 or 0x61 or 0x11 or 0x63 or 0x62 or 0x64 or 0x66 or 0x67 or 0x69 or 0x6A, Uni.ForbiddenReason(frame) is null); // 3.7.0: 69 with 0 ends a limit run, 6A with 0 is a true place of 0 cm ahead // 67 with 0: the lab's end (3.1.0) // 63 with 0: the first laws (2.3.0); 66 with 0: a gyro that reads right (2.9.3); 62 with 0: slot 0 of the black box (2.4.0); 64 with 0: come home (2.5.0)
+            Assert.Equal(command is 0x60 or 0x61 or 0x11 or 0x63 or 0x62 or 0x64 or 0x66 or 0x67 or 0x69 or 0x6A or 0x6C, Uni.ForbiddenReason(frame) is null); // 3.8.0: 6C with 0 is the first dial as built // 3.7.0: 69 with 0 ends a limit run, 6A with 0 is a true place of 0 cm ahead // 67 with 0: the lab's end (3.1.0) // 63 with 0: the first laws (2.3.0); 66 with 0: a gyro that reads right (2.9.3); 62 with 0: slot 0 of the black box (2.4.0); 64 with 0: come home (2.5.0)
         }
 
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.TurnBy(2700)));
@@ -226,12 +256,12 @@ public sealed class OpenFirmwareTests
         {
             byte[] body = [0x67, (byte)(argument >> 8), (byte)argument];
             byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
-            var allowed = (argument >> 8, argument & 0xFF) is (0, <= 4) or (1, <= 8) or (2, 0 or 12 or 15 or 20 or 30 or 45 or 60);
+            var allowed = (argument >> 8, argument & 0xFF) is (0, <= 4) or (1, <= 9) or (2, 0 or 12 or 15 or 20 or 30 or 45 or 60); // (3.8.0: the hold's set 9)
             Assert.Equal(allowed, Uni.ForbiddenReason(frame) is null);
             lab += allowed ? 1 : 0;
         }
 
-        Assert.Equal(21, lab);
+        Assert.Equal(22, lab);
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Distance(0)));
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Distance(41)));
     }

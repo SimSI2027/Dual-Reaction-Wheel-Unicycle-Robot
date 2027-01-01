@@ -61,7 +61,7 @@ public sealed partial class SimulatedUnicycle
     private bool HasAlgorithm => _version >= UnicycleFirmware.FirstWithAlgorithm;
 
     /// <summary>The sets of the standing wheel's hold this firmware has: seven until 3.1.2, four in 3.2.0, five from 3.3.0 on.</summary>
-    private int HoldSetsHere => _version >= UnicycleFirmware.FirstWithLean ? 9 : _version >= UnicycleFirmware.FirstWithRoom ? 8 : _version >= UnicycleFirmware.FirstWithArcLaw ? 7 : _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : 7;
+    private int HoldSetsHere => _version >= UnicycleFirmware.FirstWithFence ? 10 : _version >= UnicycleFirmware.FirstWithLean ? 9 : _version >= UnicycleFirmware.FirstWithRoom ? 8 : _version >= UnicycleFirmware.FirstWithArcLaw ? 7 : _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : 7;
 
     private double _lab; // seconds the lab still takes; 0: none is under way
     private double _labWhole; // ... and took when it began

@@ -81,6 +81,13 @@ public enum PatternAction
 
     /// <summary>Open firmware 3.7.0 (the owner's approval F28): the drive's PWM at 10 or 20 kHz (<c>6B 00 0A</c> or <c>6B 00 14</c>), "for a comparison by ear".</summary>
     Pwm,
+
+    /// <summary>
+    /// Open firmware 3.8.0 (the owner's approval F29, 2026-12-31: "RULES AS DIALS, the first ten: one frame, RAM only, bounded"): the frame <c>6C DD VV</c>.
+    /// <see cref="PatternStep.Amount"/> is DD * 256 + VV: a rule (0 to 11; the value 0: as built), a side of the landing in steps of 5 cm (12 ahead, 13 behind,
+    /// 14 to the left, 15 to the right), or FF FF: every rule as built. Told standing, between two moves.
+    /// </summary>
+    Dial,
 }
 
 /// <summary>One step of a test pattern.</summary>
@@ -152,6 +159,10 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
         },
         PatternAction.Pwm when Amount == 0 => "the drive's PWM of the rest of the flight",
         PatternAction.Pwm => string.Create(CultureInfo.CurrentCulture, $"the drive's PWM at {Amount} kHz"),
+        PatternAction.Dial when Amount == 0xFFFF => "every rule as built",
+        PatternAction.Dial when Amount >> 8 >= Devices.Unicycle.UnicycleFrameCodec.DialAhead =>
+            string.Create(CultureInfo.CurrentCulture, $"the landing: {(Amount & 0xFF) * 5} cm {(Amount >> 8) switch { 12 => "ahead", 13 => "behind", 14 => "to the left", _ => "to the right" }}"),
+        PatternAction.Dial => string.Create(CultureInfo.CurrentCulture, $"dial {Amount >> 8} at {Amount & 0xFF}"),
         PatternAction.Align => string.Create(CultureInfo.CurrentCulture, $"left and right arrow until it faces as at the start, then up ({For.TotalSeconds:0} s)"),
         PatternAction.Distance => string.Create(CultureInfo.CurrentCulture, $"{(Amount > 0 ? "forward" : "back")} {Math.Abs(Amount) * Devices.Unicycle.UnicycleFrameCodec.MetresPerQuarter * 100:0} cm"),
         _ => string.Create(CultureInfo.CurrentCulture, $"{Math.Abs(Amount) / 10}° {(Amount > 0 ? "left" : "right")}"),
@@ -232,7 +243,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>It has a step that only the open firmware 3.1.0 has: the lab, the hold's set, an arc or its radius (the owner's approval F20).</summary>
     public bool HasLab => Steps.Any(s => s.Action is PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled
-        or PatternAction.Hold or PatternAction.Push or PatternAction.Limit or PatternAction.Pwm);
+        or PatternAction.Hold or PatternAction.Push or PatternAction.Limit or PatternAction.Pwm or PatternAction.Dial);
 
     /// <summary>
     /// A limit run (the owner's approval F28, 2026-12-30): "the robot's lean stop at 30 degrees front to back and 25 sideways, the app's stop behind it ...
@@ -1165,6 +1176,157 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after them until the battery no longer arms: the free ride, again and again.</summary>
     public static IReadOnlyList<TestPattern> Flight12DayAgain { get; } = [.. Enumerable.Repeat(Flight12FreeRide, 12)];
 
+    // ---- flight 13, lean and spin: open firmware 3.8.0 (the owner's order F29, 2026-12-31; docs/firmware/FLIGHT-13.md). Every run begins at the rear centre, and every
+    // block tells the landing again: the fence is the firmware's, and it must also stand after a power cycle in mid-flight. Run A: standing and a leg at 20, 10, 10 and
+    // 20 kHz, then the largest lean by the speed it is asked from. Run B: circles at growing lean, each way, and circles on end. Run C: the catch, spins on the spot at
+    // growing rate, dials moved in pairs, and what flight 12's run A never flew. Run D: the free ride. ----
+
+    /// <summary>The hold's set of 3.8.0: the fence's ride.</summary>
+    private const int Rides9 = 9;
+
+    private static PatternStep Dial(int which, int value) => new(PatternAction.Dial, Amount: (which << 8) | value);
+
+    /// <summary>Every rule as built again (<c>6C FF FF</c>): what a block before it moved, or a block that broke off left. The landing stays.</summary>
+    private static readonly PatternStep AsBuilt = Dial(255, 255);
+
+    /// <summary>
+    /// The landing, from the rear centre (the owner: 3.65 by 1.3 m; "There is cardboard along both sides now: count 5 cm less on each"): 315 cm ahead, 45 cm behind
+    /// (the wall is at 50), 60 cm to either side, in steps of 5 cm.
+    /// </summary>
+    private static readonly PatternStep[] Landing13 = [Dial(12, 63), Dial(13, 9), Dial(14, 12), Dial(15, 12)];
+
+    private static TestPattern OfFlight13(string name, IReadOnlyList<PatternStep> steps, int fallsMost = 0) =>
+        new($"Flight 13: {name}", LongRunLimit, 3, steps)
+        {
+            Approval = FlightApproval, OfFlight4s = true, FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstWithFence, Place = MiddleBack, FallsMost = fallsMost,
+        };
+
+    /// <summary>A block of flight 13: its name is said, it stands 2 s, tells its laws, its set, the landing and "every rule as built", does its moves and comes home.</summary>
+    private static PatternStep[] Block13(string name, int turns, int drives, int set, params PatternStep[] moves) =>
+        [new(PatternAction.Stand, TimeSpan.FromSeconds(2)) { Block = name }, Laws(turns, drives), new(PatternAction.Hold, Amount: set), Radius(0), .. Landing13, AsBuilt, .. moves, Rolled, ComeHome];
+
+    /// <summary>A rung of flight 13, under set 9: as a block, with its limit ended before it comes home.</summary>
+    private static PatternStep[] Rung13(string ladder, string name, int rung, int turns, int drives, params PatternStep[] moves) =>
+    [
+        new(PatternAction.Stand, TimeSpan.FromSeconds(2)) { Block = $"{ladder}, {name}", Ladder = ladder, Rung = rung }, Laws(turns, drives), new(PatternAction.Hold, Amount: Rides9), Radius(0),
+        RestPwm, .. Landing13, AsBuilt, .. moves, Rolled, NoLimit, ComeHome,
+    ];
+
+    /// <summary>The ladders of flight 13, by the names the app says and counts them under.</summary>
+    public const string LadderLean0 = "the lean from standing", LadderLean15 = "the lean from 0.15", LadderLean25 = "the lean from 0.25", LadderLean35 = "the lean from 0.35",
+        LadderLean50 = "the lean from 0.5", LadderLeft = "the circle to the left", LadderRight = "the circle to the right";
+
+    /// <summary>
+    /// A rung of "the largest lean from ..." as algorithm/live/ladder.py flies it: the sprint's speed by its dial (counts a tick: 11, 19, 26, 38 are 0.15, 0.25, 0.35
+    /// and 0.5 m/s), the lean told, 2 s forward, then the order back: the lean is the one that turns it round. From standing: the lean told, and a leg is ordered.
+    /// The dial goes back with the next block's "every rule as built": a dial is told standing.
+    /// </summary>
+    private static PatternStep[] LeanRung13(string ladder, int counts, int lean) =>
+        Rung13(ladder, Words($"{lean} degrees"), lean, 1, 3, counts == 0 ? [Limit(1, lean), Roll(16, 1.2)] : [Dial(7, counts), Limit(1, lean), Roll(40, 2.0), Roll(-10, 1.0)]);
+
+    private static readonly PatternStep[] Leans13 =
+    [
+        .. new[] { 8, 12 }.SelectMany(v => LeanRung13(LadderLean0, 0, v)),
+        .. new[] { 12, 16 }.SelectMany(v => LeanRung13(LadderLean15, 11, v)),
+        .. new[] { 14, 18 }.SelectMany(v => LeanRung13(LadderLean25, 19, v)),
+        .. new[] { 16, 20 }.SelectMany(v => LeanRung13(LadderLean35, 26, v)),
+        .. new[] { 16, 20 }.SelectMany(v => LeanRung13(LadderLean50, 38, v)),
+    ];
+
+    /// <summary>Twenty seconds of standing, then a leg there and back: the drive at one PWM rate (the owner: "20, 10, 10, 20 kHz standing and driving").</summary>
+    private static PatternStep[] Rate13(int kHz) =>
+        Block13(Words($"standing and a leg at {kHz} kilohertz"), 1, 3, Rides9, [Pwm(kHz), Stand(20), Roll(16, 1.4), Rolled, Roll(-16, 1.4)]);
+
+    /// <summary>
+    /// A circle's beginning on a landing 1.2 m wide (flight 13's plan, simulated: the fence, which counts in how unsure the place is, ended circles begun on the
+    /// middle line): a step of 16 cm to the side first, so that the circle's middle is on the landing's; then 125 cm ahead and the half turn on the spot the other
+    /// way that winds the reaction wheels, as on flight 12. It goes round towards home, and what it rolls on after it has room there.
+    /// </summary>
+    private static PatternStep[] Wound13(params PatternStep[] moves) => [Turn(90), Way(3), Turn(-90), Way(24), Turn(-180), .. moves];
+
+    /// <summary>
+    /// Circles at growing speed: under set 9 the lean told is what the circle makes (the radius told is the widest; it goes round tighter while it is slow and gets
+    /// faster until its own radius leans so).
+    /// </summary>
+    private static readonly PatternStep[] Circles13 =
+    [
+        .. new[] { 8, 10, 12, 14 }.SelectMany(v => Rung13(LadderLeft, Words($"{v} degrees"), v, 1, 3, Wound13([Radius(15), Limit(2, v), .. Circle12]))),
+        .. new[] { 8, 10, 12, 14 }.SelectMany(v => Rung13(LadderRight, Words($"{v} degrees"), v, 1, 3, Mirror(Wound13([Radius(15), Limit(2, v), .. Circle12])))),
+    ];
+
+    /// <summary>Until the drive is over, for four minutes at most: an arc in rounds takes that long (the firmware gives it five).</summary>
+    private static readonly PatternStep RolledLong = new(PatternAction.Rolled, TimeSpan.FromSeconds(240));
+
+    /// <summary>
+    /// As many circles on end as it can: ten full turns to the left ordered at once, 2.6 s into a drive. Set 9 flies them as half rounds at speed with a straight at a
+    /// crawl after each, until the tyre's pull has brought A + B back (CT-66): a track about 1.4 m long and 0.3 m wide. A step of 16 cm to the right and 62 cm ahead
+    /// first, so that the track lies on the landing's middle and its near end in front of home. The firmware ends it by its wheels, by its fence or after ten.
+    /// </summary>
+    private static readonly PatternStep[] Rounds13 = [Turn(-90), Way(3), Turn(90), Way(12), Radius(15), Roll(40, 2.6), .. Enumerable.Repeat(Arc(360, more: true), 9), Arc(360), RolledLong];
+
+    /// <summary>
+    /// The slalom as one path: its four turns are sent at once, and set 9 begins each as the one before ends (CT-65). With a radius of 20 cm it is over 1.4 m
+    /// ahead and a hand's width to the left, where the fence still has room to either side (with 30 cm it ended 2 m ahead, 30 cm to the left: simulated).
+    /// </summary>
+    private static readonly PatternStep[] Slalom13 = [Radius(20), Roll(22, 0.6), Arc(45, more: true), Arc(-90, more: true), Arc(90, more: true), Arc(-45), .. Home10];
+
+    /// <summary>To and fro at full speed, then a hard stop begun 62 cm ahead: what a pair of dials is flown on.</summary>
+    private static readonly PatternStep[] Pair13 = [Roll(28, 1.6), Rolled, Roll(-28, 1.6), .. Home10, Back12, .. Stop12];
+
+    private static readonly PatternStep[] Ride13 =
+    [
+        Roll(28, 1.6), Rolled, Roll(-28, 1.6), .. Home10, .. Slalom13, .. Wound13([Radius(15), .. Circle12]), .. Home10,
+        Back12, .. Stop12, .. Home10, .. Long12, .. Home10,
+    ];
+
+    /// <summary>What a ride leans by: 14 degrees front to back and 10 into an arc, told at its beginning and again after every "come home", which ends a limit run.</summary>
+    private static readonly PatternStep[] RideLimits13 = [Limit(1, 14), Limit(2, 10)];
+
+    /// <summary>Run A, the drive and the lean: standing and a leg at 20, 10, 10 and 20 kHz, then ten rungs of "the largest lean" from standing and from four speeds. About 8 minutes.</summary>
+    public static TestPattern Flight13Lean { get; } = OfFlight13("run A, the drive and the lean",
+        [Stand(2), .. Rate13(20), .. Rate13(10), .. Rate13(10), .. Rate13(20), .. Leans13, Stand(1)], fallsMost: 10);
+
+    /// <summary>Run B, circles: four rungs of lean each way (to the right: what flight 12's run A never flew), two circles as one arc each way (flight 12's spiral), then as many circles on end as it can. About 10 minutes.</summary>
+    public static TestPattern Flight13Circles { get; } = OfFlight13("run B, circles",
+    [
+        Stand(2), .. Circles13,
+        .. Block13("two circles as one, to the left", 1, 3, Rides9, Wound13([Radius(20), Roll(8), Arc(360, more: true), Arc(360)])),
+        .. Block13("two circles as one, to the right", 1, 3, Rides9, Mirror(Wound13([Radius(20), Roll(8), Arc(360, more: true), Arc(360)]))),
+        .. Block13("circles on end", 1, 3, Rides9, Rounds13), Stand(1),
+    ], fallsMost: 8);
+
+    /// <summary>
+    /// Run C: the catch with the higher wheel stop (tips of 6 to 10 degrees), spins on the spot at growing rate (the three turning laws), dials moved in pairs (as
+    /// built, moved, moved, as built: the planned lean and the room kept on to and fro and a hard stop, then how quickly an arc gets fast on the slalom, which
+    /// flight 12's run A never flew). About 8 minutes.
+    /// </summary>
+    public static TestPattern Flight13Rest { get; } = OfFlight13("run C, the catch, spins and dials",
+    [
+        Stand(2),
+        .. new[] { 60, 70, 80, 100 }.SelectMany(v => Rung13(LadderCatch, Words($"{v / 10} degrees"), v / 10, 1, 1, [Limit(3, v), Stand(3), Limit(3, v), Stand(3)])),
+        .. Block13("spins on the spot, slow", 1, 1, Rides9, Turns(360, -360)), .. Block13("spins on the spot, brisk", 2, 1, Rides9, Turns(360, -360)),
+        .. Block13("spins on the spot, fast", 3, 1, Rides9, Turns(360, -360, 360, -360)),
+        .. Block13("to and fro and a stop, as built", 1, 3, Rides9, Pair13), .. Block13("the same, leaning 14 degrees", 1, 3, Rides9, [Dial(11, 14), Dial(6, 3), .. Pair13]),
+        .. Block13("the same, leaning 14 degrees", 1, 3, Rides9, [Dial(11, 14), Dial(6, 3), .. Pair13]), .. Block13("to and fro and a stop, as built", 1, 3, Rides9, Pair13),
+        .. Block13("the slalom, as built", 2, 3, Rides9, [.. Slalom13, .. Slalom13]), .. Block13("the slalom, quicker into the arc", 2, 3, Rides9, [Dial(9, 24), Dial(8, 56), .. Slalom13, .. Slalom13]),
+        .. Block13("the slalom, quicker into the arc", 2, 3, Rides9, [Dial(9, 24), Dial(8, 56), .. Slalom13, .. Slalom13]), .. Block13("the slalom, as built", 2, 3, Rides9, [.. Slalom13, .. Slalom13]),
+        Stand(1),
+    ], fallsMost: 8);
+
+    /// <summary>Run D, the free ride with everything: to and fro, the slalom as one path, a full turn and a circle, a hard stop, the long lean; turns on the spot under the fast law; the ride mirrored. Flown again until the battery is low.</summary>
+    public static TestPattern Flight13FreeRide { get; } = OfFlight13("run D, the free ride",
+    [
+        Stand(2),
+        .. Block13("the ride", 3, 3, Rides9, [RestPwm, .. Told(RideLimits13, Ride13)]), .. Block13("turns on the spot", 3, 1, Rides9, Spot10),
+        .. Block13("the ride", 3, 3, Rides9, [RestPwm, .. Told(RideLimits13, Mirror(Ride13))]), Stand(1),
+    ]);
+
+    /// <summary>What flight 13 flies (the owner's order F29): the drive and the lean, circles, the catch with spins and dials, the free ride.</summary>
+    public static IReadOnlyList<TestPattern> Flight13Day { get; } = [Flight13Lean, Flight13Circles, Flight13Rest, Flight13FreeRide];
+
+    /// <summary>Flown after them until the battery no longer arms: the free ride, again and again.</summary>
+    public static IReadOnlyList<TestPattern> Flight13DayAgain { get; } = [.. Enumerable.Repeat(Flight13FreeRide, 12)];
+
     /// <summary>The shows, one click each: chosen, "Fly the day" flies that one alone.</summary>
     public static IReadOnlyList<TestPattern> Shows { get; } = [ShowPirouette, ShowEight, ShowDance];
 
@@ -1174,11 +1336,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after flight 7's until the battery no longer arms (the owner's order for flight 7, 2026-12-28): the shows, round after round; more rounds than one battery has.</summary>
     public static IReadOnlyList<TestPattern> Flight7DayAgain { get; } = [.. Enumerable.Repeat(Shows, 15).SelectMany(shows => shows)];
 
-    /// <summary>What a flight that runs itself flies: flight 12's three runs.</summary>
-    public static IReadOnlyList<TestPattern> FlightDay => Flight12Day;
+    /// <summary>What a flight that runs itself flies: flight 13's four runs.</summary>
+    public static IReadOnlyList<TestPattern> FlightDay => Flight13Day;
 
     /// <summary>Flown after them while the battery is good.</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight12DayAgain;
+    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight13DayAgain;
 
     /// <summary>
     /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 5's, flight 4's, or flight 3's
@@ -1249,6 +1411,12 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
             return (eleven, Flight11DayAgain);
         }
 
+        var twelve = Flight12Day.SkipWhile(p => p.Name != chosen).ToList();
+        if (twelve.Count > 0)
+        {
+            return (twelve, Flight12DayAgain);
+        }
+
         var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
@@ -1261,11 +1429,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>The volts at rest a run after the list needs, apart from those it takes to arm.</summary>
     public static double AgainAbove(TestPattern pattern) =>
-        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) || pattern == Flight10FreeRide || pattern == Flight11FreeRide || pattern == Flight12FreeRide ? 0 : AgainFrom;
+        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) || pattern == Flight10FreeRide || pattern == Flight11FreeRide || pattern == Flight12FreeRide || pattern == Flight13FreeRide ? 0 : AgainFrom;
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, .. Flight11Day, .. Flight10Day, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, .. Flight12Day, .. Flight11Day, .. Flight10Day, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 
