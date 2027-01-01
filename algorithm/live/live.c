@@ -49,6 +49,7 @@ typedef struct { double th, om, v, ua, x, ph, wph, ps, wps, sa, sb, qa, qb, la, 
 static struct {
     int32_t kind, held, quiet, whole;
     double newer, balance[2], tilt[2], cross[2], drive_strength, fly_strength;
+    double volts, sag;             /* 3.8.0 (F29): the battery at rest and what it loses at the drive's full command, V; volts 0: no battery in this world (24 V, whatever is asked) */
     robot_t P;
     state_t s;
     double unrest[2], frac[3], previous[4], axle, above;
@@ -116,7 +117,9 @@ static void step1(double u, double pwm_a, double pwm_b, bool on, const double pu
     const bool play = P->play > 0.0;
     for (int i = 0; i < SUB; i++) {
         s.ua += (uin - s.ua) * share;
-        const double du = copysign(most(fabs(s.ua) - P->u0, 0.0), s.ua);
+        /* 3.8.0 (F29): a drive whose speed follows the voltage (flight 12: 24 V standing, 21 to 23.4 V at full load, and 0.73 to 0.79 m/s at 7,000 where this model
+           without a battery has 0.88). The model's numbers were fitted at light load, 24 V. */
+        const double du = copysign(most(fabs(s.ua) - P->u0, 0.0), s.ua) * (w.volts > 0.0 ? (w.volts - w.sag * fabs(s.ua) / 7200.0) / 24.0 : 1.0);
         const double force = (on ? (P->kv * du - s.v) / P->tau : -P->coast * s.v) - P->kq * s.th;
         const bool slow = fabs(s.v) < 0.05, held = slow && fabs(force) < P->fs;
         double way = 0.0, nv;
@@ -247,6 +250,8 @@ void live_reset(int32_t kind, const double *params, const double *world, double 
 
 void live_sticks(double more, double period, double phase) { if (w.kind) { port_sticks(w.old, more, period, phase); } }
 void live_strength(double fly, double drive) { w.fly_strength = fly; w.drive_strength = drive; }
+/* 3.8.0 (F29): a battery of so many V at rest that loses `sag` V at the drive's full command; the firmware reads it as the robot's does. 0: none */
+void live_battery(double volts, double sag) { w.volts = volts; w.sag = sag; }
 void live_hold(int32_t held) { w.held = held; if (w.kind) { port_set(w.old, held, 0, 0, 0, 1.0); } }
 
 void live_push(double roll, double pitch, double yaw, int32_t ticks)
@@ -332,8 +337,8 @@ static void stick(void)
     (void)live_send(f, 6);
 }
 
-/* the stick from now on: 270 forward, 90 back, 180 left, 0 right, 510 released; sent at once and then every 0.2 s */
-void live_stick(int32_t angle) { w.joystick = angle; stick(); }
+/* the stick from now on: 270 forward, 90 back, 180 left, 0 right, 510 released; sent at once and then every 0.2 s. Less than 0: nothing is sent from now on, the link is lost */
+void live_stick(int32_t angle) { w.joystick = angle; if (angle >= 0) { stick(); } }
 
 #define COLUMNS 28
 int32_t live_columns(void) { return COLUMNS; }
@@ -345,9 +350,9 @@ int32_t live_run(int32_t n, double *log)
         double noise[24];
         int32_t in[15] = {0};
         uint8_t usb[64], fast[156];
-        if (w.tick % 40 == 0 && w.rx_len == 0) { stick(); }
+        if (w.tick % 40 == 0 && w.rx_len == 0 && w.joystick >= 0) { stick(); }
         live_sensors(in);
-        in[9] = 24000; in[10] = 1; in[11] = 1700;
+        in[9] = w.volts > 0.0 ? (int32_t)(1000.0 * (w.volts - w.sag * fabs(w.s.ua) / 7200.0)) : 24000; in[10] = 1; in[11] = 1700;
         const int32_t was_on = w.fw[3], len = w.rx_len < 32 ? w.rx_len : 32;
         uint8_t rx[32];
         memcpy(rx, w.rx, (size_t)len);

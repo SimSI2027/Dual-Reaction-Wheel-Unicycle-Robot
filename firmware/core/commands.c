@@ -15,7 +15,8 @@ enum {
     CC_TURN = 0x10, CC_TURN_END = 0x11, CC_CALIBRATE = 0x20, CC_ROLL_ZERO = 0x22, CC_PITCH_ZERO = 0x23, CC_ADOPT = 0x24,
     CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60, CC_PAGE_6 = 0x61, CC_SCALE = 0x66,
     CC_BLACKBOX = 0x62, CC_VARIANT = 0x63, CC_HOME = 0x64, CC_GO = 0x65, CC_LAB = 0x67, CC_TUNE = 0x68,
-    CC_LIMIT = 0x69, CC_TRUTH = 0x6A, CC_PWM = 0x6B, /* 3.7.0 (F28) */
+    CC_LIMIT = 0x69, CC_PWM = 0x6B, /* 3.7.0 (F28). (6A was the camera's true place and heading; 3.8.0 refuses it: no camera) */
+    CC_DIAL = 0x6C,  /* 3.8.0 (F29) */
     VV_CALIBRATE = 0xC1, VV_FACTORY_ZERO = 0xC2
 };
 
@@ -171,18 +172,15 @@ static bool run_command(uint8_t cc, int16_t arg, sup_t *sup)
         if (what == 0u) { return control_limit_run(0u, value); }
         return running_released(sup) && !control_turning() && !control_arcs() && !control_calibrating() && !control_lab_on() && control_limit_run(what, value);
     }
-    case CC_TRUTH: {  /* PR-34 (3.7.0, the owner's approval F28): the true place and heading, in three frames: the top two bits say which part (0: cm ahead of home, 1: cm to
-                         its left, 2: 0.1 deg from home's direction), the other fourteen are its value, signed. While it runs; RAM only */
-        const uint8_t which = (uint8_t)((uint16_t)arg >> 14);
-        const int16_t value = (int16_t)((int16_t)((uint16_t)arg << 2) >> 2);
-        return sup->mode == MODE_RUNNING && control_truth(which, value);
-    }
     case CC_PWM:      /* PR-35 (3.7.0, the owner's approval F28): the drive's PWM at 10 or at 20 kHz, for a comparison by ear. With the motors off, or standing between two
                          moves. RAM only: after switch-on it is 20 */
         if ((arg != 10 && arg != 20) || !(motors_off(sup) || (running_released(sup) && !control_turning() && !control_arcs()))) { return false; }
         control_pwm_told((uint8_t)arg, pwm_slow != (arg == 10));
         pwm_slow = arg == 10;
         return true;
+    case CC_DIAL:     /* PR-36 (3.8.0, the owner's approval F29): a rule as a dial, DD VV: one of twelve numbers within its bounds (0: as built), or a side of the landing
+                         the fence keeps the robot in, in steps of 5 cm; FF FF: every rule as built again. With the motors off, or standing between two moves. RAM only */
+        return (motors_off(sup) || (running_released(sup) && !control_turning() && !control_arcs())) && control_dial((uint8_t)((uint16_t)arg >> 8), (uint8_t)((uint16_t)arg & 0xFFu));
     case CC_SCALE: {  /* PR-26 (2.9.3): the gyro's scale as calibrated, two signed bytes, to the left and to the right; RAM only; with the motors off */
         const int8_t left = (int8_t)(uint8_t)((uint16_t)arg >> 8), right = (int8_t)(uint8_t)((uint16_t)arg & 0xFFu);
         if (left == -128 || right == -128 || !motors_off(sup)) { return false; }

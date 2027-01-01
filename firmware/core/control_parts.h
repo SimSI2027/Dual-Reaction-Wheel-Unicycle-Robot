@@ -115,9 +115,34 @@ typedef struct {
    the tests before 3.4.0 are of), 5 (3.4.0's ride), 7 (3.6.0's) and 8 (3.7.0's lean). 2, 3, 4 and 6 are gone (the owner, F28: "sets 5 and 7 stay tick for tick; every other set may
    go, but keep the old law the guard needs"), and the table of flags with them: what a set has follows from its number. */
 extern uint8_t hold_now;               /* control.c: the set in use */
-static inline bool set_rides(void) { return hold_now >= 5u; }  /* the algorithm that always answers, brakes by leaning and ends an arc on its heading (3.2.0 to 3.4.0) */
-static inline bool set_seven(void) { return hold_now >= 7u; }  /* ... keeps room to catch itself, keeps its direction, every arc under the law (3.5.0, 3.6.0) */
-static inline bool set_eight(void) { return hold_now >= 8u; }  /* ... and leans (3.7.0) */
+/* 3.8.0 (F29, for room in flash; the owner: "sets 5 and 7 may go, for room. Set 8 stays tick for tick as the way back. New behaviour is set 9"): the sets that are left
+   are 0 and 1 (the old law), 8 (3.7.0's lean, tick for tick: algorithm/live/same.py) and 9 (3.8.0's). What was set 5's and set 7's is set 8's now, so the three questions
+   below are one. The set is asked through a function that the compiler may take for the same all through one call of a function (it changes between two ticks only, by
+   command 67 01 SS or at a start-up): what only sets 5 and 7 did then leaves the program by itself, 1.3 kB of it. */
+uint8_t hold_is(void) __attribute__((const)); /* control_lab.c */
+static inline bool set_rides(void) { return hold_is() >= 8u; }  /* the algorithm that always answers, brakes by leaning and ends an arc on its heading (3.2.0 to 3.4.0) */
+static inline bool set_seven(void) { return hold_is() >= 8u; }  /* ... keeps room to catch itself, keeps its direction, every arc under the law (3.5.0, 3.6.0) */
+static inline bool set_eight(void) { return hold_is() >= 8u; }  /* ... and leans (3.7.0) */
+static inline bool set_nine(void)  { return hold_is() >= 9u; }  /* 3.8.0 (F29): the fence's ride: a strike is forgiven soon, the lean by the speed that is left, steering under the fall */
+/* 3.8.0 (F29): rules as dials (command 6C DD VV; the owner: "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18, back to normal at
+   power-off"). A dial holds 0, "as built", or a value within its bounds (control.c: DIAL_RANGE); a stop's dial moves the number, never the rule. The last four are the
+   landing, which the fence keeps the robot in: told once a flight, in steps of 5 cm from where the robot is let go. */
+enum { DIAL_FORGIVES = 0, /* s until a strike of the guard is forgiven: 2 to 60 (set 8: 60; set 9: 4) */
+       DIAL_STRAYS,       /* half swings before the guard gives the robot to the old law: 4 to 40 (12) */
+       DIAL_CMD_TICKS,    /* tens of ticks the drive's command may be at its limit: 10 to 20 (10; a limit run under set 9: 20) */
+       DIAL_PLAN_CMD,     /* hundreds of PWM a plan may count on: 60 to 70 (60) */
+       DIAL_WHEELS,       /* units the reaction wheels' three stops are higher by: 10 or 20 (0) */
+       DIAL_BURST,        /* A + B, a wheel each: where a turn's wind-up ends: 90 to 115 (100) */
+       DIAL_KEEPS,        /* 1 + deg of lean the plan keeps the motor's room back for: 1 to 7 (5: 4 deg) */
+       DIAL_SPRINT,       /* counts a tick the sprint plans: 38 to 50 (42 once it rides) */
+       DIAL_ARC_TOP,      /* counts a tick an arc may plan: 46 to 60 (46) */
+       DIAL_ARC_UP,       /* counts a tick per s an arc gains: 12 to 30 (12) */
+       DIAL_WALL,         /* hundreds of PWM a wall that was felt is pushed with: 20 to 40 (20) */
+       DIAL_LEAN,         /* deg a plan leans front to back outside a limit run: 8 to 16 (10.5); SF-1 follows 4 deg behind it, from its 15 up to 20 */
+       DIAL_AHEAD, DIAL_BEHIND, DIAL_LEFT, DIAL_RIGHT, /* the landing, 5 cm each: ahead 20 to 200 (0: no fence), the others 4 to 100 */
+       DIALS };
+extern uint8_t dial[DIALS];
+static inline float dialled(uint8_t which, float built) { return dial[which] != 0u ? (float)dial[which] : built; }
 void  lab_init(void);
 bool  lab_begin(uint8_t program);
 bool  lab_push_once(void);             /* 3.3.0: 67 00 02 in a drive by distance: one push */

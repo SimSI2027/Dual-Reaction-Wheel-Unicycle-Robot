@@ -42,7 +42,8 @@ bool control_lab(uint8_t program) { (void)program; return false; }
 bool control_arc_radius(uint8_t cm) { (void)cm; return false; }
 bool control_limit_run(uint8_t what, uint8_t value) { (void)what; (void)value; return false; }
 bool control_limit_on(void) { return false; }
-bool control_truth(uint8_t which, int16_t value) { (void)which; (void)value; return false; }
+bool control_dial(uint8_t which, uint8_t value) { (void)which; (void)value; return false; }
+uint8_t control_dial_is(uint8_t which) { (void)which; return 0; }
 void control_pwm_told(uint8_t khz, bool changed) { (void)khz; (void)changed; }
 bool control_lab_on(void) { return false; }
 bool control_answers(void) { return false; }

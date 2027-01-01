@@ -37,6 +37,10 @@ UP_S = 5.4                 # s in the hand after power-on, before the start is a
 LATE_TICKS = 4.30 / 5      # delay_budget.py's expected delay
 GYRO = (8.0, 3.0, 5.0)     # the gyro's noise a reading, in its counts: roll, pitch, round (the bench as it was)
 FLOWN_GYRO = (15.0, 27.0, 12.0)   # ... as rough as flight 11's black boxes show it from tick to tick (F28)
+# 3.8.0 (F29): the battery, as flight 12 read it: (V at rest, V it loses at the drive's full command), or None for the world without one (24 V whatever is asked: the motor
+# then holds 0.88 m/s at 7,000 where the robot flew 0.73 to 0.79). Scripts set it before they fly: bench.BATTERY = bench.FLOWN_BATTERY.
+FLOWN_BATTERY = (24.1, 2.6)
+BATTERY: tuple | None = None
 ROUGH: tuple | None = None   # set to FLOWN_GYRO to fly with it
 
 
@@ -100,6 +104,8 @@ def load(library: str) -> ctypes.CDLL:
         lib.live_sticks.argtypes = [d] * 3
         lib.live_gyro.argtypes = [d] * 3
         lib.live_strength.argtypes = [d] * 2
+        if hasattr(lib, "live_battery"):
+            lib.live_battery.argtypes = [d] * 2
         lib.live_run.argtypes = [ctypes.c_int32, p]
         lib.live_world_step.argtypes = [ctypes.c_int32] * 4 + [p]
         lib.live_state.argtypes = [p]
@@ -146,6 +152,8 @@ class Flight:
         self.lib.plant_tyre_cone(23.0)
         self.lib.live_gyro(*(ROUGH or GYRO))
         self.lib.live_reset(int(kind == "old"), flat.ctypes.data, world.ctypes.data, bal[0] + start[0], bal[1] + start[1], LATE_TICKS, number if seed is None else seed, int(quiet), None)
+        if BATTERY and kind != "old":
+            self.lib.live_battery(*BATTERY)
         if kind == "old":
             if p["pitch"].get("sticks"):
                 self.lib.live_sticks(*(float(x) for x in p["pitch"]["sticks"]))

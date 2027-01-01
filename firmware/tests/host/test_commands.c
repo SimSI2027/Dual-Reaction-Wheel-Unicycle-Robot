@@ -51,11 +51,12 @@ static bool lab_refuses, arcs;
 bool control_lab(uint8_t program) { lab_calls++; if (lab_refuses) { return false; } lab_program = program; return true; }
 bool control_hold_choose(uint8_t set) { hold_calls++; if (set >= HOLD_SETS || ((HOLD_ARE >> set) & 1u) == 0u) { return false; } hold_set = set; return true; }
 static bool lab_runs;
-static int limit_calls, limit_what, limit_value, truth_calls, truth_which, truth_value, pwm_changes, pwm_told, pwm_khz;
+static int limit_calls, limit_what, limit_value, dial_calls, dial_which, dial_value, pwm_changes, pwm_told, pwm_khz;
 static bool limit_is;
 bool control_limit_run(uint8_t what, uint8_t value) { limit_calls++; if (what > 3u) { return false; } limit_what = what; limit_value = value; limit_is = what != 0u; return true; }
 bool control_limit_on(void) { return limit_is; }
-bool control_truth(uint8_t which, int16_t value) { truth_calls++; if (which > 2u) { return false; } truth_which = which; truth_value = value; return true; }
+bool control_dial(uint8_t which, uint8_t value) { dial_calls++; if (which > 15u && which != 0xFFu) { return false; } dial_which = which; dial_value = value; return true; }
+uint8_t control_dial_is(uint8_t which) { (void)which; return 0; }
 void control_pwm_told(uint8_t khz, bool changed) { pwm_told++; pwm_khz = khz; if (changed) { pwm_changes++; } }
 bool control_lab_on(void) { return lab_runs; }
 static bool answers; /* 3.3.0: the set that always answers is chosen */
@@ -444,19 +445,17 @@ static void test_gyro_scale(void)
 }
 
 /* PR-27 (3.1.0): the lab. 67 00 PP: its program, 1 to 3, only in a run, standing with the stick released; 0 ends it at any time. 67 01 SS: the set of the
-   standing wheel's hold (3.7.0: 0, 1, 5, 7 and 8), with the motors off or standing between two moves. Nothing else; RAM. */
+   standing wheel's hold (3.8.0: 0, 1, 8 and 9), with the motors off or standing between two moves. Nothing else; RAM. */
 static void test_lab(void)
 {
     ready(); lab_calls = hold_calls = 0; lab_refuses = false; arcs = false;
     command(0x67, 0x0001); expect(0x67, 0x0001, false); CHECK_EQ(lab_calls, 0);            /* the motors are off: no lab */
     command(0x67, 0x0101); expect(0x67, 0x0101, true); CHECK_EQ(hold_set, 1);              /* ... but the set may be told */
-    command(0x67, 0x0105); expect(0x67, 0x0105, true); CHECK_EQ(hold_set, 5);              /* 3.4.0: the set that rides */
-    command(0x67, 0x0107); expect(0x67, 0x0107, true); CHECK_EQ(hold_set, 7);              /* 3.6.0: room to catch itself */
     command(0x67, 0x0108); expect(0x67, 0x0108, true); CHECK_EQ(hold_set, 8);              /* 3.7.0: the lean */
-    command(0x67, 0x0109); expect(0x67, 0x0109, false); CHECK_EQ(hold_set, 8);
-    for (int16_t old = 2; old <= 6; old++) {                                              /* 3.7.0: the sets 2, 3, 4 and 6 are gone */
-        if (old == 5) { continue; }
-        command(0x67, (int16_t)(0x0100 + old)); expect(0x67, (int16_t)(0x0100 + old), false); CHECK_EQ(hold_set, 8);
+    command(0x67, 0x0109); expect(0x67, 0x0109, true); CHECK_EQ(hold_set, 9);              /* 3.8.0: the lean by the speed that is left */
+    command(0x67, 0x010A); expect(0x67, 0x010A, false); CHECK_EQ(hold_set, 9);
+    for (int16_t old = 2; old <= 7; old++) {                                              /* the sets 2, 3, 4 and 6 went with 3.7.0, 5 and 7 with 3.8.0 */
+        command(0x67, (int16_t)(0x0100 + old)); expect(0x67, (int16_t)(0x0100 + old), false); CHECK_EQ(hold_set, 9);
     }
     command(0x67, 0x0100); expect(0x67, 0x0100, true); CHECK_EQ(hold_set, 0);
     lying_still(); command(0x67, 0x0002); expect(0x67, 0x0002, false); CHECK_EQ(lab_calls, 0);
@@ -505,13 +504,21 @@ static void test_lab(void)
     joystick(0x00, 0xFF); command(0x69, 0x010C); expect(0x69, 0x010C, false); CHECK_EQ(limit_calls, 0);            /* nor with the stick held */
     command(0x69, 0x0000); expect(0x69, 0x0000, true); CHECK(!control_limit_on());         /* its end is taken whatever it does */
     joystick(0xFF, 0xFF);
-    /* PR-30 (3.7.0), command 6A: the true place and heading; the top two bits say which part, fourteen signed bits its value */
-    truth_calls = 0;
-    command(0x6A, 0x0064); expect(0x6A, 0x0064, true); CHECK_EQ(truth_which, 0); CHECK_EQ(truth_value, 100);
-    command(0x6A, 0x7FF6); expect(0x6A, 0x7FF6, true); CHECK_EQ(truth_which, 1); CHECK_EQ(truth_value, -10);
-    command(0x6A, (int16_t)0x8384); expect(0x6A, (int16_t)0x8384, true); CHECK_EQ(truth_which, 2); CHECK_EQ(truth_value, 900);
-    command(0x6A, (int16_t)0xBC7C); expect(0x6A, (int16_t)0xBC7C, true); CHECK_EQ(truth_which, 2); CHECK_EQ(truth_value, -900);
-    command(0x6A, (int16_t)0xC000); expect(0x6A, (int16_t)0xC000, false);                  /* no fourth part */
+    /* PR-30 (3.7.0 only), command 6A: the true place and heading of a camera. 3.8.0 (the owner, F29: "NO CAMERA"): refused, every part */
+    command(0x6A, 0x0064); expect(0x6A, 0x0064, false);
+    command(0x6A, 0x7FF6); expect(0x6A, 0x7FF6, false);
+    command(0x6A, (int16_t)0x8384); expect(0x6A, (int16_t)0x8384, false);
+    /* PR-36 (3.8.0), command 6C DD VV: a rule as a dial, or a side of the landing. Standing between two moves, or with the motors off; RAM only */
+    dial_calls = 0;
+    command(0x6C, 0x0004); expect(0x6C, 0x0004, true); CHECK_EQ(dial_which, 0); CHECK_EQ(dial_value, 4);
+    command(0x6C, 0x0C3F); expect(0x6C, 0x0C3F, true); CHECK_EQ(dial_which, 12); CHECK_EQ(dial_value, 63);
+    command(0x6C, (int16_t)0xFFFF); expect(0x6C, (int16_t)0xFFFF, true); CHECK_EQ(dial_which, 255); CHECK_EQ(dial_value, 255);
+    command(0x6C, 0x1005); expect(0x6C, 0x1005, false);                                    /* no such dial: the law says no */
+    dial_calls = 0;
+    turning = true; command(0x6C, 0x0004); expect(0x6C, 0x0004, false); CHECK_EQ(dial_calls, 0); turning = false;  /* not in a turn */
+    arcs = true; command(0x6C, 0x0004); expect(0x6C, 0x0004, false); CHECK_EQ(dial_calls, 0); arcs = false;        /* nor in an arc */
+    joystick(0x00, 0xFF); command(0x6C, 0x0004); expect(0x6C, 0x0004, false); CHECK_EQ(dial_calls, 0);            /* nor with the stick held */
+    joystick(0xFF, 0xFF);
     /* PR-31 (3.7.0), command 6B: the drive's PWM at 10 or 20 kHz; 20 after switch-on */
     pwm_changes = 0;
     CHECK(commands_pwm_fast());

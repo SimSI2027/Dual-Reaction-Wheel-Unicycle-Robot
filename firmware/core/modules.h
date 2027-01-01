@@ -110,9 +110,9 @@ bool control_calibrate(void);                     /* C1, command 20 */
 int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the body balanced last sideways, within BALANCE_REACH_CD of the stored zero; that zero until a run has shown it */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
-#define HOLD_SETS 9 /* 3.7.0: 8 the one that leans (after switch-on); 7 (3.6.0) the one that keeps room to catch itself, keeps its direction and turns every arc under the law; 5 (3.4.0) the one that
-                       brakes by leaning; 0 and 1 the old law without and with the hum. 2, 3 (3.2.0), 4 (3.3.0) and 6 (3.5.0) are gone with 3.7.0 and are refused */
-#define HOLD_ARE  0x1A3u /* bit SS: 67 01 SS is taken */
+#define HOLD_SETS 10 /* 3.8.0: 9 the one that leans by the speed that is left (after switch-on); 8 (3.7.0) the one that leans, tick for tick as it was: the way back; 0 and 1
+                        the old law without and with the hum. 2, 3, 4 and 6 went with 3.7.0, 5 and 7 with 3.8.0 (the owner, F29: "sets 5 and 7 may go, for room"): refused */
+#define HOLD_ARE  0x303u /* bit SS: 67 01 SS is taken */
 bool control_seven(void);
 int32_t control_drive_limit(void); /* 3.6.0 (CT-54): the drive command's limit of the last tick: DRIVE_CMD_MAX, and under set 7 up to DRIVE_CMD_CATCH while it catches a fall */                          /* 3.6.0: the hold's set is one that keeps room to catch itself and keeps its direction (7) */
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
@@ -124,10 +124,12 @@ bool control_alg_failed(void);                     /* 3.2.0: once after the old 
 bool control_limit_run(uint8_t what, uint8_t value); /* 3.7.0, command 69 KK VV: the limit run. 00 00 ends it; 01 VV the planned lean front to back, 8 to 26 deg; 02 VV into an arc, 8 to 22 deg;
                                                         03 VV a tip sideways on the spot, 0.5 to 10.0 deg in tenths. RAM, over with the run; only under set 8 */
 bool control_limit_on(void);                         /* ... one is under way: SF-1 is at 30 deg front to back and 25 sideways, and a plan may count on DRIVE_CMD_CATCH */
-bool control_truth(uint8_t which, int16_t value);    /* 3.7.0, command 6A: the true place and heading in three parts (0: cm ahead of home, 1: cm to the left, 2: 0.1 deg from home's direction);
-                                                        with the third the fix is taken and blended in. RAM */
 void control_pwm_told(uint8_t khz, bool changed);    /* 3.7.0, command 6B: the drive's PWM rate was told (note 32); changed: its strength is learnt again */
 bool control_lab_on(void);
+bool control_dial(uint8_t which, uint8_t value);     /* 3.8.0, command 6C DD VV: a rule as a dial, or a side of the landing; FF FF: every rule as built again (the landing stays). RAM */
+uint8_t control_dial_is(uint8_t which);              /* what a dial holds (0: as built) */
+void control_stops(uint8_t *cmd_ticks, uint8_t *wheels, uint8_t *lean, uint8_t *limit_run); /* 3.8.0: what the stops go by in this tick: tens of ticks for a drive at its limit,
+                                                        units the reaction wheels' stops are higher by, deg the plan leans (0: as built), and 0 no limit run, 1 set 8's, 2 set 9's */
 bool control_alg_locked(void);                     /* ... and it did so often in this run that the old law keeps the robot until the run ends */
 enum { LAB_END = 0, LAB_ALL = 1, LAB_PUSHES = 2, LAB_SETS = 3, LAB_ORDERS = 4 };
 bool control_arc_radius(uint8_t cm);              /* 3.1.0, command 67 02 RR: the radius of the arcs to come, 12 to 60 cm, 0: the turning law's; 45 and wider at any time, a tighter one only after the one before held */
@@ -275,9 +277,11 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_TUNE = 28,      /* 3.2.0: one of the algorithm's numbers was changed: a = which (0 firm, 1 hold, 2 side, 3 hum), b = per cent of the computed value (70 to 130) */
        NOTE_PULL = 24,      /* 3.1.2 (F22): a drive is over: a = 0.1 units/s2 of A + B by which rolling pulled the body in it (left positive), b = the same as the law now has it */
        NOTE_LIMIT = 30,     /* 3.7.0 (F28): a limit run was told (command 69): a = what (0 it ends, 1 the lean front to back, 2 the lean into an arc, 3 a tip on the spot), b = its value (deg; the tip: 0.1 deg, signed) */
-       NOTE_TRUTH = 31,     /* 3.7.0: a true place and heading was taken (command 6A): a = mm it moves home by, b = 0.1 deg it turns home's direction (after the bounds) */
+       /* (31: 3.7.0's note that a true place and heading was taken, command 6A; 3.8.0 has no such frame) */
        NOTE_PWM = 32,       /* 3.7.0: the drive's PWM rate was chosen (command 6B): a = kHz, b = 1 if it changed */
        NOTE_ZERO = 33,      /* 3.7.0 (set 8): the gyro's zero about the vertical in use, 2 s after the start and every 30 s: a = 0.001 deg/s, b = the sensor's temperature, 0.01 deg C */
+       NOTE_FENCE = 34,     /* 3.8.0 (F29): the fence ended what was under way: it brakes, stands and comes home: a, b = cm ahead of home and to its left, as the robot counts them */
+       NOTE_DIAL = 35,      /* 3.8.0: a dial was set (command 6C DD VV): a = which (255: all rules back to as built), b = its value (0: as built) */
        NOTE_LEANS = 29,     /* 3.4.0 (F25, set 5): it has read its own lean for an acceleration in a change of speed: a = per cent of the computed lean it plans with now,
                                b = per cent this reading said */
        NOTE_SCALE = 13 }; /* 2.9.3 (CT-33): a run begins with the gyro's scale told: a, b = to the left and to the right, in steps of 1/4000 */ /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by

@@ -1,14 +1,16 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Are the hold's sets 5 and 7 what they were in 3.6.0, tick for tick? The code of 3.6.0, from its own commit, is built beside today's with the same door to the
+"""Are the hold's sets 0, 1 and 8 what they were in 3.7.0, tick for tick? The code of 3.7.0, from its own commit, is built beside today's with the same door to the
 simulated robot; the same robots get the same orders under each set, and every value of every tick is compared. Nothing here talks to a robot.
 
-    python algorithm/live/same.py            # 3 robots in each world, sets 5 and 7, two pairs of laws: under a minute
+    python algorithm/live/same.py            # 3 robots in each world, sets 0, 1 and 8, two pairs of laws, two lists of orders: under a minute
 
-3.7.0 (F28) adds set 8, takes the sets 2, 3, 4 and 6 out for room (the owner: "sets 5 and 7 stay tick for tick; every other set may go, but keep the old law the guard
-needs") and changes neither 5 nor 7: a run that differs is named with its tick and its largest lean. (3.6.0 was held against 3.5.0 the same way, sets 0 to 6; 3.5.0 against
-3.4.0, sets 0 to 5.) Set 8 is 3.7.0's set after switch-on, and it may do things its own way from the first tick, before any set is told. So today's code is built here with
-set 7 after switch-on, as 3.6.0 has it: what is compared is each set's code from the same start. On the robot `67 01 07` gives set 7 from the tick it is taken.
+3.8.0 (F29) adds set 9 and takes the sets 5 and 7 out for room (the owner: "Only forward: sets 5 and 7 may go, for room. Set 8 stays tick for tick as the way back.
+New behaviour is set 9"); 0 and 1 are the old law the guard hands the robot to. A run that differs is named with its tick and its largest lean. (3.7.0 was held against
+3.6.0 the same way, sets 5 and 7; 3.6.0 against 3.5.0, sets 0 to 6.) Set 9 is 3.8.0's set after switch-on, and it may do things its own way from the first tick, before
+any set is told. So today's code is built here with set 8 after switch-on, as 3.7.0 has it: what is compared is each set's code from the same start. On the robot
+`67 01 08` gives set 8 from the tick it is taken. The second list of orders has what 3.7.0 brought: an arc on a told radius, a limit run, a push in a drive. No landing
+is told here: 3.8.0's fence is off until it is (algorithm/live/fence.py tests it).
 """
 from __future__ import annotations
 
@@ -28,9 +30,11 @@ import build  # noqa: E402
 import workers  # noqa: E402
 from bench import C  # noqa: E402
 
-BEFORE = ("3.6.0", "fcd2609")          # firmware/scripts/versions.py
-SETS = (5, 7)
-ORDERS = ((0x65, 16, 900), (0x10, 90, 500), (0x65, 28, 500), (0x10, -90, 400), (0x65, -20, 700), (0x10, 360, 900), (0x64, 0, 1600))   # (command, argument, ticks)
+BEFORE = ("3.7.0", "67c05b3")          # firmware/scripts/versions.py
+SETS = (0, 1, 8)
+ORDERS = (((0x65, 16, 900), (0x10, 90, 500), (0x65, 28, 500), (0x10, -90, 400), (0x65, -20, 700), (0x10, 360, 900), (0x64, 0, 1600)),   # (command, argument, ticks)
+          ((0x67, 0x021E, 20), (0x65, 40, 500), (0x10, 900, 700), (0x64, 0, 1500), (0x69, 0x0110, 60), (0x65, 24, 800), (0x69, 0, 100), (0x65, 30, 300), (0x67, 2, 500),
+           (0x65, -16, 600), (0x69, 0x0308, 400), (0x64, 0, 1400)))
 
 
 def before() -> str:
@@ -46,12 +50,12 @@ def before() -> str:
 
 
 def one(job: tuple) -> tuple:
-    kind, number, hold, laws = job
+    kind, number, hold, laws, orders = job
     logs = []
     for name in ("before", "same"):
         f = bench.Flight(str(build.library(name)), kind, number)
         parts = [f.up(3.0, hold, *laws)]
-        for code, arg, ticks in ORDERS:
+        for code, arg, ticks in ORDERS[orders]:
             f.order(code, arg)
             parts.append(f.run(ticks))
         logs.append(np.concatenate(parts))
@@ -67,14 +71,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("robots", nargs="?", type=int, default=3)
     args = ap.parse_args(argv)
     build.build("before", core=before())
-    build.build("same", "HOLD_FIRST=7u")
-    jobs = [(kind, number, hold, laws) for kind in bench.JUDGES for number in range(1, args.robots + 1) for hold in SETS for laws in ((1, 1), (3, 3))]
+    build.build("same", "HOLD_FIRST=8u")
+    jobs = [(kind, number, hold, laws, orders) for kind in bench.JUDGES for number in range(1, args.robots + 1) for hold in SETS for laws in ((1, 1), (3, 3)) for orders in range(len(ORDERS))]
     with workers.Pool() as pool:
         rows = pool.map(one, jobs)
     bad = [r for r in rows if r[5] >= 0]
     for kind, number, hold, laws, n, first, leans, fell in bad:
         print(f"{kind} robot {number}, set {hold}, laws {laws}: differs from tick {first} of {n} (it leans up to {leans:.1f} deg{', and falls' if fell else ''})")
-    print(f"SIMULATED. Sets 5 and 7 against {BEFORE[0]}: {len(rows)} runs ({len(bench.JUDGES)} worlds, {args.robots} robots, {len(SETS)} sets, the laws 1 and 3), {sum(r[4] for r in rows)} ticks, "
+    print(f"SIMULATED. Sets 0, 1 and 8 against {BEFORE[0]}: {len(rows)} runs ({len(bench.JUDGES)} worlds, {args.robots} robots, {len(SETS)} sets, the laws 1 and 3, {len(ORDERS)} lists of orders), {sum(r[4] for r in rows)} ticks, "
           f"{len(bench.COLUMNS)} values each: {'every one the same' if not bad else f'{len(bad)} runs differ'}")
     return 1 if bad else 0
 

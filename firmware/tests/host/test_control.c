@@ -808,7 +808,7 @@ static void f28_fall_waits(void)
 {
     CHECK_EQ(swept_ticks(8, 0.0f, 300), 0);                           /* standing: nothing waits */
     CHECK_EQ(swept_ticks(8, 30.0f, 300), 0);                          /* a body that tips slowly: no fall */
-    CHECK_EQ(swept_ticks(7, 80.0f, 300), 0);                          /* set 7 is as it was */
+    CHECK_EQ(swept_ticks(1, 80.0f, 300), 0);                          /* the old law has the rule as it was */
     CHECK_EQ(swept_ticks(8, 80.0f, 40), 40);                          /* a fall: the rule waits from its first tick ... */
     CHECK_EQ(swept_ticks(8, -80.0f, 40), 40);                         /* ... either way ... */
     CHECK_EQ(swept_ticks(8, 80.0f, 300), 100 + 60 - 1);               /* ... for half a second in a row and 0.3 s more, and then no longer */
@@ -853,7 +853,7 @@ static void f28_limit_run_ends(void)
     CHECK(control_limit_run(2, 12)); CHECK(control_limit_on());
     CHECK(control_limit_run(0, 0)); rolls(50);
     CHECK(control_limit_run(1, 14)); rolls(200); CHECK(control_limit_on()); /* a new limit ends the fading */
-    CHECK(control_hold_choose(7)); CHECK(!control_limit_on());       /* another set: at once (a set is chosen standing) */
+    CHECK(control_hold_choose(1)); CHECK(!control_limit_on());       /* another set: at once (a set is chosen standing) */
     CHECK(control_hold_choose(8));
     CHECK(control_limit_run(1, 14));
     sup.direction_active = true; sup.direction_angle = 0;            /* the stick */
@@ -885,17 +885,16 @@ static void f20_sets_lab_arc_sprint(void)
     fresh();
     CHECK_EQ(control_hold(), 1);
     CHECK(!control_hold_choose(HOLD_SETS));
-    CHECK_EQ(HOLD_SETS, 9);                      /* 3.7.0: the old law without and with the hum (0, 1), the set that rides (5), the one that keeps room (7), the lean (8) */
-    CHECK(!control_hold_choose(2)); CHECK(!control_hold_choose(3)); CHECK(!control_hold_choose(4)); CHECK(!control_hold_choose(6)); /* 3.7.0: gone, for room */
+    CHECK_EQ(HOLD_SETS, 10);                     /* 3.8.0: the old law without and with the hum (0, 1), the lean as 3.7.0 had it (8), the lean by the speed that is left (9) */
+    for (uint8_t gone = 2; gone <= 7; gone++) { CHECK(!control_hold_choose(gone)); } /* 2, 3, 4 and 6 went with 3.7.0, 5 and 7 with 3.8.0: for room */
     CHECK_EQ(control_hold(), 1);
+    CHECK(control_hold_choose(9)); CHECK_EQ(control_hold(), 9); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());
     CHECK(control_hold_choose(8)); CHECK_EQ(control_hold(), 8); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());
-    CHECK(control_hold_choose(7)); CHECK_EQ(control_hold(), 7); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());
-    CHECK(control_hold_choose(5)); CHECK_EQ(control_hold(), 5); CHECK(control_answers()); CHECK(control_rides()); CHECK(!control_laws());
     CHECK(control_hold_choose(0)); CHECK_EQ(control_hold(), 0); CHECK(!control_answers());
     CHECK(control_hold_choose(1));
     /* PR-29 (3.7.0): the limit run is set 8's, within its bounds, and over when it is told so */
     CHECK(!control_limit_on());
-    CHECK(control_hold_choose(7)); CHECK(!control_limit_run(1, 12)); CHECK(!control_limit_on());   /* not under another set */
+    CHECK(control_hold_choose(1)); CHECK(!control_limit_run(1, 12)); CHECK(!control_limit_on());   /* not under the old law */
     CHECK(control_hold_choose(8));
     CHECK(!control_limit_run(1, 7)); CHECK(!control_limit_run(1, 27)); CHECK(!control_limit_run(2, 23)); CHECK(!control_limit_run(3, 4)); CHECK(!control_limit_run(3, 101));
     CHECK(!control_limit_run(4, 10)); CHECK(!control_limit_run(0, 1)); CHECK(!control_limit_on());
@@ -903,7 +902,6 @@ static void f20_sets_lab_arc_sprint(void)
     CHECK(control_limit_run(2, 22)); CHECK(control_limit_run(3, 100)); CHECK(!control_limit_run(3, 50)); /* one tip at a time */
     CHECK(control_limit_run(0, 0)); CHECK(control_limit_on()); /* (the gate: its plan is over; the wide stops go when the body is back, or with the motors off) */
     tick(); CHECK(!control_limit_on());
-    CHECK(!control_truth(0, 10));                /* PR-30: no true place before anyone has let go: there is no home yet */
     CHECK(control_hold_choose(1));
     CHECK(!control_lab(LAB_PUSHES));             /* no lab with the motors off: nobody has let go */
     CHECK(!control_lab(LAB_END));                /* and none to end */
@@ -934,7 +932,7 @@ static void f20_sets_lab_arc_sprint(void)
     CHECK(control_arc_radius(0)); rolls(1); CHECK_EQ(out.box.note_a, 601);                                      /* the law's own, 60 cm, at any time */
     {   /* 3.4.0, the set that rides: the asked radius at once, with no arc before it; the sets before it keep their ladder */
         const uint8_t was = control_hold();
-        CHECK(control_hold_choose(5)); rolls(2); CHECK(control_arc_radius(15)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 151);
+        CHECK(control_hold_choose(8)); rolls(2); CHECK(control_arc_radius(15)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 151);
         CHECK(control_hold_choose(1)); rolls(2); CHECK(control_arc_radius(12)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 150);
         CHECK(control_arc_radius(0)); rolls(1); CHECK(control_hold_choose(was)); rolls(2);
     }
@@ -1043,7 +1041,7 @@ static void lost_link_stops(void)
 static void f25_rides(void)
 {
     int brake[2] = {0, 0}, top[2] = {0, 0}, done[2] = {0, 0}, read[2] = {0, 0};
-    for (int set = 5; set <= 5; set++) {     /* (3.7.0: set 4, 3.3.0's behaviour beside it, is gone) */
+    for (int set = 8; set <= 8; set++) {     /* (3.7.0: set 4, 3.3.0's behaviour beside it, is gone; 3.8.0: set 5 is set 8's) */
         fresh();
         settings_t s = *settings_get();
         s.belt[BELT_SLACK] = 10;                 /* a taut belt: only there it is bold */
@@ -1059,13 +1057,13 @@ static void f25_rides(void)
         for (int k = 0; k < 2400 && !stood; k++) {
             roll_tick();
             way += in.enc_drive;
-            if (out.box.note == NOTE_LEANS) { read[set - 4]++; CHECK(out.box.note_a >= 70 && out.box.note_a <= 130); } /* its own lean for an acceleration, within the owner's 30 % */
-            if (out.box.plan_speed_q > top[set - 4]) { top[set - 4] = out.box.plan_speed_q; }
-            if (out.box.plan_speed_q * 10 >= top[set - 4] * 9) { last_fast = k; }
+            if (out.box.note == NOTE_LEANS) { read[1]++; CHECK(out.box.note_a >= 70 && out.box.note_a <= 130); } /* its own lean for an acceleration, within the owner's 30 % */
+            if (out.box.plan_speed_q > top[1]) { top[1] = out.box.plan_speed_q; }
+            if (out.box.plan_speed_q * 10 >= top[1] * 9) { last_fast = k; }
             if (k > 100 && out.box.plan_speed_q == 0) { stood = k; }
         }
         CHECK(stood > 0);
-        brake[set - 4] = stood - last_fast; done[set - 4] = way;
+        brake[1] = stood - last_fast; done[1] = way;
     }
     if (!(brake[1] < 180)) { printf("  a leg of 28 quarter turns: set 5 brakes %d ticks from %d (quarter counts a tick); it rolled %d counts\n", brake[1], top[1], done[1]); }
     CHECK(read[1] >= 1);                         /* set 5 reads its lean (note 29), and has by the end of its first speed-up */
@@ -1080,7 +1078,7 @@ static void f25_rides(void)
 static void f26_laws(void)
 {
     int ended[2] = {0, 0}, spent[2] = {0, 0};
-    for (int set = 5; set <= 7; set += 2) {  /* (3.7.0: set 6 is gone; set 7 has its plan) */
+    for (int set = 8; set <= 8; set++) {     /* (3.7.0: set 6 is gone; 3.8.0: sets 5 and 7: set 8 has the plan) */
         for (int full = 0; full < 2; full++) {
             fresh();
             settings_t s = *settings_get();
@@ -1103,13 +1101,61 @@ static void f26_laws(void)
                 if (out.box.note == NOTE_SPENT) { notes++; }
                 if (k > 2 && !control_arcs()) { break; }
             }
-            if (!full) { ended[(set - 5) / 2] = k; } else { spent[(set - 5) / 2] = notes; }
+            if (!full) { ended[1] = k; } else { spent[1] = notes; }
         }
     }
-    if (!(ended[1] > 100 && ended[1] < 300)) { printf("  an arc of 90 deg with the heading standing still: set 5 ends after %d ticks, set 7 after %d\n", ended[0], ended[1]); }
-    CHECK(ended[1] > 100 && ended[1] < 300);     /* 90 deg at about 100 deg/s, a quarter of a second to come on and one to go off, four ticks ahead */
+    if (!(ended[1] > 100 && ended[1] < 400)) { printf("  an arc of 90 deg with the heading standing still: set 8 ends after %d ticks\n", ended[1]); }
+    CHECK(ended[1] > 100 && ended[1] < 400);     /* 90 deg at about 100 deg/s, a quarter of a second to come on and one to go off (set 7: within 300 ticks; set 8, whose arc
+                                                    may gain speed meanwhile: 345, in 3.7.0 as here) */
+    (void)ended[0];
     (void)spent;                                 /* (set 6 cut a full circle with 70 units in the wheels before it began and said so; set 7 lets the arc wait instead: turns.py) */
     CHECK(alg_turn_price(20.0f) > alg_turn_price(36.0f) && alg_turn_price(36.0f) > 0.2f && alg_turn_price(20.0f) < 2.0f); /* units of A + B a degree: cheaper the faster it rolls */
+}
+
+/* 3.8.0 (F29), CT-64 and PR-36: rules as dials, each within its bounds, RAM only; and the fence. The landing is told once (dials 12 to 15, 5 cm each); a drive that
+   would end beyond it is ended before the edge, the plan brakes and stands, and the robot comes home by itself. The wheel follows its plan here, tick for tick. */
+static void f29_fence_and_dials(void)
+{
+    fresh();
+    for (uint8_t d = 0; d < 16; d++) { CHECK_EQ(control_dial_is(d), 0); }           /* after switch-on every rule is as built, and there is no fence */
+    CHECK(!control_dial(16, 10)); CHECK(!control_dial(0, 1)); CHECK(!control_dial(0, 61)); CHECK(!control_dial(4, 15)); CHECK(!control_dial(11, 17));
+    CHECK(control_dial(0, 4)); CHECK_EQ(control_dial_is(0), 4);
+    CHECK(control_dial(4, 20)); CHECK(control_dial(11, 16)); CHECK(control_dial(2, 20));
+    CHECK(control_dial(0, 0)); CHECK_EQ(control_dial_is(0), 0);                     /* 0: as built again */
+    CHECK(!control_dial(12, 19)); CHECK(!control_dial(12, 201)); CHECK(!control_dial(13, 3)); CHECK(!control_dial(14, 101)); CHECK(!control_dial(15, 0));
+    CHECK(control_dial(12, 20)); CHECK(control_dial(13, 4)); CHECK(control_dial(14, 4)); CHECK(control_dial(15, 4)); /* 1 m ahead, 20 cm behind and to either side */
+    CHECK(control_dial(0xFF, 0xFF));                                                 /* every rule as built again ... */
+    CHECK_EQ(control_dial_is(4), 0); CHECK_EQ(control_dial_is(11), 0); CHECK_EQ(control_dial_is(2), 0);
+    CHECK_EQ(control_dial_is(12), 20); CHECK_EQ(control_dial_is(15), 4);             /* ... and the landing stays */
+    for (int set = 1; set <= 9; set += (set == 1 ? 7 : 1)) {                         /* under the old law, under set 8 and under set 9 */
+        fresh();
+        settings_t st = *settings_get();
+        st.belt[BELT_SLACK] = 10;
+        CHECK(settings_apply(&st));
+        rolled_rest = 0;
+        CHECK(control_hold_choose((uint8_t)set));
+        CHECK(control_dial(12, 20)); CHECK(control_dial(13, 4)); CHECK(control_dial(14, 4)); CHECK(control_dial(15, 4));
+        in.enc_fly_a = in.enc_fly_b = -240;
+        motors(MODE_RUNNING);
+        ticks(400);
+        CHECK(control_choose(1, 3));
+        CHECK(control_go(28));                                                       /* 1.46 m: half a metre beyond the edge */
+        int way = 0, furthest = 0, fenced = 0, home = 0;
+        for (int k = 0; k < 6000 && !home; k++) {
+            roll_tick();
+            way += in.enc_drive;
+            if (way > furthest) { furthest = way; }
+            if (out.box.note == NOTE_FENCE) { fenced++; CHECK(out.box.note_a > 10 && out.box.note_a < 95); CHECK(out.box.note_b > -10 && out.box.note_b < 10); }
+            if (out.box.note == NOTE_HOME) { home = k; }
+        }
+        if (!(fenced == 1 && furthest < 14280 && furthest > 2500 && (set == 1 || (home > 0 && abs(way) < 900)))) {
+            printf("  the fence, set %d: told %d times; furthest %d counts (the edge: 15,033), home after %d ticks, %d counts from it\n", set, fenced, furthest, home, way);
+        }
+        CHECK_EQ(fenced, 1);                                                         /* said once (note 34) */
+        CHECK(furthest < 14280);                                                     /* 5 cm before the edge at the least, by the plan */
+        CHECK(furthest > 2500);                                                      /* (early: a first drive, before it has read its own lean, is counted on to brake as the old law does) */
+        if (set != 1) { CHECK(home > 0 && abs(way) < 900); }                         /* it came home by itself, within 6 cm (the old law turns round first, and no heading turns here) */
+    }
 }
 
 int main(void)
@@ -1133,6 +1179,7 @@ int main(void)
     f20_sets_lab_arc_sprint();
     f28_limit_run_ends();
     f28_fall_waits();
+    f29_fence_and_dials();
     f20_arc_and_sprint();
     f21_hum_and_simple();
     f25_rides();

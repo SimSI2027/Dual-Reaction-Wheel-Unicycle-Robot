@@ -103,6 +103,8 @@ bool lab_note(uint8_t *what, int16_t *a, int16_t *b)
 }
 
 static uint8_t push_next; /* the next push of a drive: over all runs since power-on, so that a day has every one of them */
+uint8_t hold_is(void) { return hold_now; } /* 3.8.0: here, in another file than the law's, so that the law's file takes it on trust (control_parts.h) */
+
 void lab_init(void) { memset(&lab, 0, sizeof lab); push_next = 0u; }
 
 bool lab_on(void) { return lab.state != OFF; }

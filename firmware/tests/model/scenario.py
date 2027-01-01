@@ -440,13 +440,11 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                         pattern["begun"] = True
                         sent(f"pwm_{step['pwm']}")
                     over = waited >= 0.4
-                elif "truth" in step:                                     # 3.7.0 (F28): the true place and heading (command 6A, three frames): (cm ahead, cm left, deg)
+                elif "dial" in step:                                      # 3.8.0 (F29): a rule as a dial, or the landing (command 6C DD VV): (which, value); (255, 255): the rules as built
                     if not pattern["begun"]:
-                        ahead, left, heading = step["truth"]
-                        for which, value in ((0, round(ahead)), (1, round(left)), (2, round(heading * 10))):
-                            pending += command(0x6A, (which << 14) | (value & 0x3FFF))
+                        pending += command(0x6C, (step["dial"][0] << 8) | step["dial"][1])
                         pattern["begun"] = True
-                        sent("truth", step["truth"])
+                        sent(f"dial_{step['dial'][0]}_{step['dial'][1]}")
                     over = waited >= step.get("then", 0.4)
                 elif "lab" in step:                                       # 3.1.0 (F20): the lab (command 67 00 PP); flag 16384 is up while it lasts
                     homing = bool(rec.flags[-1] & 16384)
