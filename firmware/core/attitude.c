@@ -157,15 +157,46 @@ static struct { float way[3]; int8_t told[2]; bool known; } scale;   /* CT-33: t
 #define FWD_SLOPE_MOST  2.0f   /* counts a degree, 0.12 deg/s: the datasheet's worst is HELD_WARMER; boards of this kind are measured at a tenth of it */
 #define FWD_APART       0.5f   /* degrees the rests must lie apart (root mean square): less, and their differences are the rests' own scatter */
 #define FWD_LEVEL       0.25f  /* 1 - sin2 of the axle's tilt: beyond 60 deg the wheel points nowhere level */
+/*
+ * 3.9.0 (F30, CT-67; set 10 only): how the zero goes with the warmth, from the first run on, and how sure that is.
+ *
+ * FLOWN, flight 13: the first run after switch-on ended 15.9 deg off (377 s, the sensor 3.0 deg warmer at its end, 640 degree-seconds in all: 0.025 deg/s a degree); the
+ * second, with the slope of its two rests (0.041), 3.7 deg off after 460 s that turned 7,700 deg. Until two rests lay half a degree apart 3.8.0 had no slope at all, and
+ * the first run is the one in which the sensor warms most. And a rest after a fall found the zero 0.5 to 2.9 deg/s away from the one before (2.71, -0.22, 0.18 deg/s on
+ * flight 13; 1.88, 1.36 on flight 12): a knock moves it, and the line through all rests then had a slope that was the knock's (flight 12's second rest: -0.33 deg/s a
+ * degree, bounded to -0.12, three times the true one the wrong way).
+ * So: 1. the slope begins at FWD_PRIOR, the robot's own as flown, and the rests move it as much as they lie apart (the prior counts as rests FWD_PRIOR_APART apart);
+ * 2. a rest that lies FWD_JUMP off the line is a zero that was knocked: the line begins again there and keeps its slope;
+ * 3. attitude_zero_unsure() says how far off the zero may be now, deg/s: FWD_UNSURE_REST always (the rest's own scatter and what the hold's turns leave), and
+ *    FWD_UNSURE a degree of warmth away from the rest, the less the more the rests have said about the slope. The fence's doubt of the heading grows by it (CT-64).
+ */
+#define FWD_PRIOR        0.57f  /* counts a degree: 0.035 deg/s a degree (flown: 0.025 by the first run's drift, 0.041 by its two rests, 0.048 by the second run's) */
+#define FWD_PRIOR_APART  1.0f   /* degrees squared */
+#define FWD_JUMP         2.5f   /* counts, 0.15 deg/s: what three degrees of warmth do at the slope's bound is 0.36; flown knocks: 0.5 and more */
+#define FWD_UNSURE       0.013f /* deg/s a degree: the slope is known to about a third (the three readings above) */
+#define FWD_UNSURE_REST  0.006f /* deg/s: flown, a warm run with its slope known: 3.7 deg in 460 s, the hands' own few degrees among them */
 static struct {
-    bool  on, hands;
+    bool  on, hands, ten;
     float slope, applied;            /* counts a degree; what of it is in a.bias[2] now */
+    float slope9;                    /* 3.9.0: the slope as the sets before 10 have it (nothing until two rests lie apart): theirs again once one of them is chosen */
     float n, t0, b0, st, sb, stt, stb; /* the rests so far: how many, the first one's temperature (raw) and bias (counts), and the sums of the others against it (degrees, counts) */
     int   ticks;
     float north[3], faced;           /* with the motors off: the room's own direction, seen from the body; the angle the wheel pointed from it, deg */
 } fwd;
 
 void attitude_forward(bool on) { fwd.on = on; }
+static float forward_slope(void)
+{
+    if (!fwd.ten) { return fwd.slope9; }
+    const float spread = fwd.n > 0.0f ? fwd.stt - fwd.st * fwd.st / fwd.n : 0.0f, with = fwd.n > 0.0f ? fwd.stb - fwd.st * fwd.sb / fwd.n : 0.0f;
+    return clampf((FWD_PRIOR * FWD_PRIOR_APART + with) / (FWD_PRIOR_APART + fmaxf(0.0f, spread)), FWD_SLOPE_MOST);
+}
+void attitude_forward_ten(bool on) { if (on != fwd.ten || (on && fwd.n == 0.0f)) { fwd.ten = on; fwd.slope = forward_slope(); } }
+float attitude_zero_unsure(void)
+{
+    const float spread = fwd.n > 0.0f ? fwd.stt - fwd.st * fwd.st / fwd.n : 0.0f;
+    return FWD_UNSURE_REST + FWD_UNSURE * fabsf(a.temp - a.temp_rest) * (1.0f / TEMP_RAW_PER_DEGREE) / sqrtf(1.0f + fmaxf(0.0f, spread) * (1.0f / FWD_PRIOR_APART));
+}
 
 void attitude_configure(const attitude_config_t *c) { cfg = *c; }
 
@@ -271,11 +302,16 @@ static void watch_heading(float rate, int16_t drive)
 /* 3.6.0 (CT-53): the run begins: what was seen at rest is the bias at this temperature, and one more point of the line through all rests (least squares). */
 static void forward_from_rest(void)
 {
+    if (fwd.ten && fwd.n > 0.0f) { /* 3.9.0 (CT-67): a zero that a knock moved: the line begins again here, with the slope it had */
+        const float line = fwd.b0 + (fwd.sb + fwd.slope * ((a.temp - fwd.t0) / TEMP_RAW_PER_DEGREE * fwd.n - fwd.st)) / fwd.n;
+        if (fabsf(a.bias[2] - line) > FWD_JUMP) { fwd.n = fwd.st = fwd.sb = fwd.stt = fwd.stb = 0.0f; }
+    }
     if (fwd.n == 0.0f) { fwd.t0 = a.temp; fwd.b0 = a.bias[2]; }
     const float t = (a.temp - fwd.t0) / TEMP_RAW_PER_DEGREE, b = a.bias[2] - fwd.b0; /* (the rest has mended what the slope's part was off by) */
     fwd.n += 1.0f; fwd.st += t; fwd.sb += b; fwd.stt += t * t; fwd.stb += t * b;
     const float spread = fwd.stt - fwd.st * fwd.st / fwd.n;
-    if (spread >= FWD_APART * FWD_APART * fwd.n) { fwd.slope = clampf((fwd.stb - fwd.st * fwd.sb / fwd.n) / spread, FWD_SLOPE_MOST); }
+    if (spread >= FWD_APART * FWD_APART * fwd.n) { fwd.slope9 = clampf((fwd.stb - fwd.st * fwd.sb / fwd.n) / spread, FWD_SLOPE_MOST); }
+    fwd.slope = forward_slope();
     fwd.applied = 0.0f;
 }
 

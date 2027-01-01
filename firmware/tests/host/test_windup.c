@@ -20,6 +20,8 @@ static control_out_t out;
 void attitude_heading_held(bool held) { (void)held; }
 void attitude_curves(bool on) { (void)on; }
 void attitude_forward(bool on) { (void)on; }
+void attitude_forward_ten(bool on) { (void)on; }
+float attitude_zero_unsure(void) { return 0.006f; }
 bool attitude_scale_known(void) { return false; }
 void attitude_zero_told(int16_t *rate, int16_t *warmth) { *rate = 0; *warmth = 0; }
 int8_t attitude_scale(int right) { (void)right; return 0; }

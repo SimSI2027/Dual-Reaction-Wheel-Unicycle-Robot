@@ -65,6 +65,8 @@ void attitude_zero_told(int16_t *rate, int16_t *warmth); /* 3.7.0, note 33: the 
 int8_t attitude_scale(int right);
 void attitude_curves(bool on);                         /* 3.1.0, from the control law: it steers a curve or an arc (the roll then counts with the push towards the middle) */
 void attitude_forward(bool on);                        /* 3.6.0 (CT-53), from the control law: the hold's set keeps the direction by the line against the temperature, and through the hands */
+void attitude_forward_ten(bool on);                    /* 3.9.0 (CT-67), set 10: the zero goes with the warmth from the first run on; a rest that a knock moved begins the line again */
+float attitude_zero_unsure(void);                      /* ... and how far off the zero may be now, deg/s: what the fence's doubt of the heading grows by */
 void attitude_heading_held(bool held);               /* from the control law: standing, no turn, the floor holds the body */
 void attitude_temperature(int16_t raw);               /* the sensor's own, every tick, before attitude_update(): TEMP_RAW_PER_DEGREE a degree */
 void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out);
@@ -111,9 +113,9 @@ bool control_calibrate(void);                     /* C1, command 20 */
 int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the body balanced last sideways, within BALANCE_REACH_CD of the stored zero; that zero until a run has shown it */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
-#define HOLD_SETS 10 /* 3.8.0: 9 the one that leans by the speed that is left (after switch-on); 8 (3.7.0) the one that leans, tick for tick as it was: the way back; 0 and 1
+#define HOLD_SETS 11 /* 3.8.0: 9 the one that leans by the speed that is left (after switch-on); 8 (3.7.0) the one that leans, tick for tick as it was: the way back; 0 and 1
                         the old law without and with the hum. 2, 3, 4 and 6 went with 3.7.0, 5 and 7 with 3.8.0 (the owner, F29: "sets 5 and 7 may go, for room"): refused */
-#define HOLD_ARE  0x303u /* bit SS: 67 01 SS is taken */
+#define HOLD_ARE  0x703u /* bit SS: 67 01 SS is taken */
 bool control_seven(void);
 int32_t control_drive_limit(void); /* 3.6.0 (CT-54): the drive command's limit of the last tick: DRIVE_CMD_MAX, and under set 7 up to DRIVE_CMD_CATCH while it catches a fall */                          /* 3.6.0: the hold's set is one that keeps room to catch itself and keeps its direction (7) */
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */

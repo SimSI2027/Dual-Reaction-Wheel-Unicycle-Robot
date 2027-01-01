@@ -445,7 +445,7 @@ static void test_gyro_scale(void)
 }
 
 /* PR-27 (3.1.0): the lab. 67 00 PP: its program, 1 to 3, only in a run, standing with the stick released; 0 ends it at any time. 67 01 SS: the set of the
-   standing wheel's hold (3.8.0: 0, 1, 8 and 9), with the motors off or standing between two moves. Nothing else; RAM. */
+   standing wheel's hold (3.9.0: 0, 1, 8, 9 and 10), with the motors off or standing between two moves. Nothing else; RAM. */
 static void test_lab(void)
 {
     ready(); lab_calls = hold_calls = 0; lab_refuses = false; arcs = false;
@@ -453,9 +453,10 @@ static void test_lab(void)
     command(0x67, 0x0101); expect(0x67, 0x0101, true); CHECK_EQ(hold_set, 1);              /* ... but the set may be told */
     command(0x67, 0x0108); expect(0x67, 0x0108, true); CHECK_EQ(hold_set, 8);              /* 3.7.0: the lean */
     command(0x67, 0x0109); expect(0x67, 0x0109, true); CHECK_EQ(hold_set, 9);              /* 3.8.0: the lean by the speed that is left */
-    command(0x67, 0x010A); expect(0x67, 0x010A, false); CHECK_EQ(hold_set, 9);
+    command(0x67, 0x010A); expect(0x67, 0x010A, true); CHECK_EQ(hold_set, 10);             /* 3.9.0: silk and long runs */
+    command(0x67, 0x010B); expect(0x67, 0x010B, false); CHECK_EQ(hold_set, 10);
     for (int16_t old = 2; old <= 7; old++) {                                              /* the sets 2, 3, 4 and 6 went with 3.7.0, 5 and 7 with 3.8.0 */
-        command(0x67, (int16_t)(0x0100 + old)); expect(0x67, (int16_t)(0x0100 + old), false); CHECK_EQ(hold_set, 9);
+        command(0x67, (int16_t)(0x0100 + old)); expect(0x67, (int16_t)(0x0100 + old), false); CHECK_EQ(hold_set, 10);
     }
     command(0x67, 0x0100); expect(0x67, 0x0100, true); CHECK_EQ(hold_set, 0);
     lying_still(); command(0x67, 0x0002); expect(0x67, 0x0002, false); CHECK_EQ(lab_calls, 0);

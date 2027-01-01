@@ -130,6 +130,7 @@ static inline bool set_rides(void) { return hold_is() >= 8u; }  /* the algorithm
 static inline bool set_seven(void) { return hold_is() >= 8u; }  /* ... keeps room to catch itself, keeps its direction, every arc under the law (3.5.0, 3.6.0) */
 static inline bool set_eight(void) { return hold_is() >= 8u; }  /* ... and leans (3.7.0) */
 static inline bool set_nine(void)  { return hold_is() >= 9u; }  /* 3.8.0 (F29): the fence's ride: a strike is forgiven soon, the lean by the speed that is left, steering under the fall */
+static inline bool set_ten(void)   { return hold_is() >= 10u; } /* 3.9.0 (F30): silk and long runs: a fence that doubts the heading by the gyro's zero, no push out of the calm, the plan's room in a limit run, circles that end on target, the endless eight */
 /* 3.8.0 (F29): rules as dials (command 6C DD VV; the owner: "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18, back to normal at
    power-off"). A dial holds 0, "as built", or a value within its bounds (control.c: DIAL_RANGE); a stop's dial moves the number, never the rule. The last four are the
    landing, which the fence keeps the robot in: told once a flight, in steps of 5 cm from where the robot is let go. */

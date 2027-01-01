@@ -60,6 +60,11 @@ static struct {
     uint64_t seed;
     double x, y, way;                  /* where the wheel stands on the floor, m, and what it has rolled, counts */
     uint8_t rx[64];
+    /* 3.9.0 (F30): a sensor that warms. FLOWN, flight 13: 27.9 deg C at the first start, 30.9 after 377 s of running (still rising), 29.5 after 95 s lying, 31.1 after the
+       next 460 s; the zero about the vertical went with it by 0.025 to 0.048 deg/s a degree (the drift of the two runs and their rests). warm: deg C above where it
+       was switched on; it goes towards warm_on while the motors run and towards warm_off while they do not, with warm_tau s; zero_slope counts a degree; scale: the share
+       the gyro's reading about the vertical is too large by. All 0: the bench as it was. */
+    double warm, warm_on, warm_off, warm_tau, zero_slope, scale;
     int32_t rx_len, tick, joystick, fw[11], box[11];   /* joystick: the angle that is held (510: released), sent every 0.2 s as the app does */
 } w;
 
@@ -206,7 +211,7 @@ static void imu(const double *n, int32_t *out)
     const double about_z = -gr * sin(tp) + gy * cos(tp) * cos(tr), about_x = gr * cos(tp) + gy * sin(tp) * cos(tr), about_y = -gp + gy * sin(tr);
     const double gyro[3] = {about_x + w.cross[0] * about_z, about_y + w.cross[1] * about_z, about_z - w.cross[0] * about_x - w.cross[1] * about_y};
     for (int i = 0; i < 3; i++) {
-        out[i] = counts16(gyro[i] + BIAS[i]);
+        out[i] = counts16((i == 2 ? 1.0 + w.scale : 1.0) * gyro[i] + BIAS[i] + (i == 2 ? w.zero_slope * w.warm : 0.0));
         out[3 + i] = counts16(acc[i] * ONE_G + ACCEL_NOISE * n[3 + i]);
     }
 }
@@ -254,6 +259,17 @@ void live_strength(double fly, double drive) { w.fly_strength = fly; w.drive_str
 /* 3.8.0 (F29): a battery of so many V at rest that reads `sag` V lower at the drive's full command (the firmware reads it so), and a drive that loses the share
    `lost` of its speed there beside that. volts 0: none */
 void live_battery(double volts, double sag, double lost) { w.volts = volts; w.sag = sag; w.lost = lost; }
+void live_warm(double warm_on, double warm_off, double tau, double zero_deg_s_a_degree, double scale)
+{
+    w.warm_on = warm_on; w.warm_off = warm_off; w.warm_tau = tau; w.zero_slope = 16.4 * zero_deg_s_a_degree; w.scale = scale;
+}
+/* The robot is taken up and set down again at its start, so many deg askew (the next run of a flight): the wheel stands where it stood at power-on. */
+void live_set_down(double x, double y, double yaw_deg, double roll, double pitch)
+{
+    w.x = x; w.y = y; w.s.ps = yaw_deg; w.s.ph = roll - w.balance[0]; w.s.th = pitch - w.balance[1];
+    w.s.om = w.s.wph = w.s.wps = w.s.z = w.s.v = w.s.vw = w.s.sa = w.s.sb = 0.0;
+    w.held = 1;
+}
 void live_hold(int32_t held) { w.held = held; if (w.kind) { port_set(w.old, held, 0, 0, 0, 1.0); } }
 
 void live_push(double roll, double pitch, double yaw, int32_t ticks)
@@ -354,6 +370,8 @@ int32_t live_run(int32_t n, double *log)
         uint8_t usb[64], fast[156];
         if (w.tick % 40 == 0 && w.rx_len == 0 && w.joystick >= 0) { stick(); }
         live_sensors(in);
+        if (w.warm_tau > 0.0) { w.warm += ((w.fw[3] ? w.warm_on : w.warm_off) - w.warm) * DT / w.warm_tau; }
+        in[14] = w.warm_tau > 0.0 ? (int32_t)nearbyint(340.0 * (25.0 + w.warm - 36.53)) : 0;
         in[9] = w.volts > 0.0 ? (int32_t)(1000.0 * (w.volts - w.sag * fabs(w.s.ua) / 7200.0)) : 24000; in[10] = 1; in[11] = 1700;
         const int32_t was_on = w.fw[3], len = w.rx_len < 32 ? w.rx_len : 32;
         uint8_t rx[32];

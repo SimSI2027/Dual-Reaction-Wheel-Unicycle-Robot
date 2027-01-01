@@ -1591,7 +1591,22 @@ static const uint8_t DIAL_RANGE[DIALS][2] = {{2u, 60u}, {4u, 40u}, {10u, 20u}, {
 #define FENCE_RATE        20.0f       /* deg/s: from here on an arc is a circle */
 #define FENCE_WIDER       1.25f       /* times the radius it goes round at: it gets faster, and wider with that */
 enum { FENCE_FREE = 0, FENCE_BRAKES, FENCE_HOME };
-static struct { uint8_t tight, stage, tries, slows; bool ran, deaf; float doubt; } fence; /* slows: ticks on end a circle reached beyond; FENCE_SLOWS: it gets slow */ /* tight: outlives a run, not a power-off; doubt: the heading's, as a slope in 1/1024 */
+/* 3.9.0 (F30, CT-64 under set 10): the doubt of the heading by what makes it. FLOWN, flight 13: the fence spoke 31 times and never rightly. Its doubt grew with the
+   time (1.5 deg a minute) and with ALL the turning (0.45 per cent: 7,700 deg are 35), and was at its end of 12 and 20 deg in every long run; but the heading was 15.9 deg
+   off after the first run, while the sensor warmed by 3 deg and had turned 630 deg, and 3.7 after the second, which turned 7,700. What moves the heading is the gyro's zero,
+   and that goes with the warmth; a scale that is off turns the heading back as the robot turns back. So, under set 10, the doubt is the sum of:
+   FENCE_SLOPE, as the hands set it down (4 deg);
+   what the zero may have been off by in every tick so far (attitude_zero_unsure(): 0.006 deg/s always, and 0.013 for each degree the sensor is warmer than at its rest,
+   less once the rests have shown the slope): large while the zero moves, small afterwards;
+   FENCE_NET of where the turning stands now, left less right (the scale: it shrinks as the robot turns back), and FENCE_ALL of all of it (what each turn leaves: flown,
+   7,700 deg left less than 3.7).
+   FENCE_SLOPE_TEN at most (36 deg: the doubt is to hold what the heading may be off by, and a first run from cold may be 31 deg off at its end). It does not shrink while the robot stands: nothing the robot has sees its heading then (F27 tried the gyro three ways; F30 looked at
+   what A + B gain in the standing seconds of flight 13, 75 windows: a scatter of 3 to 4 units/s, and no step with the zero's known error). */
+#define FENCE_NET         0.08f       /* 1/1024 a deg: 0.45 per cent */
+#define FENCE_ALL         0.0054f     /* 1/1024 a deg: 0.03 per cent */
+#define FENCE_ZERO        0.0894f     /* 1/1024 for each deg/s the zero may be off, a tick */
+#define FENCE_SLOPE_TEN    744.0f      /* 1/1024: 36 deg. A first run from cold may be so far off at its end (a slope known to a third, 2,400 degree seconds of warmth) */
+static struct { uint8_t tight, stage, tries, slows; bool ran, deaf; float doubt, zero, net, all; } fence; /* slows: ticks on end a circle reached beyond; FENCE_SLOWS: it gets slow */ /* tight: outlives a run, not a power-off; doubt: the heading's, as a slope in 1/1024 */
 
 static bool fence_acts(void) { return fence.stage != FENCE_FREE; }
 /* There is a fence once all four sides were told: told one after the other while it stood, the first alone was a landing with no room behind and beside, and the
@@ -1612,9 +1627,16 @@ static __attribute__((noinline)) int32_t fence_over(int32_t x, int32_t y)
 
 static __attribute__((noinline)) void fence_step(view_t *v)
 {
-    if (!fenced() || !v->running || !h.let_go) { fence.stage = FENCE_FREE; fence.doubt = FENCE_SLOPE; fence.tries = 0u; fence.deaf = false; fence.slows = 0u; return; }
+    if (!fenced() || !v->running || !h.let_go) { fence.stage = FENCE_FREE; fence.doubt = FENCE_SLOPE; fence.tries = 0u; fence.deaf = false; fence.slows = 0u; fence.zero = fence.net = fence.all = 0.0f; return; }
     fence.ran = true;
-    fence.doubt = fminf(FENCE_SLOPE_END, fence.doubt + (fence.doubt < FENCE_SLOPE_MOST ? FENCE_GROWS : 0.0f) + FENCE_TURNS * fabsf(v->att->turn_rate));
+    if (set_ten()) {
+        fence.zero += FENCE_ZERO * attitude_zero_unsure();
+        fence.net += DT * v->att->turn_rate;
+        fence.all += DT * fabsf(v->att->turn_rate);
+        fence.doubt = fminf(FENCE_SLOPE_TEN, FENCE_SLOPE + fence.zero + FENCE_NET * fabsf(fence.net) + FENCE_ALL * fence.all);
+    } else {
+        fence.doubt = fminf(FENCE_SLOPE_END, fence.doubt + (fence.doubt < FENCE_SLOPE_MOST ? FENCE_GROWS : 0.0f) + FENCE_TURNS * fabsf(v->att->turn_rate));
+    }
     if (v->joy.released && fence.stage == FENCE_FREE) { fence.deaf = false; } /* (the first attack, F29: let go for a moment while it still braked, the stick drove it on outwards) */
     if (fence.deaf) { v->joy = joy_map(JOY_RELEASED_ANGLE); } /* the stick that drove it to the fence is not heard again until it was let go once */
     /* Where it would stand: its plan rolling, so far ahead as the brake needs (the wheel is ahead of a plan that speeds up, and the plan brakes later than it is told:
@@ -1651,8 +1673,12 @@ static __attribute__((noinline)) void fence_step(view_t *v)
        it turns at (tighter than its plan's while it is slow, for a lean that was told), and no more than its plan's and a fifth while the rate still comes up; its
        centre beside the wheel. A round's straight is no circle: that is judged as a drive is. Judged is where it will be while it goes round, every 60 deg of what it has left; a point of it beyond the
        fence and the arc gets slow where it is, in its own circle (control.c, its speed), and at a crawl it ends as anything does here. */
-    const float rate = turn_arc_way(), radius = FENCE_WIDER * fminf(fabsf(v->drive_calm) * 11459.0f / (fabsf(c.turns_calm) + 1.0f), 1.2f * turn_arc_radius());
-    const bool round = set_nine() && turn_arc_goes() && c.speed != 0.0f && turn_arc_straight() % 3u == 0u && fabsf(c.turns_calm) > FENCE_RATE; /* (no rounds, or a half round; and it does turn: an arc that only rolls on is a drive) */
+    /* 3.9.0, set 10 (whole runs, simulated: every circle of 20 cm begun 90 cm ahead on the middle line was ended. As its rate came up it was judged 30 cm wide, 60 across
+       where it is 36 to 40; it got slow, and slow it stayed until it crawled and was ended, well inside). Its plan's radius and a quarter, no more; and once all of it is
+       inside again for as long as it was beyond, it goes on at its speed. Ended is only one that still reaches beyond at a crawl. */
+    const bool ten = set_ten();
+    const float rate = turn_arc_way(), radius = FENCE_WIDER * fminf(fabsf(v->drive_calm) * 11459.0f / (fabsf(c.turns_calm) + 1.0f), (ten ? 1.0f : 1.2f) * turn_arc_radius());
+    const bool round = set_nine() && turn_arc_goes() && c.speed != 0.0f && turn_arc_straight() % 3u == 0u && (fabsf(c.turns_calm) > FENCE_RATE || (ten && fence.slows > 0u)); /* (set 10: slowed to a crawl it turns at 23 deg/s, and is a circle still) */ /* (no rounds, or a half round; and it does turn: an arc that only rolls on is a drive) */
     if (round) {
         const float way = c.speed < 0.0f ? -rate : rate;
         float rx = way * radius * h.sine, ry = -way * radius * h.cosine, left = fminf(turn_arc_left(), 300.0f); /* from the circle's centre to the wheel */
@@ -1667,14 +1693,18 @@ static __attribute__((noinline)) void fence_step(view_t *v)
             most = there > most ? there : most;
             left -= step;
         }
-        if (turn_arc_left() < 300.0f) { /* ... and where it would stand once the arc is over and it rolls on as it faces then */
+        if (turn_arc_left() < 300.0f && !(set_ten() && turn_arc_next())) { /* ... and where it would stand once the arc is over and it rolls on as it faces then (3.9.0, set 10: not while
+                                                                             another arc waits: it does not roll on so, and that arc is judged from its first tick. Whole runs, simulated: a slalom
+                                                                             at 0.47 m/s was ended at its first arc, 13 cm from home) */
             const float on = (rate < 0.0f ? -by_speed : by_speed) / radius;
             const int32_t there = fence_over((int32_t)(cx + rx - on * ry), (int32_t)(cy + ry + on * rx));
             most = there > most ? there : most;
         }
-        fence.slows = (uint8_t)(most > 0 && most > now ? (fence.slows < FENCE_SLOWS ? fence.slows + 1u : FENCE_SLOWS) : fence.slows < FENCE_SLOWS ? 0u : FENCE_SLOWS);
-        acts = fence.slows >= FENCE_SLOWS && (fast <= ROUND_CRAWL + 2.0f || turn_arc_left() < 300.0f); /* (an arc that ends soon is ended now, while it still faces as it came: getting slow in it, 3 of 32 were 8 cm out at its end) */
-    } else if (fence.slows >= FENCE_SLOWS) { acts = true; } /* the arc it slowed ended meanwhile: so does the figure */
+        const bool beyond = most > 0 && most > now;
+        if (ten) { fence.slows = (uint8_t)(beyond ? (fence.slows < 2u * FENCE_SLOWS ? fence.slows + 1u : 2u * FENCE_SLOWS) : fence.slows == FENCE_SLOWS ? 0u : fence.slows > 0u ? fence.slows - 1u : 0u); }
+        else { fence.slows = (uint8_t)(beyond ? (fence.slows < FENCE_SLOWS ? fence.slows + 1u : FENCE_SLOWS) : fence.slows < FENCE_SLOWS ? 0u : FENCE_SLOWS); }
+        acts = fence.slows >= FENCE_SLOWS && (!ten || beyond) && (fast <= ROUND_CRAWL + 2.0f || turn_arc_left() < 300.0f); /* (an arc that ends soon is ended now, while it still faces as it came: getting slow in it, 3 of 32 were 8 cm out at its end) */
+    } else if (fence.slows >= FENCE_SLOWS && !ten) { acts = true; } /* the arc it slowed ended meanwhile: so does the figure (set 10: it is judged as it rolls on, above) */
     else { fence.slows = 0u; }
     if (now <= 0) { fence.tries = 0u; }
     const bool idle = c.speed == 0.0f && v->joy.released && !go.on && h.stage == HOME_NOT && !control_turning() && !c.stepping;
@@ -2600,7 +2630,7 @@ uint8_t hold_now;
 #define HUM_BELOW         3.0f        /* counts a tick of the motor */
 #define HOLD_EASES        10.0f       /* a second: so fast the hold on the place changes (5 to 1 in 0.4 s) */
 #ifndef HOLD_FIRST
-#define HOLD_FIRST        9u          /* (3.8.0, F29: set 9, the owner: "New behaviour is set 9"; `67 01 08` is 3.7.0's robot again without a write.) The set after switch-on, and until the lab or the app chooses another (3.4.0, the owner: "a set of its own, on after switch-on"; until 3.3.0: 1).
+#define HOLD_FIRST        10u         /* (3.9.0, F30: set 10, the owner: "Set 9 stays tick for tick as the way back ... New behaviour is set 10"; `67 01 09` is 3.8.0's robot again without a write. 3.8.0, F29: set 9, the owner: "New behaviour is set 9"; `67 01 08` is 3.7.0's robot again without a write.) The set after switch-on, and until the lab or the app chooses another (3.4.0, the owner: "a set of its own, on after switch-on"; until 3.3.0: 1).
                                          3.5.0 (F26; the owner: "set 6 is on after switch-on only if it beats set 5; otherwise ship it as a choice and say so"): it stays 5. Simulated, set 6
                                          beats it in the arcs, the slalom and the curves, and falls more often in the fast eight on one of the two judges (5 of 48 for 1).
                                          3.6.0 (F27; the owner: "set 7 is on after switch-on if it beats set 5 by the numbers"): it is 7. Simulated with flight 10's numbers, 48 robots
@@ -3171,6 +3201,7 @@ void control_step(const control_in_t *in, control_out_t *out)
     memset(out, 0, sizeof *out);
     n_events = 0;
     attitude_forward(set_seven());
+    attitude_forward_ten(set_ten());
     link_step(in->sup, &v);
     limit_run_step(in, set, !v.joy.released);
     if (!in->sup->motors_on && fence.ran) { /* 3.8.0: a run that ended lying was a fall: the fence is tighter from now on */
