@@ -166,7 +166,7 @@ static struct { float way[3]; int8_t told[2]; bool known; } scale;   /* CT-33: t
  * flight 13; 1.88, 1.36 on flight 12): a knock moves it, and the line through all rests then had a slope that was the knock's (flight 12's second rest: -0.33 deg/s a
  * degree, bounded to -0.12, three times the true one the wrong way).
  * So: 1. the slope begins at FWD_PRIOR, the robot's own as flown, and the rests move it as much as they lie apart (the prior counts as rests FWD_PRIOR_APART apart);
- * 2. a rest that lies FWD_JUMP off the line is a zero that was knocked: the line begins again there and keeps its slope;
+ * 2. a rest that lies FWD_JUMP off the line is a zero that was knocked: the line begins again there, with the slope it had before any rest (FWD_PRIOR);
  * 3. attitude_zero_unsure() says how far off the zero may be now, deg/s: FWD_UNSURE_REST always (the rest's own scatter and what the hold's turns leave), and
  *    FWD_UNSURE a degree of warmth away from the rest, the less the more the rests have said about the slope. The fence's doubt of the heading grows by it (CT-64).
  */

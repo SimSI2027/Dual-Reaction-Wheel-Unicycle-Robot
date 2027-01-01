@@ -113,7 +113,8 @@ bool control_calibrate(void);                     /* C1, command 20 */
 int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the body balanced last sideways, within BALANCE_REACH_CD of the stored zero; that zero until a run has shown it */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
-#define HOLD_SETS 11 /* 3.8.0: 9 the one that leans by the speed that is left (after switch-on); 8 (3.7.0) the one that leans, tick for tick as it was: the way back; 0 and 1
+#define HOLD_SETS 11 /* 3.9.0: 10 silk (after switch-on; the owner, F30: "Set 9 stays tick for tick as the way back ... New behaviour is set 10"); 3.8.0: 9 the one that
+                        leans by the speed that is left; 8 (3.7.0) the one that leans, tick for tick as it was: the way back; 0 and 1
                         the old law without and with the hum. 2, 3, 4 and 6 went with 3.7.0, 5 and 7 with 3.8.0 (the owner, F29: "sets 5 and 7 may go, for room"): refused */
 #define HOLD_ARE  0x703u /* bit SS: 67 01 SS is taken */
 bool control_seven(void);
@@ -284,7 +285,8 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_PWM = 32,       /* 3.7.0: the drive's PWM rate was chosen (command 6B): a = kHz, b = 1 if it changed */
        NOTE_ZERO = 33,      /* 3.7.0 (set 8): the gyro's zero about the vertical in use, 2 s after the start and every 30 s: a = 0.001 deg/s, b = the sensor's temperature, 0.01 deg C */
        NOTE_FENCE = 34,     /* 3.8.0 (F29): the fence ended what was under way: it brakes, stands and comes home: a, b = cm ahead of home and to its left, as the robot counts them */
-       NOTE_EIGHT = 36,     /* 3.9.0 (F30, set 10): a lap of the endless eight is over: a = 100 x the laps + twice the lean told for the next, deg (negative: the body said no, the lean stays) */
+       NOTE_EIGHT = 36,     /* 3.9.0 (F30, set 10): a lap of the endless eight is over: a = 100 x the laps + twice the lean told for the next, deg (negative: the body said no and the lean
+                               stays, or the purse has no room for the circle to come and the figure ends here) */
        NOTE_EIGHT_PURSE = 37, /* ... and at its middle: a = what the lap before took from A + B, all in all */
        NOTE_DIAL = 35,      /* 3.8.0: a dial was set (command 6C DD VV): a = which (255: all rules back to as built), b = its value (0: as built) */
        NOTE_LEANS = 29,     /* 3.4.0 (F25, set 5): it has read its own lean for an acceleration in a change of speed: a = per cent of the computed lean it plans with now,

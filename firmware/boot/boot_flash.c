@@ -69,6 +69,10 @@ static int flash_read(void *ctx, uint32_t address, uint8_t *dst, uint32_t len)
 {
     (void)ctx;
     if (address < BL_LOADER_BASE || address >= BL_FLASH_END || len > BL_FLASH_END - address) { return -1; }
+    /* (3.9.0, F30's attack: with one slot of 220 KB the check of an image of 140 KB, read piece by piece, takes 0.6 s of the watchdog's 2 at the loader's clock,
+       but longer than 2 s at 8 MHz, should the clock's multiplier ever not lock: the loader would reset for ever and never start a good program. A read is no
+       hang: each one feeds the watchdog. A loop that hangs without reading is still caught.) */
+    boot_hal_feed();
     return flash_copy(address, dst, len);
 }
 
