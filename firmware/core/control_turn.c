@@ -814,6 +814,9 @@ bool turn_spent(void)
 float turn_curve_rate(void) { return t.steering ? t.curve_rate : 0.0f; }
 float turn_arc_rate(void) { return t.steering && t.arc != 0.0f ? t.arc_rate : 0.0f; }
 float turn_arc_way(void) { return t.arc > 0.0f ? 1.0f : t.arc < 0.0f ? -1.0f : 0.0f; }
+float turn_arc_left(void) { return fabsf(t.arc_asked) >= 360.0f ? 360.0f : fabsf(t.arc); } /* (a full circle is a circle to its end: the plan is ahead of the body there) */
+bool turn_arc_next(void) { return t.queued != 0u; }
+float turn_arc_radius(void) { return 57.29578f / (t.arc_cm != 0u ? ARC_CM_PER_COUNT / (float)t.arc_cm : ARC_PER_COUNT[variant_turn()]); }
 
 void turn_box(control_box_t *box)
 {
@@ -977,6 +980,7 @@ bool turn_begin(int16_t tenths)
 #define ROUND_LOOKS_S    1.0f    /* s: for what the rest of the half round, and getting fast again, still cost */
 #define ROUND_STRAIGHT_LEAST 0.8f
 #define ROUND_UP        0.8f    /* s */
+#define ROUND_COASTS    0.1f    /* s */
 #define ROUND_PAYS      3.0f    /* units/s of A + B the pull must give */
 #define TIGHT_CM        8.0f
 #define TIGHT_RATE_MOST 300.0f  /* deg/s */
@@ -996,7 +1000,9 @@ static float round9(const view_t *v, float way, float left, float rolls, float f
     }
     if (fabsf(t.arc_asked) < ROUNDS_FROM || !t.arc_goes || t.arc_cut) { t.straight = 0.0f; return round; }
     /* (counted by what is turned, not by what is left: ten rounds come as ten orders, one after the other) */
-    const float spent = -way * v->common, to_go = t.half_at - (fabsf(t.arc_asked) - left);
+    /* (... and less what the body still turns once the straight is told, ROUND_COASTS s of its rate: without it every straight lay 16 to 18 deg across the line the
+       rounds began on, a track 60 cm wide where the landing has 120: flight 13's plan, simulated) */
+    const float spent = -way * v->common, to_go = t.half_at - (fabsf(t.arc_asked) - left) - ROUND_COASTS * fabsf(v->att->turn_rate);
     if (t.half_at <= 0.0f) { t.half_at = 180.0f; t.half_spent = spent; t.straight_due = -1.0f; return round; }
     if (t.straight > 0.0f) {
         t.straight -= DT;

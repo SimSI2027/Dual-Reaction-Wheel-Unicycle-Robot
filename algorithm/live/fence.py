@@ -53,6 +53,13 @@ CASES = {
     "the link lost as the fence acts": (3, 0.0, [("order", GO, 40), ("run", 6.5), ("order", GO, 40), ("fence", 10), ("stick", -1), ("run", 30)]),
     "pushed at the edge": (3, 0.0, [("order", GO, 40), ("run", 6.5), ("order", GO, 40), ("fence", 10), ("run", 4.0), ("push", 30.0), ("run", 30)]),
     "home is asked for outside": (3, 0.0, [("order", GO, 40), ("run", 6.5), ("order", GO, 40), ("fence", 10), ("run", 4.0), ("push", 30.0), ("run", 1.0), ("order", HOME, 0), ("run", 30)]),
+    # The first attack's ways out (F29, an adversarial agent; each went outside before it was mended):
+    "the stick again, 0.2 s after the fence": (1, 0.0, [("stick", 270), ("fence", 30), ("stick", 510), ("run", 0.2), ("stick", 270), ("run", 30), ("stick", 510), ("run", 12)]),
+    "the stick again, 1 s after the fence": (3, 0.0, [("stick", 270), ("fence", 30), ("stick", 510), ("run", 1.0), ("stick", 270), ("run", 30), ("stick", 510), ("run", 12)]),
+    "the stick to the side, again": (3, 0.0, [("order", TURN, 900), ("run", 3.5), ("stick", 270), ("fence", 30), ("stick", 510), ("run", 0.2), ("stick", 270), ("run", 30), ("stick", 510), ("run", 12)]),
+    "the link lost a second before the fence": (3, 0.0, [("order", GO, 40), ("run", 6.5), ("order", GO, 40), ("run", 0.95), ("stick", -1), ("run", 30)]),
+    "a drive ordered every 0.1 s after the fence": (3, 0.0, [("order", GO, 40), ("run", 6.5), ("order", GO, 40), ("fence", 10)] + [("order", GO, 40), ("run", 0.1)] * 150 + [("run", 20)]),
+    "the landing taken away": (3, 0.0, [("order", DIAL, 0x0C00), ("run", 0.5), ("order", GO, 40), ("run", 6.5), ("order", GO, 40), ("run", 34)]),
 }
 
 
@@ -77,6 +84,8 @@ def one(task) -> dict:
     logs = [f.run(1)]
     x0, y0 = logs[0][-1, C["x"]], logs[0][-1, C["y"]]
     for step in steps:
+        if f.over:
+            break
         if step[0] == "order":
             f.order(step[1], step[2])
         elif step[0] == "stick":

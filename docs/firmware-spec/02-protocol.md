@@ -438,6 +438,14 @@ Until 3.2.0 byte 12 was the drive command (48 PWM), byte 13 the phase and its bi
   driving law that is chosen, and stops by itself; flag 16384 is set from the command until it stands at its end (the same flag as on the way home: an
   app waits for it to go out). A direction or a turn of the joystick ends it at once, "come home" ends it, a wall ends it as it ends any drive, and
   every stop of 04-safety holds. It ends with note 9 when it went as ordered; after a wall there is note 2 or 10 and no note 9.
+- **PR-37** *(F29, from 3.8.0; the owner's approval of 2026-12-31: "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18,
+  back to normal at power-off".)* **A rule as a dial, and the landing.** Command `6C DD VV`: DD 0 to 11 one of twelve rules ([CT-63](03-control.md)), VV
+  within its bounds or 0 for "as built" (dial 4: 10 or 20 only); DD 12 to 15 the landing's sides in steps of 5 cm, ahead 20 to 200, behind, to the left and to
+  the right 4 to 100, never 0 ([CT-64](03-control.md)); `FF FF` every rule as built, which keeps the landing. Anything else is refused. Taken with the motors
+  off, or in a run with the stick released while the robot stands between two moves (no turn, no arc, no drive by distance, not on the way home). RAM only,
+  gone at power-off. Note 35 confirms a dial (which, its value); **note 34** says that the fence ended what was under way (cm ahead of home, cm to its left).
+  **The sets that are left**: `67 01 SS` takes 0, 1, 8 and 9; 5 and 7 are gone, and everything else is refused. **Command `6A` is gone** (the owner: "NO
+  CAMERA: assume there is none"): it is refused.
 - **PR-36** *(F28, from 3.7.0; the owner's approval of 2026-12-30: "New behaviour is a new set 8. Sets 5 and 7 stay tick for tick; every other set may go, but keep
   the old law the guard needs. Free at least 4 kB and 0.2 ms first.")* **The sets that are left.** `67 01 SS` takes **0, 1, 5, 7 and 8**: 0 and 1 the old law (without and
   with the hum: what the guard hands the robot to), 5 the set that rides (3.4.0), 7 room to catch itself (3.6.0), **8 the lean ([CT-57 to CT-59](03-control.md)), in force

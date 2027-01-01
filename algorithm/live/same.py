@@ -34,7 +34,10 @@ BEFORE = ("3.7.0", "67c05b3")          # firmware/scripts/versions.py
 SETS = (0, 1, 8)
 ORDERS = (((0x65, 16, 900), (0x10, 90, 500), (0x65, 28, 500), (0x10, -90, 400), (0x65, -20, 700), (0x10, 360, 900), (0x64, 0, 1600)),   # (command, argument, ticks)
           ((0x67, 0x021E, 20), (0x65, 40, 500), (0x10, 900, 700), (0x64, 0, 1500), (0x69, 0x0110, 60), (0x65, 24, 800), (0x69, 0, 100), (0x65, 30, 300), (0x67, 2, 500),
-           (0x65, -16, 600), (0x69, 0x0308, 400), (0x64, 0, 1400)))
+           (0x65, -16, 600), (0x69, 0x0308, 400), (0x64, 0, 1400)),
+          # (the second attack, F29: an arc inside a limit run, turns ordered against an arc under way, rounds)
+          ((0x69, 0x020C, 60), (0x65, 40, 400), (0x10, 900, 800), (0x69, 0, 100), (0x65, 40, 500), (0x10, 450, 100), (0x10, -900, 100), (0x10, 450, 600), (0x64, 0, 1500),
+           (0x65, 40, 500), (0x10, 3600, 20), (0x10, 3600, 2400), (0x64, 0, 1500)))
 
 
 def before() -> str:
@@ -56,6 +59,8 @@ def one(job: tuple) -> tuple:
         f = bench.Flight(str(build.library(name)), kind, number)
         parts = [f.up(3.0, hold, *laws)]
         for code, arg, ticks in ORDERS[orders]:
+            if f.over:      # (it fell or was stopped: in both alike, or the logs differ)
+                break
             f.order(code, arg)
             parts.append(f.run(ticks))
         logs.append(np.concatenate(parts))

@@ -51,8 +51,6 @@ def one(task) -> dict:
             logs.append(f.run(10))
             if f.over:
                 break
-        f.order(0x6C, 0x0700)                        # ... at the sprint's own speed again
-        logs.append(f.run(10))
     before = sum(len(x) for x in logs)
     f.order(0x65, -40 if speed > 0.0 else 40)
     for k in range(60):
@@ -64,6 +62,9 @@ def one(task) -> dict:
     f.run(40)
     f.order(0x64, 0)
     logs.append(f.run(round(9.0 / bench.DT)))
+    if speed > 0.0 and not f.over:
+        f.order(0x6C, 0x0700)                        # the sprint's own speed again, once it is home: a dial is told standing (the second attack, F29)
+        f.run(20)
     log = np.concatenate(logs)
     part = log[before:after]
     whole = not f.over and not bench.fell(log)

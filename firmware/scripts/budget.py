@@ -188,8 +188,11 @@ def flown(hold: int, library: str, p: dict, roll: float, pitch: float, seed: int
     play(400)
     play(150, {0: scenario.command(0x60, 0), 40: scenario.command(0x60, 0), 80: scenario.command(0x60, 0)})
     play(200, {0: scenario.command(0x67, 0x0100 + hold), 60: scenario.command(0x63, 0x0013)})
+    # 3.8.0: a landing is told, so that the fence's sums are in every tick (CT-64), and so wide (10 m ahead, 5 m behind and to either side) that it never acts;
+    # the arc ordered in the sprint is a full circle, which the fence judges at five places ahead, its longest sum.
+    play(200, {0: scenario.command(0x6C, 0x0CC8), 50: scenario.command(0x6C, 0x0D64), 100: scenario.command(0x6C, 0x0E64), 150: scenario.command(0x6C, 0x0F64)})
     out = {"stands": play(300), "turns": play(800, {0: scenario.command(0x10, 900)}),
-           "drives": play(1200, {0: scenario.command(0x65, 24), 300: scenario.command(0x10, 900), 700: scenario.command(0x10, -900)}),
+           "drives": play(1200, {0: scenario.command(0x65, 24), 300: scenario.command(0x10, 3600), 700: scenario.command(0x10, -900)}),
            "back": play(700, {0: scenario.command(0x65, 0xFFFF - 7)})}
     return out
 
@@ -252,8 +255,8 @@ def report(r: dict) -> str:
         "|---|---|---|",
         *[f"| {name} | {n:,} | {milliseconds(n):.2f} ms |" for name, n in rows],
         "",
-        "The longest tick of each set of the hold (command `67 01 SS`; the fast data on, the robot with its tension wheel, a sprint with an arc and a turn",
-        "ordered in the middle of it):",
+        "The longest tick of each set of the hold (command `67 01 SS`; the fast data on, the robot with its tension wheel, a landing told (3.8.0: the fence's sums are in every tick), a sprint",
+        "with a full circle and a turn ordered in the middle of it):",
         "",
         "| Set | Standing | A turn by 90° | A sprint with an arc | A drive back |",
         "|---|---|---|---|---|",

@@ -542,6 +542,52 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
   with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
   At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
+- **CT-66 Rounds: full turns on end, in a drive.** *(3.8.0, F29, set 9; the owner's order: "find more: a PERIODIC circle that ends each round with the
+  wheels as it began ... If physics allows ten, build it. If not, prove the largest number and say what would change it".)* An arc of two full turns or more
+  (turn orders wait under set 9, up to eight of them: CT-65) is flown as **half rounds at speed with a straight after each**: a circle at speed costs the
+  reaction wheels 0.3 units of A + B a degree whatever its speed, and only a wheel that rolls straight at a crawl gives it back (the tyre's pull, 3 units a
+  second and more). 45° before a half round's end the straight is decided from what the half cost and what the pull gives, 0.8 to 10 s at 0.08 m/s, then 0.8 s
+  getting fast again; it is told early by 0.1 s of the body's turning rate, so that it lies on the line the rounds began on. Such a drive may last 300 s (any
+  other 30); a direction, "come home", the fence, a wall and every stop end it. *(Simulated: ten rounds to the left in 24 of 48 robots and to the right in
+  18, the track 1.4 to 1.9 m long; on the owner's landing the fence ends it after 1.6 rounds: F29-LOG sections 5 and 8.)*
+- **CT-65 Lean sideways: one law, and a path.** *(3.8.0, F29, set 9; the owner's order: "steering under the fall as ONE coupled law, A - B and the curve
+  together, speeding up into the lean. Goals: 12 degrees and more held through whole circles, both ways; the slalom as one flowing path".)* (a) In a limit
+  run's arc (`69 02 VV`) **the lean told is what the circle makes**: the radius told is the widest; while the speed is short of that lean the circle is
+  tighter, down to 8 cm, and the plan gets faster (the arc's dial, CT-63) until its own radius leans so. The reserve of speed for standing up is not kept
+  there. (b) **Turn orders in a drive wait**: up to eight, each begun as the one before ends, so a slalom's turns may be sent at once; a ninth is refused;
+  his direction, "come home", a stop and a new start drop them, and nothing is owed after his direction. *(Simulated with the landing told: 12.3° of 12 to
+  the left in 26 of 32 robots, 12.0° to the right in 19; the slalom's four arcs in 17 of 32.)*
+- **CT-64 The fence.** *(3.8.0, F29; the owner's order: "A FENCE, FIRST, IN THE FIRMWARE. It went down the stairs although it knew it was outside. The
+  landing is told once a flight; before the edge the robot brakes, stands and comes home; if it is outside it moves only inwards. Count in how unsure its
+  place and heading are, and make the fence tighter after a hit or a fall. It holds without the PC and in limit runs too".)* (a) **The landing** is a box
+  round the place where the hands let go, told by four dials ([PR-37](02-protocol.md)) in steps of 5 cm: ahead, behind, to the left, to the right. There is
+  a fence once all four were told; a side is never told 0 again, and "every rule as built" keeps it. It holds under every set. (b) **How unsure**: 5 cm
+  everywhere; the heading as a slope of the way from home, 4° as the hands set the robot down, 1.5° more a minute up to 12°, and 0.45 % of all it turned up
+  to 20°; 3 % of the way along it; 8 cm tighter after every hit and 5 after every fall, 25 at most, until power-off or another landing. (c) **Every tick**
+  the firmware asks where the wheel would stand if it braked now: by the ride's own stopping way and half as much again, what the wheel is ahead of its
+  plan, and more near the motor's top; under set 9 in an arc, and between two arcs of a path, by its speed alone (20 cm at 0.22 m/s, 69 cm at 0.5), at the
+  end of the chord it turns through meanwhile; under set 8 twice the ride's way there. Beyond the box and further out than now: **it ends what is under
+  way** (a drive, an arc, a turn order, the lab, a limit run's plan), brakes, stands and comes home by itself; note 34 says where. (d) Until it is home the
+  stick is not heard before it was let go once, no drive by distance is taken, and a lost link stops as an ended drive does (the gentle stop of the link's
+  hold is for a robot without a landing). (e) **Outside**, standing, it comes home, three times at most; the way home itself is not judged. (f) *(set 9)*
+  **An arc that goes round is a circle whose place is known**: its radius by the speed it rolls at and the rate it turns at, no more than its plan's and a
+  fifth, its centre beside the wheel. Judged is where it will be every 60° of what it has left, and for less than a full circle where it would stand once
+  the arc is over. Reaching beyond for 0.1 s: a full circle gets slow where it is, in its own circle, and is ended at a crawl; a shorter arc is ended at
+  once. A round's straight (CT-66) and an arc that does not turn are judged as a drive. *(Simulated, `algorithm/live/fence.py`: 18 ways to leave, 32 robots
+  each on two floors, sets 8 and 9: none outside; set down askew by 4°, 2 of 32 at most by 2.4 cm; by 8°, up to 18 of 32 by 17 cm. With the gyro's scale
+  0.45 % off and ten spins: none. F29-LOG sections 1, 7 and 8.)*
+- **CT-63 Set 9, and rules as dials.** *(3.8.0, F29; the owner: "Only forward: sets 5 and 7 may go, for room. Set 8 stays tick for tick as the way back. New
+  behaviour is set 9"; "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18, back to normal at power-off".)* The hold's sets
+  are 0, 1, 8 and 9; **9 is the set after switch-on**, and `67 01 08` is 3.7.0's behaviour tick for tick (`algorithm/live/same.py`: 108 runs, every value).
+  Set 9 is set 8 with: **no gentle minute** (CT-51 (g); the owner: "a strike is forgiven after a few seconds, a start's first 2 seconds count for nothing":
+  a strike is forgiven after 4 s, dial 0), **the lean by the speed that is left** (CT-54 (c); the owner: "deep where it is slow, less where it is fast, never
+  asked for what the motor cannot catch": the plan leans by what the motor's top at today's voltage leaves above the speed it rolls at, with a command of
+  7,000, and 7,200 in a limit run), CT-65 and CT-66. **The dials** ([PR-37](02-protocol.md)), each within its bounds, 0 for "as built", RAM only:
+  0 the seconds after which a strike is forgiven (2 to 60), 1 how far a body strays before it counts (4 to 40), 2 the ticks a drive may be at its limit
+  (tens, 10 to 20), 3 the command a plan may count on (hundreds, 60 to 70), 4 the wheels' stops 10 or 20 higher, 5 a burst's command (90 to 115), 6 the room
+  kept (1 to 7), 7 the sprint's speed (8 to 50 counts a tick), 8 the speed an arc may plan (46 to 60), 9 how quickly an arc gets fast (12 to 30), 10 the
+  wall's rule (20 to 40), 11 the planned lean (8 to 16°; the lean stop front to back follows 4° behind it from 15 up to 20°). A dial is taken with the motors
+  off or standing between two moves, not in a drive by distance and not on the way home.
 - **CT-62 What a cut arc leaves goes into the next one.** *(3.7.0, F28, set 8; the owner's order: "a cut arc is carried into the next one, or the figure ends".)* An
   arc that its wheels cut short owes the rest (CT-50). Until 3.6.0 the next order dropped it, and the rest of a slalom ran 30 to 90° beside its line (flight 11: one
   hit came of it). Under set 8 the next turn order keeps it: if that order becomes an arc **the other way round**, the arc is shorter by what is owed (at most 120°,

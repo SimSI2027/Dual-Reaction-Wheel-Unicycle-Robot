@@ -91,6 +91,9 @@ bool go_begin(int16_t quarters);    /* ... and a drive by distance the same way 
 void control_turn_takes(float deg); /* 3.3.0: a turn was ordered: what it is not made in (a drive back, the way home) ends */
 bool  turn_spent(void);                 /* drive variant 2: the reaction wheels have just what the stop will take; said once */
 float turn_arc_rate(void);              /* 3.1.0: deg/s an arc's circle asks for; 0: no arc */
+float turn_arc_left(void);              /* 3.8.0: deg the arc under way still has to go round; 360 for one of a full circle or more */
+bool  turn_arc_next(void);              /* 3.8.0, set 9: another arc of the path waits for this one's end */
+float turn_arc_radius(void);            /* 3.8.0: counts: the radius an arc is planned with (the one told, or the turning law's) */
 float turn_arc_way(void);               /* 3.2.0: +1 the arc under way goes to the left, -1 to the right; 0: no arc */
 uint8_t turn_planned(float *rate, float *rate1, float *rate2); /* 3.5.0, set 6: the arc under way is planned and the law steers it (0: no; 1: from this tick; 2: yes): the plan's turn rate ALG_AHEAD ticks ahead and its two derivatives */
 bool  turn_arc_goes(void);              /* ... and it goes round: the wheel came to its speed, or the drive's way was used up waiting for it */

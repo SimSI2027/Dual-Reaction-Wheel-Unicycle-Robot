@@ -1,7 +1,7 @@
 # F29: open firmware 3.8.0: the fence, lean by the speed that is left, flight 13
 
 Clean-room session of 2026-12-31 and 2027-01-01, the owner away or asleep: "Don't ask: decide and write it down. No robot, no flashing." Everything here is
-SIMULATED unless it says FLOWN. The plan of the flight: `FLIGHT-13.md`; what was flown before: [flight 12's log](history/FLIGHT-12-LOG.md).
+SIMULATED unless it says FLOWN. The plan of the flight: [FLIGHT-13.md](FLIGHT-13.md); what was flown before: [flight 12's log](history/FLIGHT-12-LOG.md).
 
 **The owner's order** ("LEAN AND SPIN"), in his words: "Build firmware 3.8.0 and flight 13. ... Only forward: sets 5 and 7 may go, for room. Set 8 stays tick
 for tick as the way back. New behaviour is set 9." **His approvals, word for word**: "LIMIT RUNS only, told and ended as in 3.7.0: the drive's command up to
@@ -322,3 +322,80 @@ proved on the host only (`test_hal`); the simulated robot has no bridge. Flight 
 now stands as 10 does; if not, `6B 00 0A` is the way back in mid-flight.
 
 **Room.** 110,612 B of 112,128.
+
+## 7. What the two agents proved
+
+The owner's exception: "at most two adversarial agents, one attack each, once, when parts 1 to 5 are built. They read and simulate and change no file." Both ran
+once, each on its own copy of the simulated firmware, 16 robots a case at least; neither changed a file. What follows is theirs, flown again here, and what
+was done about it.
+
+**Attack 1, the fence: six ways out, five closed.**
+
+| Way out (set 9, simulated, before) | Cause | Now (`fence.py`, 32 robots a world) |
+|---|---|---|
+| **The stick, pressed again**: let go for 0.2 s as the fence acted, then forward: 16 of 16 outside, up to 4.6 m ahead (7.1 m under law 3, 8.3 m to the side), rolling on at 0.6 m/s while held | one released frame ended the fence's deafness while it still braked, and a braking fence judged nothing | the stick is heard again only once the fence is done (it stands at home, or the way home was given up): **0 of 32**, also 1 s after and to the side |
+| **The link lost a second before the edge**: 17 and 16 of 32 outside by up to 20 cm | the link's hold stops gently (20 counts a tick per s), a quarter of the brake the fence counted on | with a landing told, a lost link stops as a drive that is ended does: **0 of 32** |
+| **A heading more than 12° off**: the gyro's scale 0.3 % wrong, ten spins on the spot, two sprints: 5 to 12 of 32 outside sideways by up to 17 cm; 0.45 %: 41 cm; 1 %: 108 cm | the doubt of the heading ended at 12°, below what ten spins add by the fence's own rule | time takes the doubt to 12°, turning on top of it to 20°: **0 of 32 at 0.3 and at 0.45 %**; at 1 % 3 of 32 by up to 24 cm |
+| **A drive ordered every 0.1 s after the fence acted**: 13 and 15 of 16 crept outside at 3 cm/s, up to 75 cm | each order ended the fence's way home | no drive by distance is taken while the fence brakes or brings the robot home: **0 of 32** |
+| **`6C 0C 00` in a run took the fence away**: 13 and 14 of 16 outside by up to 117 cm | 0 meant "no fence" | a landing that was told is changed, never taken away, until power-off: **0 of 32** |
+| Small: the plain sprint under set 9, 1 of 48 by 4 cm; the stick held back as the hands let go, 3 and 2 of 16 by up to 32 cm behind | the first is the fence's margin; the second is the start, before the robot has a home | **open** (behind is a wall, 5 cm beyond the fence) |
+
+What held against it: 13,824 flights of rounds at radii 0 to 30 cm, both ways, from ten places and headings; limit runs of 26° and 22° at every edge; every dial; the
+slalom's queue; pushes; "come home" asked outside; the stick's diagonals. Still known and open: a robot set down askew by 8° leaves the side by up to 16 cm (13
+to 17 of 32), because the fence counts on 4°. **And the fence is narrower than the figures**: the agent found that it ends nearly every circle at its first arc
+and 62 of 64 slaloms flown from the centre line, with sides of 0.60 m; with 5 m told either side all ten rounds went. Flight 13's plan is sized to that
+(section 8 and `FLIGHT-13.md`).
+
+**Attack 2, the stops and the new orders: five findings.**
+
+| Finding (simulated) | What was done |
+|---|---|
+| **A direction seen for one tick left the arc it ended owed, and the robot then turned on the spot alone**: 16 of 16 under set 9 by 1,075 to 3,311° in 90 s; 14 of 14 under set 8, so 3.7.0 has it too. Held for 2 ticks or more it does not happen, and the app's frames are 10 ticks apart at least | set 9: what the turn made owed in the tick of a direction is dropped: 0 to 4° in the minute after (12 robots). **Set 8 still does it**: it is 3.7.0's tick for tick, and no frame of the app lasts one tick |
+| **A drive whose arc goes in rounds had no end** when turns were ordered again every 20 s: 13 of 16 still in the same drive after 15 minutes | rounds have 300 s (`ROUNDS_MOST`), where any other drive has 30 |
+| **Turns that arrive in one tick: only the last counts**, under both sets (as 3.7.0) | left: the app's frames are 50 ms apart; the plan says so |
+| **A dial was taken in a drive by distance and on the way home**, where the rule says "standing between two moves" | refused there now (`control_dial`); `ladder.py` and the app's rungs set the speed's dial back only once the robot is home |
+| **Set 8 was not 3.7.0's in an arc inside a limit run** (read by the agent, then flown here: 2 of 108 runs differed from tick 1,072 on, leaning up to 13.3°): part 4 had dropped the speed's reserve there for every set | the reserve is dropped for set 9 only; `same.py` has the agent's orders as a third list now (an arc inside a limit run, turns against an arc under way, rounds) and says "every one the same" |
+
+What held against it: the stop key (motors off in 1 tick in every state, also in a round's straight), a robot shoved over (off in 16 of 16), grabbed (4.6 s at most,
+both sets) and lifted (3.9 s at most, its own rough model); the dials' bounds with the motors off, every dial and value; a limit run's end by `69 00 00`, "come
+home", the stick and the lost link within 0.3 to 1.4 s; the ninth waiting turn refused, and nothing turned later after "come home", a stop or a new start.
+**By design, and said here for the owner**: the dials for the lean (11), the wheels' stops (4) and the command's ticks (2) move those stops without a limit run,
+within the bounds of F28-LOG section 18, and stay through a stop and a new start until `6C FF FF`, the link's hold or power-off.
+
+**Room after the agents' fixes.** 110,776 B of 112,128.
+
+## 8. Flight 13: what its plan found in the fence, and the app
+
+Flight 13's blocks were flown in simulation **with the landing told** before the plan was written (`algorithm/live/day13.py`: the orders as the app's pattern
+sends them, waiting on the robot's own flags as the app does). The first table ended every circle, every slalom and every round at the fence. What was wrong,
+and what was done:
+
+| Found (SIMULATED) | Done |
+|---|---|
+| **Told one side after the other while it stood, the first frame alone was a landing with no room behind and beside**: the fence acted at once and refused the other three frames | there is a fence once all four sides were told (`fenced()`) |
+| **In an arc the stopping way was twice and half as much again what the ride counts on**, and that is long while the robot is slow (the wheel's room is kept for standing up): 82 cm at 0.22 m/s, where it stands after 14. Every slalom ended at its first arc | under set 9 an arc's stopping way goes by its speed alone (`FENCE_ARC_A`, `FENCE_ARC_B`: 20 cm at 0.22 m/s, 69 cm at 0.5), also between two arcs of a path. A drive straight on keeps the ride's own way: with the speed's, 7 of 32 slow drives to the side were 6 cm out |
+| **A circle at speed was judged as a brake straight out of it** (42 to 69 cm at 0.5 m/s): no circle fits a landing 1.2 m wide so | **an arc that goes round is a circle whose place is known** (CT-64 (f)): its radius by the speed it rolls at and the rate it turns at, no more than its plan's and a fifth; judged is where it will be every 60° of what it has left and, for an arc of less than a full circle, where it would stand once the arc is over. A full circle that reaches beyond **gets slow where it is, in its own circle**, and ends at a crawl; a shorter arc ends at once, while it still faces as it came (getting slow in it, 3 of 32 were 8 cm out at its end) |
+| **Every straight of a round lay 16 to 18° across the line the rounds began on** (the body turns on after the straight is told): a track 60 cm wide | the straight is told early by 0.1 s of the turning rate (`ROUND_COASTS`): the track lies on its line |
+| A round's straight at a crawl ran past home and on to the fence behind | the pattern begins the rounds 62 cm further ahead |
+| The slalom with a radius of 30 cm ends 2 m ahead and 30 cm to the left, where the fence's doubt of the heading leaves 34 cm | the pattern's slalom has 20 cm |
+| A circle on the middle line reaches 30 to 38 cm to one side, a circle's end at speed towards home needs up to 98 cm (a short drive brakes gently) | the pattern steps 16 cm to the side first and begins 125 cm ahead |
+| **A first drive that has not read its own lean yet sprints at 0.21 m/s**, not 0.41 (1 robot of about 12, by when it was started; sets 8 and 9 alike) | left; run A's first legs are there for it |
+
+**After that** (32 robots a block, two floors; the table is in [the plan](FLIGHT-13.md#1-predictions-first)): circles lean what they are told (12.3° of 12 to
+the left in 26 of 32, 12.0° to the right in 19), the slalom comes through in 17 of 32, and **circles on end are ended by the fence after 1.6 rounds in every
+robot**: the rounds' track is 1.4 m long, and 0.45 % of all that was turned is counted as doubt of the heading. No robot was outside the true landing in any
+block. `fence.py` after these changes: none outside in 18 cases under sets 8 and 9 but the robot set down askew (4°: 1 or 2 of 32 by 2.4 cm; 8°: 12 to 18 of
+32 by up to 17 cm), as before them. `same.py`: sets 0, 1 and 8 are 3.7.0's in 108 runs, every value.
+
+**Not attacked**: the two agents had been used before these changes. The fence's new rule for a circle was flown in `fence.py`'s 18 cases and in flight 13's
+blocks, not by an attacker.
+
+**The app** ([decision 85](../development/decisions.md), row 36 of [APP-CHANGES](APP-CHANGES.md)): the frame `79 78 6C DD VV` (745 of its 65,536 arguments:
+twelve rules within their bounds or as built, the landing's four sides, "every rule as built"), only as a step of a flight pattern made for 3.8.0 after a 3.8.0
+was read in the same connection; the hold's set 9 (`67 01 09`); to 3.8.0 no set 2 to 7 and no `6A`; the wheels' stop above 155 in a limit run with 3.8.0; the
+robot's notes 34 (the fence: said aloud, "The fence.", and written down; nothing is sent for it) and 35 (a dial); `Rolled` waits as long as its step says (an
+arc in rounds takes minutes). **Flight 13's four runs** are `TestPattern.Flight13Day`; flight 12's stay in the list. The app's tests: 1,516 passed, with
+`Flight13RehearsalTests` (every run whole in its twelve minutes on the app's own simulated robot, every frame one the app may send, the landing told in every
+block). **A rung still counts as held in the app though the robot did not lean**: the flight's log decides by the recorded data.
+
+**Room.** 111,884 B of 112,128: 244 free.

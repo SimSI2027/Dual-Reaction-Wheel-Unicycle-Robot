@@ -15,7 +15,7 @@ python scripts/verify_algorithm.py --full   # some minutes more: also the simula
 ```
 
 It needs Python with the packages of `firmware/requirements-tools.txt` (numpy, scipy, a C compiler) and nothing else: the recordings are in this
-repository. **The project's CI runs it on a fresh Linux machine at every push** (the job "The algorithm's proof", in three parts side by side: `--part 1`, `2` and `3`), so "anyone" has been tried.
+repository. **The project's CI runs it on a fresh Linux machine at every push** (the job "The algorithm's proof", in three parts side by side: `--part 1` the model, the law and the C code, `2` the fence, `3` set 9's lean and circles), so "anyone" has been tried.
 
 **Flown and simulated are never mixed.** FLOWN means read from recordings of the real robot (flights 6 to 8, in
 `docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm flew for
@@ -729,6 +729,67 @@ gives 49 and 45, a quarter turn 31 and 26. The spiral, two circles as one arc: 6
 wound. Flight 12's circles, its spiral and two of its ladders therefore begin 83 cm ahead with a half turn the other way, and the ride's full turn on the spot is
 followed by a circle the other way. A turn on the spot pays in sweeps with let-downs between and always arrives: 224 turns of 90, 180 and 360°, all within 7°;
 a full turn takes 7 to 9.5 s. **Not in the firmware**: winding at the order, without turning the body (it has the means: the let-down runs either way), is F29's.
+
+### 3.8.0: the fence, lean by the speed that is left, circles that lean, rounds (set 9, F29; not flown)
+
+**Set 9 is set 8 with four things changed, and it is the set after switch-on** ([CT-63 to CT-66](firmware-spec/03-control.md), [F29's log](firmware/F29-LOG.md),
+[flight 13's plan](firmware/FLIGHT-13.md)). Set 8 is 3.7.0's tick for tick (`python algorithm/live/same.py`: 108 runs, every value); sets 5 and 7 left the
+firmware to make room. Everything here is SIMULATED unless a line says FLOWN; the simulated world has a battery now (`LIVE_BATTERY=1`) and the motor's flown top.
+
+**FLOWN first: flight 12's true map of the breaking point** ([its log](firmware/history/FLIGHT-12-LOG.md#the-map-of-the-breaking-point)). The lean is counted
+from the balance point; "fell" is the lean planned and reached before the motor ran out.
+
+| Ladder | Whole | Broke | What ended it |
+|---|---|---|---|
+| The hard stop (from 0.77 to 0.80 m/s) | 12° told, 12.1° leant | 14° (12.4°, fell), 16° (14.2°, fell) | **the motor**: 7,000 of 7,200 for 1.0 to 1.3 s, then the body |
+| The slow stop | 17° told, **15.0° leant** | 20° (16.4°, fell); 14° and 23° were not flown (3.5° leant: the gentle minute) | **the motor**: 0.9 s at 7,000 |
+| The long lean (from 0.6 m/s) | 12° told, 11.3° leant | 14° (13.6°, fell), 16° (15.6°, fell) | **the motor**: 0.7 to 0.8 s at 7,000 |
+| The circle at speed (20 cm) | 8°, 10°, 11° told; 5.8°, 9.7°, 11.6° leant at 0.47 to 0.62 m/s | none | - |
+| The tightest circle | 15 cm: 377° round, 13.7° leant | 12 cm: 236° of 360° | the plan cut it: the reaction wheels were spent |
+| The catch on the spot | 3°, 4°, 5° told; 3.5°, 5.0°, 6.6° leant | 6° and 7° | **a rule**: a reaction wheel at 133 and 142 (the stop was 130) |
+
+Simulated before that flight, the hard stop held 14 to 18° and the long lean 16°; flown, both held 12°. **The simulation's motor was a quarter too fast at its
+top** (64 and 75 counts a tick at 6,000 and 7,000; flown: 51 to 53.5 and 55 to 59, 0.73 to 0.79 m/s), and the top is where a lean ends: to come back from a
+lean the wheel must run ahead of the body, and there is only the speed that is left. From 0.6 m/s one way to 0.79 the other there is enough for 12° and not
+for 14°; from 0.25 m/s for 15° and not for 17°. **No ladder was ended by the body alone**: three by the motor, one by the reaction wheels' purse, one by a rule.
+
+**What 3.8.0 does about each:**
+
+- **The lean by the speed that is left** (CT-54 (c)). The plan counts with the top the wheel really has: the least of what the law's own measure of the
+  drive promises, 2.64 counts a tick for each volt under load, and what the wheel has shown at the command's end. The deepest lean it plans is what that top
+  leaves above the speed it rolls at: deep where it is slow, less where it is fast. The command has 7,000 while the plan leans (6,000 otherwise), 7,200 in a
+  limit run. With the landing told as flight 13 tells it: told 14° from 0.25 m/s the middle robot leans 13.5° (25 of 32 count), told 18° 15.5° (15 count);
+  from 0.5 m/s 15.5° of 16° and 17.0° of 20°. From standing 7 to 8° whatever is told: the wheel has nothing to brake.
+- **The gentle minute goes** (CT-51 (g)): a strike of the guard is forgiven after 4 s, and a start's first 2 s count for nothing. On flight 12 the minute
+  held 24 % of the flight at 0.17 m/s.
+- **The lean sideways as one law** (CT-65). A circle leans by v² / (g r). In a limit run's arc the lean told is what the circle makes: the radius told is the
+  widest, and while the speed is short of that lean the circle is tighter and the plan gets faster until its own radius leans so: the curve, the speed and
+  A − B answer the same lean. Told 12°: 12.3° to the left (26 of 32 count) and 12.0° to the right (19 of 32), where set 8 leant 7.5° and 6.7°. Turn orders in
+  a drive wait, so a slalom's four turns are one path: its heading at the end is within 3.4° for 9 robots in 10 (one by one: 11.7°).
+- **The periodic round** (CT-66; `python algorithm/spins.py`). A degree of a circle at speed costs the reaction wheels 0.18 to 0.27 units of A + B (a third
+  more to the right) and the purse is 168 either way: **on end, without a straight, physics allows 3 to 4 rounds** (2 to 3 to the right), and no firmware can
+  make it more. But the tyre's camber pulls 8.6 units a second while the wheel rolls straight, as much at a crawl as at speed: a round is paid for by two
+  straights of 5 s at 0.08 m/s, 40 cm each. Set 9 flies an arc of two rounds or more so, half rounds at speed and a straight after each: ten rounds to the
+  left in 24 of 48 robots (set 8: 1), each round beginning with A + B where the first began. To the right nothing pays: half a round. What would change the
+  number on end: reaction wheels with half as much inertia again (5.4 rounds for 3.6), a harder or narrower tyre (its loss in turning is nearly all the
+  cost); a weight on the right makes the straights 3 s.
+- **The reaction wheels' stop in a limit run** is 150 at once and 135 for half a second (130 and 120): the catch's rungs of 6° and 7° were ended by the rule.
+
+**The fence** (CT-64) is not the algorithm's but stands before all of it: on flight 12 the robot counted itself 68 cm to the right, where the landing ends at
+65, drove on and went down the stairs. Told the landing's four sides, the firmware asks in every tick where the wheel would stand if it braked now, with what
+it does not know counted in (5 cm; the heading, 4° as set down and more with time and with every degree turned; 8 cm after a hit, 5 after a fall), ends what
+is under way before that point is outside, stands and comes home. An arc that goes round is judged as the circle it is. It needs no link and holds in a limit
+run. 18 ways to leave the landing, 32 robots each on two floors, sets 8 and 9: none outside.
+
+**Known fails, written down** (`python scripts/verify_algorithm.py --part 2` and `3`):
+
+- **Set down askew by 8° the robot is outside in about half the runs**, by up to 17 cm (by 4°: 2 of 32 at most, by 2.4 cm): the fence counts on 4°.
+- **Ten circles on end do not fit the owner's landing**: the rounds' track is 1.4 m long, the doubt of the heading grows by 0.45 % of all that was turned,
+  and the fence ends the figure after 1.6 rounds in every simulated robot. Flight 13 flies it and writes down which stop ended it.
+- **Standing** (FLOWN, flight 12): a reaction wheel was above 50 for 9.7 % of the standing time (the goal: 2 %), and A − B swayed for 12.7 %. Traced to the
+  wind-up inside a turn and the belt's stick-slip; nothing in 3.8.0 mends it. 20 kHz stood rougher because a small command moves the motor less there (the
+  current has not risen when the period ends): 3.8.0 counts a small command half as much again at 20 kHz, in the hardware layer.
+- A third of the robots fall in the deepest rungs (told 18 to 20° front to back, 14° sideways to the right): that is what a limit run is for.
 
 ### The catch map
 
