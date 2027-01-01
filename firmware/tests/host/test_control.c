@@ -880,7 +880,7 @@ static void f28_limit_run_ends(void)
 static void f20_sets_lab_arc_sprint(void)
 {
     upright(); settings_init(); control_init();
-    CHECK_EQ(control_hold(), 8);                 /* 3.7.0: set 8, the lean (3.6.0: set 7; 3.4.0 and 3.5.0: set 5; until 3.3.0: set 1) */
+    CHECK_EQ(control_hold(), 9);                 /* 3.8.0: set 9 (3.7.0: set 8, the lean; (3.6.0: set 7; 3.4.0 and 3.5.0: set 5; until 3.3.0: set 1)) */
     CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());
     fresh();
     CHECK_EQ(control_hold(), 1);

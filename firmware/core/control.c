@@ -720,6 +720,9 @@ static struct {
     int8_t pulls;                  /* ... and that sign */
     uint8_t alg_trips;             /* ... how often in this run: after ALG_TRIPS the old law keeps it */
     uint16_t trip_ticks;           /* 3.4.0, set 5: ticks since the last of them */
+    uint16_t free_ticks;           /* 3.8.0, set 9: ticks since the hands let this run go (FRESH at most) */
+    uint8_t strikes;               /* 3.8.0, set 9: strikes of the guard that counted, less one for each RIDE_FORGIVES without */
+    bool doubted;                  /* ... and that one of them came in the proof of long standing: nothing is bold until that proof is whole */
     uint8_t full;                  /* ... and ticks the drive's command has been at its end */
 #ifdef ALG_TWO_LAWS
     uint8_t law_calm;              /* (PC only) set 8: ticks it has stood calm with no drive planned */
@@ -2472,7 +2475,7 @@ uint8_t hold_now;
 #define HUM_BELOW         3.0f        /* counts a tick of the motor */
 #define HOLD_EASES        10.0f       /* a second: so fast the hold on the place changes (5 to 1 in 0.4 s) */
 #ifndef HOLD_FIRST
-#define HOLD_FIRST        8u          /* the set after switch-on, and until the lab or the app chooses another (3.4.0, the owner: "a set of its own, on after switch-on"; until 3.3.0: 1).
+#define HOLD_FIRST        9u          /* (3.8.0, F29: set 9, the owner: "New behaviour is set 9"; `67 01 08` is 3.7.0's robot again without a write.) The set after switch-on, and until the lab or the app chooses another (3.4.0, the owner: "a set of its own, on after switch-on"; until 3.3.0: 1).
                                          3.5.0 (F26; the owner: "set 6 is on after switch-on only if it beats set 5; otherwise ship it as a choice and say so"): it stays 5. Simulated, set 6
                                          beats it in the arcs, the slalom and the curves, and falls more often in the fast eight on one of the two judges (5 of 48 for 1).
                                          3.6.0 (F27; the owner: "set 7 is on after switch-on if it beats set 5 by the numbers"): it is 7. Simulated with flight 10's numbers, 48 robots
@@ -2537,7 +2540,32 @@ static uint8_t alg_trips_most(void) { return set_rides() ? ANS_TRIPS : ALG_TRIPS
 /* 3.3.0: a robot that swings under the algorithm while it stands, long after its last move, is not the robot the algorithm was computed for: the old law keeps it at once.
    One that swung in a hard start or a hard stop is given back to it (F24: the quick drive did that in every second drive, the model before F23 while it stood). */
 static bool proves8; /* set 8 stands under the closer guard in this tick */
-static uint8_t trip_counts(void) { return set_rides() && c.quiet_ticks >= QUIET_LONG && (!set_eight() || c.proven < PROVES) ? ANS_TRIPS : 1u; } /* (3.7.0, set 8: only while it proves itself) */
+/* 3.8.0 (F29), set 9. The owner: "THE GENTLE MINUTE goes: a strike is forgiven after a few seconds, a start's first 2 seconds count for nothing." FLOWN, flight 12: all
+   five strikes came within 2.4 s of a start, out of the hands, where a robot stands "long" from its first half second on and a strike counts three: the old law then
+   had it for a minute, and every drive in that minute was gentle (0 of 8 legs reached 0.5 m/s, 32 of 40 otherwise; 73 % of flight 11's time). Under set 9:
+   - for FRESH ticks after the hands let go a strike gives the robot to the old law for ALG_BACK, as ever, and counts nothing;
+   - a strike in the proof of long standing (PROVES) may be the sign of a robot the algorithm does not hold: the proof begins anew, and no drive is bold until it
+     is whole, 1.5 s of long standing under the algorithm without a strike: 4.5 s after the hands let go at the latest for a robot that swung out of them
+     (simulated: the one robot in 48 that rocks under the algorithm, which set 8 finds in the start's first 1.5 s and keeps gentle for good, sprinted under a
+     set 9 without this and fell); later than FRESH such a strike counts three as ever;
+   - what a strike counted is forgiven, all of it, FORGIVES_S seconds after the last one (the dial DIAL_FORGIVES; under set 8 that dial is the minute);
+   - a robot the algorithm does not hold is still kept from it: from the fourth strike that counted (STRIKES_FEW; one is taken off for each minute without a strike)
+     forgiving takes the minute again. */
+#define FRESH             400u        /* ticks: 2 s */
+#define FORGIVES_S        4u          /* s */
+#define STRIKES_FEW       3u
+static bool fresh9(void) { return set_nine() && c.free_ticks < FRESH; }
+static uint16_t forgives(void) { return dial[DIAL_FORGIVES] != 0u ? (uint16_t)(200u * dial[DIAL_FORGIVES]) : set_nine() && c.strikes <= STRIKES_FEW ? 200u * FORGIVES_S : RIDE_FORGIVES; }
+static uint8_t trip_counts(void) { return fresh9() ? 0u : set_rides() && c.quiet_ticks >= QUIET_LONG && (!set_eight() || c.proven < PROVES) ? ANS_TRIPS : 1u; } /* (3.7.0, set 8: only while it proves itself) */
+/* the guard struck: the old law has the robot for ALG_BACK (both strike sites; 3.8.0: one function, for room) */
+static __attribute__((noinline)) void alg_struck(bool proving)
+{
+    const uint8_t counts = trip_counts();
+    c.alg_bad = ALG_BACK; c.alg_failed = true; c.alg_trips = (uint8_t)(c.alg_trips + counts);
+    if (counts != 0u && c.strikes < 250u) { c.strikes++; }
+    if (set_nine() && proving) { c.proven = 0u; c.doubted = true; }
+    c.note = NOTE_ALG; c.note_a = 10.0f * (set_eight() && !proving ? alg_stray(0) : alg_shake(0)); c.note_b = 10.0f * (set_eight() && !proving ? alg_stray(1) : alg_shake(1));
+}
 bool control_alg_locked(void) { return c.alg_trips >= alg_trips_most(); } /* ... so often in this run that it keeps it */
 
 bool control_hold_choose(uint8_t set)
@@ -2595,9 +2623,17 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
        again (after ALG_BACK, a second), and each RIDE_FORGIVES without a swing takes one swing off the run's count: three within that time still give it to the old law, for
        that long. (Under set 4 one swing in a drive's push made every later leg of the run gentle: simulated, one leg in twelve then ended 36 to 58 cm long.) */
     if (set_rides()) {
-        c.bold = taut && c.alg_bad == 0u && !control_alg_locked();
+        c.bold = taut && c.alg_bad == 0u && !control_alg_locked() && (!c.doubted || c.proven >= PROVES);
+        if (set_nine()) { /* 3.8.0: see fresh9() */
+            if (c.alg_bad != 0u || !v->running || (c.alg_trips == 0u && c.strikes == 0u)) { c.trip_ticks = 0u; }
+            else {
+                c.trip_ticks++;
+                if (c.alg_trips != 0u && c.trip_ticks >= forgives()) { c.alg_trips = 0u; }
+                if (c.trip_ticks >= RIDE_FORGIVES) { c.trip_ticks = 0u; c.strikes--; c.alg_trips = 0u; }
+            }
+        } else
         if (c.alg_trips == 0u || c.alg_bad != 0u || !v->running) { c.trip_ticks = 0u; }
-        else if (++c.trip_ticks >= RIDE_FORGIVES) { c.trip_ticks = 0u; c.alg_trips = (uint8_t)(c.alg_trips - 1u); }
+        else if (++c.trip_ticks >= forgives()) { c.trip_ticks = 0u; c.alg_trips = (uint8_t)(c.alg_trips - 1u); }
     }
     follow_belt(v->drive, slack);
     /* 3.1.0: the hold of this tick. A drive has 3.0.0's hold on its speed, as flown (no second of flight 7's 376 in a drive shook). */
@@ -2865,6 +2901,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         const float pitch = v->att->pitch_deg - zero_pitch_target();
         const bool may = v->running && in->sup->held_stage == SF_STAGE_FREE && !c.bumped && c.touch == 0u && !c.rock_on && taut;
         if (c.alg_bad > 0u) { c.alg_bad--; }
+        c.free_ticks = !v->running || in->sup->held_stage != SF_STAGE_FREE ? 0u : c.free_ticks < FRESH ? (uint16_t)(c.free_ticks + 1u) : c.free_ticks;
         c.quiet_ticks = (c.speed != 0.0f && !c.stepping) || (control_turning() && !turn_own()) ? 0u : c.quiet_ticks < 10000u ? (uint16_t)(c.quiet_ticks + 1u) : c.quiet_ticks;
         bool on = set_rides() && may && c.alg_bad == 0u && c.alg_trips < alg_trips_most();
         if (on && !c.alg_pitch) { alg_pitch_from(pitch, c.pitch_trim + c.hold_pitch); }
@@ -2891,7 +2928,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
                of 48 whose motor is 14 % weaker and 16 % slower under a body that falls 15 % faster rocks by 2.5 deg under the algorithm while it stands; without this
                proof it rode so, and fell in its first hard start, under either law.) After that, a catch once the wheel stuck is no fault either. */
             const uint8_t shakes = alg_shakes(v->att->pitch_rate, v->roll_rate, ALG_SHAKE_MOST, c.alg_leans > 0u ? ALG_SWAY_ARC : ALG_SWAY_MOST);
-            c.alg_shook = alg_strays(STRAY_MOST, STRAY_SIDE, STRAYS);
+            c.alg_shook = alg_strays(STRAY_MOST, STRAY_SIDE, dial[DIAL_STRAYS] != 0u ? dial[DIAL_STRAYS] : STRAYS);
             proving = c.quiet_ticks >= QUIET_LONG && c.proven < PROVES;
             if (proving) { c.alg_shook |= shakes; }
             if (on && proving) { c.proven++; }
@@ -2906,8 +2943,8 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
             } /* (sideways: judged in the next tick, where A - B is commanded) */
         }
         if (on && c.alg_pitch && ((c.alg_shook & 1u) != 0u || ((!set_rides() || proving) && fabsf(pitch - alg_pitch_zero()) > ALG_LEAN_MOST))) {
-            on = false; c.alg_bad = ALG_BACK; c.alg_failed = true; c.alg_trips = (uint8_t)(c.alg_trips + trip_counts());
-            c.note = NOTE_ALG; c.note_a = 10.0f * (set_eight() && !proving ? alg_stray(0) : alg_shake(0)); c.note_b = 10.0f * (set_eight() && !proving ? alg_stray(1) : alg_shake(1));
+            on = false;
+            alg_struck(proving);
         }
         if (on) {
             c.drive = asks;
@@ -3114,8 +3151,8 @@ void control_step(const control_in_t *in, control_out_t *out)
             if (on && !c.alg_roll) { alg_roll_from(roll, c.trim + c.hold); }
             const float asks = alg_roll(roll, v.roll_rate, v.opposed_calm, lean_ref, c.apart, set_rides() ? CATCH_ACC_MAX : OPPOSED_ACC_MAX); /* 3.3.0: near the edge all the motors have is what counts (algorithm/live/edge.py) */
             if (on && c.alg_roll && ((c.alg_shook & 2u) != 0u || (!set_rides() && fabsf(roll - alg_roll_zero() - lean_ref) > ALG_LEAN_MOST))) { /* it sways, or leans too far: the old law has it back */
-                on = false; c.alg_bad = ALG_BACK; c.alg_failed = true; c.alg_trips = (uint8_t)(c.alg_trips + trip_counts());
-                c.note = NOTE_ALG; c.note_a = 10.0f * (set_eight() && !proves8 ? alg_stray(0) : alg_shake(0)); c.note_b = 10.0f * (set_eight() && !proves8 ? alg_stray(1) : alg_shake(1));
+                on = false;
+                alg_struck(proves8);
             }
             if (on) { opposed_acc = asks; }
             c.alg_roll = on;

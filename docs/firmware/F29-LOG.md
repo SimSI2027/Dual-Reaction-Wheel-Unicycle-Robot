@@ -75,3 +75,36 @@ fell or stopped on the way (5 of 96 in the limit run at 20°, 1 elsewhere), none
 to either side at the start of a run, 31 cm after two minutes and 12 cm from six minutes on or after ten spins; 1 m ahead 48, 43 and 34 cm; the far end is
 3.0 m ahead throughout. A run that is stood up again begins with 4° again. Flight 13's figures are sized to that: what turns much or needs width is flown
 early in a run and near home. 444 bytes of the program would come back without the doubt; the whole fence with the dials' frame is 1,700.
+
+## 2. The gentle minute goes (set 9, CT-51 (g))
+
+The owner: "THE GENTLE MINUTE goes: a strike is forgiven after a few seconds, a start's first 2 seconds count for nothing." FLOWN, flight 12: the guard struck
+within 2.4 s of 4 of 11 starts, and for a minute after a strike 0 of 8 legs reached 0.5 m/s (32 of 40 otherwise).
+
+**Why a start's strike cost a minute.** A robot stands "long" from half a second after its start, and for its first 1.5 s of long standing the closer guard
+judges it (the proof that the algorithm holds this robot at all). A strike there counts three, three is the lock, and a lock was forgiven one count a minute.
+So one swing out of the hands locked the robot to the old law for a minute, and left it two counts for two minutes more.
+
+**Set 9:**
+
+- **For 2 s after the hands let go a strike counts nothing.** The old law has the robot for a second, as ever.
+- **What a strike counted is forgiven, all of it, 4 s after the last one** (the dial 0: 2 to 60 s; under set 8 that dial is the minute itself).
+- **A robot the algorithm does not hold is still found.** A strike in the proof of long standing begins the proof anew, and no drive is bold until the proof
+  is whole: 1.5 s of long standing under the algorithm without a strike, 4.5 s after the hands let go at the latest for a robot that swung out of them (a
+  pattern's run begins with five seconds of standing). From the fourth strike that counted, forgiving takes the minute again; one is taken off for each minute
+  without a strike.
+
+**SIMULATED** (`python algorithm/live/gentle.py 96`: each robot shoved to and fro 0.3 s after its start, or 6 s after it, or not at all; then three sprints of
+1.46 m out and back; two judges):
+
+| The robots set 8's guard struck, their legs that reach 0.5 m/s | Set 8 | Set 9 |
+|---|---|---|
+| shaken at the start (16 and 13 of 96 struck) | **0 of 174**, 0.28 m/s, lean 3° | **145 of 160**, 0.66 m/s, lean 10° |
+| shaken 6 s after the start (9 and 6) | 0 of 90, 0.19 m/s | 46 of 75, 0.55 m/s |
+| not shaken, all robots | 1,011 of 1,139 | 1,011 of 1,140 |
+| **Fell or stopped**, of 576 flights | 7 | 12 |
+
+**The price is in the last row.** The five more are three robots (of 96: the weakest motors under the fastest bodies) that fall in a sprint under either set
+and that set 8's minute kept from sprinting at all. In `lean.py` (48 robots, the leg, the hard stop, the long lean, standing) sets 8 and 9 do not differ: no
+fall, the guard took the robot back 5 times each. A first version that let a robot sprint before its proof was whole lost the one robot in 48 that rocks
+under the algorithm; hence the third point.
