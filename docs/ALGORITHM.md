@@ -838,6 +838,11 @@ about 250 and the wheels have 160 each way, so only a figure whose two circles c
 and the circles' own scatter are larger than what the tail can mend within the 60 cm the fence has to the side. Flown at 0.4 m/s the owner counted 0.20 and
 0.28 a degree: if the floor is that cheap the figure flies on, and flight 14 measures it.
 
+**Known fails, written down** (`python scripts/verify_algorithm.py --part 4`): the eight does not fly 20 laps on end in 9 of 10 robots (none to two, four at
+most); the fence still speaks without need in a twelve minute run (under one time a run). **And a price of silk**, measured on the linked program on an
+emulated chip (`firmware/tests/target/test_rules.py`): lifted, with a drive that can just not reach SF-5's speed, the motors go off after 0.9 to 3.6 s where
+set 9 needs 0.9 to 2.6 (a wheel that no longer drives back to its mark runs in vain less hard); with a whole drive after 0.1 to 2.5 s under either set.
+
 ### The catch map
 
 **The question** (the owner, F28): from which lean and tipping rate, at which speed, can *any* law still catch the robot, and how much of that does set 8 reach?
