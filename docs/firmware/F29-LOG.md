@@ -282,3 +282,43 @@ circle last; a softer one only weakens the pull.
 
 **Room and time.** 110,524 B of 112,128. The tick in which an arc is ordered at speed takes 2.91 ms under set 9 (2.87 under set 8): the limit of
 `budget.py` and of 05-timing is 3.1 ms now, 62 % of the tick, decided here; SF-9 stops at 4.0 ms as before. Sets 0, 1 and 8 are 3.7.0's tick for tick.
+
+## 6. Quiet while it stands, and 20 kHz (HW-5)
+
+**The measure** (`LIVE_BATTERY=1 python algorithm/live/quiet.py`): the rows of the fast data, flown or simulated alike. "Standing" is every second in which the
+drive wheel rolls at 2 counts a tick or less and the body turns slower than 12 °/s. Flown, flight 12, all eleven files: 112 s of standing, **a wheel above 50
+for 9.7 % of it, A − B more than 15 from its own mean over 6 s for 12.7 %** (the owner's 13 %). Simulated, thirteen moves with standing after each, 24 robots
+a world: 15 to 19 % and 1 to 2 %, under set 8 and set 9 alike.
+
+**Where the wheels' time above 50 comes from** (the flown episodes, one by one; `quiet.py` and the black boxes agree):
+
+| What | Flown | Why |
+|---|---|---|
+| After a turn | 10 of 13 episodes: wheels at 60 to 84, let down at 25 to 47 units/s of A + B, 0.4 to 2.4 s each | a half turn at 133 °/s costs 120 units and a full one 290 from top to bottom: the tyre takes 67 to 74 units a second whatever the rate, so **a slow turn is a dear turn** |
+| Before a full turn | wheels wound up from 38 and 50 to 71 and 74 while it stood | the wind-up for the turn to come: 4.5 s of standing with A + B up to 168 (simulated) |
+| The let-down itself | at a tenth of its speed whenever the drive wheel rolls faster than 2.4 counts a tick | a rolling tyre holds no twist (it is gone in 40 ms at 4 cm/s): let down then, the wheels turn the body, 15 °/s at full speed. The law is right to wait; the drive wheel is what does not stand |
+
+**The drive wheel does not stand: it creeps against its belt.** Flown, file 00, standing: the command sits at +1,000 for three seconds while the wheel creeps
+back at 3 counts a tick (4 cm/s), then at −900 while it creeps forward, and so on, every 6 to 12 s. That is stick and slip: the belt with its tension wheel
+lets go only at 500 to 670 (10 kHz) or 900 to 1,000 (20 kHz). It is what "jagged standing" was, it is why the let-down waits, and it is one source of the
+slow sway: A − B swings by 6 units every 2.8 s with the roll (0.14° either way) on top of a drift that follows the creeping. **Not mended in 3.8.0**: a law
+for the belt's friction would be new behaviour for every second of standing, and the model has no such belt; flight 13 measures it (run D, standing for 40 s
+at each rate, and the same after the mend below).
+
+**Tried and not kept.** The let-down at half its speed at least while a wheel is near 50 (set 9): no gain in the measure (15.6 to 18 % either way), and it
+turns the body. Turning law 3 (260 °/s) does what no let-down can: a full turn costs 175 units from top to bottom for 290, takes 7 s with its wind-up and
+let-down for 11, and no wheel stands above 50. **So flight 13's turns of 180° and more are flown under turning law 3**, and its rung "spins on the spot at
+growing rate" measures the cost by rate; the firmware is unchanged here. **The goal of 2 % is not reached**: what is left needs the wind-up inside the turn and a drive that
+stands, both for F30.
+
+**20 kHz: why it stood rougher, and the mend.** One input of the drive's bridge is pulsed and the other is low (HW-5), so between two pulses the current
+dies away. At a small command it does not flow on from pulse to pulse, and the same share of the voltage then makes less current the shorter the period
+is: at 20 kHz about half as much again is needed for the same push near zero. Flown, all in file 00: the belt let go at 900 to 1,000 for 500 to 670, 0.27 m/s
+took 2,112 for 1,920 (190 more: at speed the current flows on, and the difference is small), the robot "believed its drive at 0.6 to 0.9 of its strength",
+and standing the command's spread was 804 for 517. A dead zone half as wide again is a law half as weak around zero. **3.8.0**: at 20 kHz the hardware
+layer counts a command half as much again up to 512 and adds less and less beyond it (190 at 1,920), nothing from 6,000 on, so that the approved 7,000 and
+7,200 are exactly those; at 10 kHz (`6B 00 0A`) nothing changes, and the law, the black box and the stops see the command as before. 44 bytes. It is
+proved on the host only (`test_hal`); the simulated robot has no bridge. Flight 13's run D stands and drives at 20, 10, 10 and 20 kHz and says whether 20
+now stands as 10 does; if not, `6B 00 0A` is the way back in mid-flight.
+
+**Room.** 110,612 B of 112,128.

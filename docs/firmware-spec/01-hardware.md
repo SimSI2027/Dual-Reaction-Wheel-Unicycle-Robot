@@ -72,7 +72,7 @@ s4-01 and s4-07 of the data pack, flywheel A lost about 45 units a second and B 
 
 A brushed gear motor with a 13-line Hall encoder, driven by a BTS7960-type half-bridge pair.
 
-- **HW-5** The drive command is a signed number, −6000 to +6000 (of 7199) *(3.6.0, 3.7.0: up to ±7000 where the owner approved it, to catch a fall (CT-54) and in a
+- **HW-5** The drive command is a signed number, −6000 to +6000 (of 7199) *(3.6.0, 3.7.0: up to ±7000 where the owner approved it, to catch a fall (CT-54) and in a *(3.8.0, F29: at 20 kHz the hardware layer counts a command half as much again up to 512 and adds less and less beyond it, 190 at 1,920 and nothing from 6,000 on: between two pulses the current dies away, and at a small command the same share of the voltage makes less of it the shorter the period is (flown, flight 12: the belt let go at 900 to 1,000 for 500 to 670 at 10 kHz). At 10 kHz nothing is added; the law, the stops and the black box see the command itself.)*
   limit run (CT-60); the driver passes ±7000, and until 3.6.0 it cut every command at ±6000, so that on the chip 3.6.0's catch never had more: found in F28)*. *(3.7.0:
   the bridge is switched at 20 kHz, 10 kHz until 3.6.0 and by command `6B`, PR-35; a command is the same share of the voltage at either rate.)* Positive must make the drive encoder count **down** (backward),
   as `pwm_c` against `drive` in the recordings *(corrected on the owner's decision Q21, 2026-12-15: this said up)*.

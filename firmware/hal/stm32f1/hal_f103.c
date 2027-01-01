@@ -165,6 +165,20 @@ static uint32_t duty(int32_t command, int32_t limit, uint32_t period, uint32_t f
     return period == full ? size : size * period / full; /* HW-1: the same share of the voltage at any clock */
 }
 
+/* 3.8.0 (F29, HW-5): at 20 kHz a small command moves the drive less than at 10. FLOWN, flight 12, file 00: standing, the wheel crept against its belt with
+   900 to 1,000 at 20 kHz and with 500 to 670 at 10; at 0.27 m/s it took 2,112 for 1,920; and it stood rougher. One input is pulsed and the other is low (HW-5),
+   so the current dies away between two pulses: at a small command it does not flow on, and the same share of the voltage then makes less of it the shorter the
+   period is. So at 20 kHz a command counts half as much again up to DRIVE_KNEE; beyond it the addition shrinks evenly to nothing at DRIVE_WHOLE, the law's own
+   bound (190 at 1,920, as flown), so that what the owner approved beyond it (7,000, a limit run's 7,200) is exactly that. At 10 kHz it is as it was. */
+#define DRIVE_KNEE        512
+#define DRIVE_WHOLE       6000
+static int32_t at_20(int32_t command)
+{
+    const int32_t size = command < 0 ? -command : command;
+    const int32_t more = size < DRIVE_KNEE ? size / 2 : size < DRIVE_WHOLE ? (DRIVE_KNEE / 2) * (DRIVE_WHOLE - size) / (DRIVE_WHOLE - DRIVE_KNEE) : 0;
+    return command < 0 ? command - more : command + more;
+}
+
 void hal_write_motors(const sup_motor_out_t *m)
 {
     /* Both levels are open points (O3): until they are measured there is no "on" at all. */
@@ -189,7 +203,7 @@ void hal_write_motors(const sup_motor_out_t *m)
         wr32(TIM_ARR(TIM8_BASE), drive_period - 1u);
     }
     /* The command's sign is the data pack's: positive = the encoder counts down; one input at a time (HW-5). */
-    const uint32_t drive = duty(m->drive, BOARD_DRIVE_CMD_MAX, drive_period, BOARD_DRIVE_PWM_PERIOD);
+    const uint32_t drive = duty(drive_fast ? at_20(m->drive) : m->drive, BOARD_DRIVE_CMD_MAX, drive_period, BOARD_DRIVE_PWM_PERIOD);
     const uint32_t forward = m->drive < 0 ? drive : 0u, backward = m->drive > 0 ? drive : 0u;
     const uint32_t fwd_ch = BOARD_DRIVE_FWD_IS_CH1 ? 1u : 2u, rev_ch = 3u - fwd_ch;
     if (forward == 0u) { wr32(TIM_CCR(TIM8_BASE, fwd_ch), 0); wr32(TIM_CCR(TIM8_BASE, rev_ch), backward); }

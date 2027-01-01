@@ -221,8 +221,17 @@ static void motors(void)
     whole_start(&found);
     sup_motor_out_t m = {1000, 2000, 3000, true, true};
     drive(&m);
-    /* 3.7.0: at 20 kHz the drive's period is 3,600 counts: the same share of the voltage is half the count */
-    CHECK(now_in(TIM_ARR(TIM8_BASE)) == 3599 && now_in(TIM_CCR(TIM8_BASE, 1)) == 0 && now_in(TIM_CCR(TIM8_BASE, 2)) == 1500);
+    /* 3.7.0: at 20 kHz the drive's period is 3,600 counts: the same share of the voltage is half the count.
+       3.8.0 (HW-5): and there a command counts half as much again up to 512, and beyond it less and less more, nothing from 6,000 on: 3,000 is 3,139, of
+       3,600 counts 1,569 */
+    CHECK(now_in(TIM_ARR(TIM8_BASE)) == 3599 && now_in(TIM_CCR(TIM8_BASE, 1)) == 0 && now_in(TIM_CCR(TIM8_BASE, 2)) == 1569);
+    m.drive = -400; /* ... a small one, the other way: 600, of 3,600 counts 300 */
+    drive(&m);
+    CHECK(now_in(TIM_CCR(TIM8_BASE, 1)) == 300 && now_in(TIM_CCR(TIM8_BASE, 2)) == 0);
+    m.drive = 7200; /* ... and never more than all of it */
+    drive(&m);
+    CHECK(now_in(TIM_CCR(TIM8_BASE, 1)) == 0 && now_in(TIM_CCR(TIM8_BASE, 2)) == 3600);
+    m.drive = 3000;
     m.drive_fast = false; /* command 6B with 10: the period and the count follow in the same call, the share stays */
     drive(&m);
     CHECK(now_in(TIM_ARR(TIM8_BASE)) == 7199);
