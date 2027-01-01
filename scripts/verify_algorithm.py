@@ -438,6 +438,11 @@ def silk_and_the_eight(full: bool) -> None:
           not any(r["fell"] for r in figures) and max(r["over"] for r in figures) <= 0.0,
           f"{len(figures)} robots, circles of 15 cm: laps {laps[0]} to {laps[-1]}, the middle {laps[len(laps) // 2]}; nearest to an edge {-max(r['over'] for r in figures):.0f} cm inside; "
           f"ended by itself {sum(r['ended'] == 'ended by itself' for r in figures)}, the fence {sum(r['ended'] == 'the fence' for r in figures)}")
+    own = sum(r["ended"] == "ended by itself" for r in figures)
+    check("SIMULATED, the endless eight tells its laps and ends itself: the middle robot flies a lap or more, and 3 in 8 or more end the figure by themselves, upright at the crossing",
+          laps[len(laps) // 2] >= 1 and 8 * own >= 3 * len(figures),
+          f"{len(figures)} robots: the middle one {laps[len(laps) // 2]} laps (the robot's own count, note 36); ended by itself {own}, its wheels spent "
+          f"{sum(r['ended'] == 'its wheels spent' for r in figures)}, the fence {sum(r['ended'] == 'the fence' for r in figures)}. Three fresh sets of 16: 14, 10 and 12 by themselves")
     check("SIMULATED, the owner's goal: 20 laps of the endless eight on end in 9 of 10 robots", laps[len(laps) // 10] >= 20,
           f"laps {laps[0]} to {laps[-1]}: at 0.33 m/s a degree of circle costs 0.7 units of A + B in the model, a circle more than the wheels have, and the tyre's pull winds 18 a lap. "
           "Flown at 0.4 m/s a degree cost 0.20 and 0.28: flight 14 measures it. docs/ALGORITHM.md, 3.9.0, 4", known=True)
