@@ -257,6 +257,12 @@ static bool ride_knows(void); /* set 5, once it has learned its own lean (ride_l
 #endif
 #ifndef LEAN_ARC_ROOM
 #define LEAN_ARC_ROOM     1.0f        /* deg below the limit of the lean from which on it gets no faster */
+#ifndef ROUND_CRAWL
+#define ROUND_CRAWL       6.0f        /* counts a tick, 0.08 m/s: a round's straight (3.8.0, set 9) */
+#endif
+#ifndef ROUND_BRAKES
+#define ROUND_BRAKES      12.0f       /* counts a tick per s: into the crawl and out of it (with 24 the same falls and 15 cm less of a track) */
+#endif
 #endif
 #ifndef LEAN_ARC_TOP
 #define LEAN_ARC_TOP      46.0f       /* counts a tick: 0.61 m/s (the reserve below SF-5 bounds it before: 42) */
@@ -264,6 +270,8 @@ static bool ride_knows(void); /* set 5, once it has learned its own lean (ride_l
 #ifndef LEAN_ARC_LEAST
 #define LEAN_ARC_LEAST    22.0f       /* counts a tick: 0.29 m/s */
 #endif
+static float arc_fast;                /* 3.8.0, set 9: counts a tick the round had before its straight */
+static bool  arc9;                    /* 3.8.0, set 9: an arc was under way in the tick before */
 static float arc8, arc_pays;          /* counts a tick: what an arc under set 8 may plan now; units/s2 of A + B its heading costs, eased (positive: the wheels pay for the turn) */
 static float drive_top(void)
 {
@@ -1422,7 +1430,9 @@ static void go_step(view_t *v)
     if (!go.on) { ride_arced = false; if (go_was > 0u) { go_was--; } return; }
     ride_arced = control_arcs() || (go.arced && !RIDE_AFTER_ARC);
     go_was = 300u;
-    if (!v->running || !v->joy.released || h.stage != HOME_NOT || ++go.ticks > GO_MOST) { go.on = false; return; } /* he drives, or it is called home */
+    /* (3.8.0, set 9: rounds with their straights at a crawl are not of the order's 30 s: ten of them take two to three minutes. Their end is the arc's own,
+       its wheels', any stop's and the pattern's.) */
+    if (!v->running || !v->joy.released || h.stage != HOME_NOT || (!(set_nine() && turn_arc_straight() != 0u) && ++go.ticks > GO_MOST)) { go.on = false; return; } /* he drives, or it is called home */
     v->busy = true;
     v->goes = GO_SIDES;
     if (c.bumped || go.stopped) { /* a wall, or its reaction wheels spent: its own joystick stays as it is until it stands, as the app's would */
@@ -2202,7 +2212,10 @@ static float other_goal(const view_t *v, float goal, float *up)
         if (set_rides()) {
             const float cruise = dial[DIAL_PLAN_CMD] != 0u ? 100.0f * (float)dial[DIAL_PLAN_CMD] : (float)DRIVE_CMD_MAX; /* (3.8.0: the dial; set 9: by the true top) */
             const float fast = fminf((float)SF5_HIGH, set_nine() ? top9(cruise) : DRIVE_SPEED_PER_PWM * c.strength * (cruise - ANS_FRICTION));
-            top = fminf(top, fmaxf(SPEED_TOP, fast - (!c.bold ? ANS_RESERVE_OLD : ride_knows() ? RIDE_RESERVE : ANS_RESERVE)));
+            /* (3.8.0, set 9: not in the arc of a limit run. A circle's lean is its speed, v2 / (g r), and there the room below the true top bounds it in the next
+               line. In every other run this reserve stays: without it a circle was planned at the room's edge, and the speed of a weak robot swung by 7 counts
+               a tick at 1.6 Hz, and the circle's rate with it, simulated.) */
+            if (!(limit_plans() && control_arcs() && c.bold && ride_knows())) { top = fminf(top, fmaxf(SPEED_TOP, fast - (!c.bold ? ANS_RESERVE_OLD : ride_knows() ? RIDE_RESERVE : ANS_RESERVE))); }
             if (set_seven() && c.bold) { top = fminf(top, fmaxf(SPEED_TOP, room_top())); } /* 3.6.0 (CT-54) */
             if (!(set_eight() && control_arcs())) { /* (3.7.0, set 8: not in an arc, where the speed is what spares the wheels) */
                 top = fminf(top, fmaxf(ANS_DEEP_LEAST, top - (set_rides() ? RIDE_DEEP_SLOWS : ANS_DEEP_SLOWS) * fmaxf(0.0f, fabsf(v->common) - (set_rides() ? RIDE_DEEP : ANS_DEEP))));
@@ -3183,6 +3196,7 @@ void control_step(const control_in_t *in, control_out_t *out)
         v.top = control_arcs() ? fminf(drive_top(), set_seven() ? LAW_ARC_TOP : ARC_TOP) : drive_top();
         v.lean = c.leans;
         v.lean_asked = c.arc_lean;
+        { const float told = 0.0174533f * (float)limit_run.roll; v.arc_tan = set_nine() ? told * (1.0f + 0.3333f * told * told) : 0.0f; }
         common_acc = turn_step(&v);
         if (set_seven()) { alg_round(v.att->heading_deg, v.att->turn_rate, v.common, v.running && v.drive_calm >= LAW_ROLLS); } /* 3.5.0: the observer round */
         zero_step(&v, v.running && v.joy.released && c.speed == 0.0f && !control_turning());
@@ -3194,12 +3208,24 @@ void control_step(const control_in_t *in, control_out_t *out)
             const float circle = 57.29578f * fw_atan2(ARC_LEAN * v.drive_calm * turn_arc_rate(), 1.0f);
             c.arc_lean = towards(c.arc_lean, clampf(circle, arc_lean_most()), ARC_LEANS * DT);
             const float arc_top = dialled(DIAL_ARC_TOP, LEAN_ARC_TOP), arc_up = dialled(DIAL_ARC_UP, LEAN_ARC_UP); /* (3.8.0: the dials) */
-            if (!turn_arc_goes()) { arc8 = fminf(arc_top, fmaxf(ARC_TOP, fabsf(v.drive_calm))); } /* it begins at the speed it rolls at: a plan that stepped down to 31 braked at 8 deg as the arc began */
+            /* 3.8.0, set 9: ... and so does an arc that goes round from its first tick, as every arc asked at speed does. Set 8 has what the arc before left there, or
+               LEAN_ARC_LEAST after switch-on: its plan stepped from 29 counts a tick to 22 as the circle began, and it braked into the curve (simulated). */
+            const uint8_t straight = set_nine() && turn_arc_straight() < 3u ? turn_arc_straight() : 0u;
+            if (straight != 0u) { /* 3.8.0, set 9 (CT-66): a round's straight, at a crawl while the pull pays, and fast again before the next half round */
+                if (arc_fast == 0.0f) { arc_fast = arc8; }
+                arc8 = towards(arc8, straight == 1u ? ROUND_CRAWL : arc_fast, ROUND_BRAKES * DT);
+            } else if (!turn_arc_goes() || (set_nine() && !arc9)) { arc8 = fminf(arc_top, fmaxf(ARC_TOP, fabsf(v.drive_calm))); } /* it begins at the speed it rolls at: a plan that stepped down to 31 braked at 8 deg as the arc began */
             else {
                 const float asks = limit_run.roll != 0u ? arc_up : clampf(LEAN_ARC_GAIN * arc_pays, arc_up);
-                const float gets = fabsf(circle) > arc_lean_most() ? -2.0f * arc_up : fabsf(circle) > arc_lean_most() - LEAN_ARC_ROOM ? fminf(asks, 0.0f) : asks;
+                float gets = fabsf(circle) > arc_lean_most() ? -2.0f * arc_up : fabsf(circle) > arc_lean_most() - LEAN_ARC_ROOM ? fminf(asks, 0.0f) : asks;
+                /* 3.8.0, set 9 (CT-65; the owner: "speeding up into the lean"): an arc that goes round tighter than it was told, for the lean that was told
+                   (control_turn.c), gets faster until its own radius leans so. (A speed that followed the body's lean as well, 4 counts a tick per s for each
+                   deg it leant further in than the curve held, gained nothing: simulated, the same circles, 0.03 m/s slower.) */
+                if (set_nine() && turn_arc_tight()) { gets = arc_up; }
                 arc8 = fminf(arc_top, fmaxf(LEAN_ARC_LEAST, arc8 + gets * DT));
             }
+            if (straight == 0u) { arc_fast = 0.0f; }
+            arc9 = true;
             c.curve_lean = clampf(c.curve_lean + ARC_FOLLOWS * DT * (ARC_FOLLOW * c.leans + (1.0f - ARC_FOLLOW) * c.arc_lean - c.curve_lean), arc_lean_most() + 2.0f);
         } else if (turn_curve_rate() != 0.0f) { /* a curve that is asked for by the stick: the rider's lean, by the rate the body does turn at and the rate that is planned */
             const float round = ARC_FELT * c.turns_calm + (1.0f - ARC_FELT) * turn_curve_rate();
@@ -3212,6 +3238,7 @@ void control_step(const control_in_t *in, control_out_t *out)
             c.arc_lean = 0.0f;
             c.curve_lean = towards(c.curve_lean, 0.0f, ARC_LEANS * DT);
         }
+        if (!control_arcs()) { arc9 = false; }
         float opposed_acc = balance_sideways(&v, in->sup->opposed_bounded ? (float)in->sup->opposed_bound : 0.0f, in->sup->held_stage);
         { /* 3.2.0 (F23): the algorithm, sideways; as front to back (below), and the old law has the catch out of the hand */
             /* 3.7.0, a limit run's tip on the spot (69 03 VV): the law is asked for a lean that nothing holds, for a quarter of a second, and then to stand again */

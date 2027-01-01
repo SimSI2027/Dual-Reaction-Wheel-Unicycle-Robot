@@ -43,6 +43,7 @@ typedef struct {
     float top;              /* 3.1.0: counts a tick: the top speed of the driving law that is chosen */
     float lean, lean_asked; /* 3.1.0: deg it leans sideways from where it balances, and the lean the law asks for (into a curve) */
     bool  arcs_may;         /* 3.1.0: a drive by distance rolls forward fast enough for a turn to be made as an arc (control_turn.c) */
+    float arc_tan;          /* 3.8.0, set 9, a limit run: the tangent of the lean into an arc that was told (69 02 VV); 0: none */
     bool  arc_late;         /* ... and an arc that still waits for its speed has used up the drive's way: it goes round now, or not at all */
     bool  drive_waits;      /* 2.7.0: a drive is asked for and waits until the body faces its course: the law's own sweep comes sooner (control.c) */
     float aim;              /* 2.5.0: deg beside the course a drive steers to, back onto its line */
@@ -81,6 +82,8 @@ float turn_winds(void);                 /* 2.5.0: +1: rolling forward speeds A +
 float turn_course(void);                /* 2.5.0: deg, the heading the run is to have */
 bool  turn_readies(void);               /* 2.3.0: a drive lets its reaction wheels down before it rolls: the wheel waits */
 void turn_owes_none(void);
+uint8_t turn_arc_straight(void); /* 3.8.0, set 9: rounds are under way: 1 a straight at a crawl, 2 a straight getting fast again, 3 a half round; 0: none */
+bool turn_arc_tight(void); /* 3.8.0: the arc under way goes round tighter than it was told, for the lean that was told */
 bool turn_owes(void);        /* 3.3.0: part of an arc is still to be made on the spot */
 void turn_drop(void);        /* 3.3.0: the turn that is asked for or under way makes way for a newer order; the course is where the body comes to rest */
 bool turn_begin(int16_t tenths); /* a turn for the way home and the lab: as control_turn_by, but it ends no drive */

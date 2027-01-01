@@ -182,3 +182,103 @@ and the arithmetic already was: 3,228 B shorter (108,808 B of 112,128), and the 
 arc is ordered at speed, 2.40 ms standing (`budget.py`; the limit is 2.9 ms of the 5).
 
 **Sets 0, 1 and 8 are 3.7.0's, tick for tick** (`same.py`: 72 runs, 472,158 ticks, every one the same).
+
+## 4. Lean sideways (set 9, CT-65)
+
+**What held the lean down.** A circle leans by v² / (g r): 12° need 0.50 m/s round 12 cm, 0.56 round 15, 0.65 round 20. Traced on the simulated robots
+(`rounds.py`, a circle as flight 13 asks for it: a drive by distance, and 2 s later turns by 360°):
+
+- set 8's plan stepped from the 29 counts a tick it rolled at to 22 as the circle began, braked into the curve and got faster by 12 counts a tick in a
+  second: a circle of 1.5 s was flown at 0.40 m/s and leant 5 to 7°;
+- the room below the motor's top bounds it next: 0.46 m/s on a weak robot, 0.55 on the middle one. Planned at that edge, the speed of a weak robot swung by
+  7 counts a tick at 1.6 Hz, and the circle's rate with it, since a circle is steered by its lean (tried, and taken back: the reserve of 10 counts a tick
+  stays outside a limit run);
+- and the wheels' purse ends it: a degree costs 0.27 units of A + B to the left and 0.40 to the right at 0.43 m/s, and a leaning circle must keep
+  11 units of A − B free for each degree to stand up from. To the right the pull has wound the wheels the wrong way before the circle begins.
+
+**What set 9 does.**
+
+- **An arc begins at the speed it rolls at**, also when it goes round from its first tick, and gets faster from there.
+- **The lean that was told is what a limit run's arc makes** (`69 02 VV`): the radius told is the widest. While the speed is short of that lean the circle is
+  tighter, down to 8 cm and 300 °/s, and gets faster at 12 counts a tick a second until its own radius leans so; there its speed is bounded by the room
+  below the true top at 7,200 and not by the reserve. This is the owner's "speeding up into the lean": the curve, the speed and A − B answer the same lean.
+  (A speed that also followed the body's own lean, 4 counts a tick a second for each degree, gained nothing and went.)
+- **It keeps 7 units of A − B a degree free** in such an arc and in rounds (section 5), 11 otherwise: with 7 everywhere, 11 of 48 single circles to the
+  right fell where 7 did with 11.
+- **The slalom is one path**: a turn ordered while an arc is under way the other way round waits for that arc's end and begins in the same tick, and so does
+  every order after it, eight at most. The app may send a slalom's four turns one after the other as the drive begins (frame `10`, as ever; no new frame).
+  The same way round they add up, as before. The drive's end, a stop, a direction and command 11 drop what waits; what waited when the drive ended is owed,
+  as a cut arc is.
+
+**Simulated** (48 robots a world, the worlds of flights 11 and 10 with the battery, a circle of 15 cm; `rounds.py`, `slalom.py`):
+
+| | Set 8 | Set 9 |
+|---|---|---|
+| One circle from rest, to the left: came round whole, of 48 | 23 and 23 | **30 and 30** |
+| ... to the right | 2 and 6 | 6 and 6 |
+| ... leant, in the middle of its time (most) | 5.6° to 6.5° (9.5°) | 6.2° (9.0°) |
+| A limit run told 12°, the wheels wound first, left: leant | 7.5° and 7.1° (10.4°) | **9.9° and 9.8° (12.0°)** |
+| ... to the right | 6.7° (10.0°) | **8.8° and 9.4° (11.7°)** |
+| ... came round whole, left and right, of 48 | 33 and 36, 17 and 17 | 35 and 30, **23 and 22** |
+| ... fell, left and right | 3 and 3, 3 and 2 | 9 and 12, 13 and 14 |
+| Told 16°: leant (most) | 7.2° (10.5°) | **10.3° (14.3° to 15.1°)** |
+| ... fell, left and right | 2 and 5, 4 and 2 | 12 and 17, 18 and 21 |
+| The slalom, four arcs: the heading at its end, 9 in 10 within | 12.0° and 14.7° | one by one 11.7° and 13.0°; **at once 3.4° and 8.3°** |
+| ... the last arc ends so far ahead, and to the side | 187 cm, 29 cm | at once **173 cm**, 27 cm |
+| ... fell, of 48 | 7 and 5 | one by one 4 and 6, at once **3 and 5** |
+
+**The goal, "12 degrees and more held through whole circles, both ways", is met at the top and not in the middle.** Told 12° in a limit run, set 9 comes
+round whole to both sides and leans 12.0° at most, 9.8° in the middle of the circle's 1.6 s: a third of that time is leaning in and standing up. Told 16° it
+reaches 14° to 15° and a third of the robots fall, which is what a limit run is for. What bounds it is the speed: 0.47 m/s is what these robots' motors leave
+room for, and the flown robot is at the strong end of them (51 to 53.5 counts a tick at 6,000 where the simulated middle has 51). Outside a limit run a circle
+leans 6°, as before: the speed reserve is the reason, and the dial `ARC_TOP` does not lift it.
+
+**The slalom** gains little in simulation, where "one by one" hears of an arc's end within 0.1 s. On flight 12 the app heard of it over Bluetooth, and the
+wheel rolled 52 cm to the side meanwhile.
+
+## 5. Ten spins (set 9, CT-66)
+
+**The physics** (`python algorithm/spins.py`: the tyre's part of the model fitted to flight 11; mathematics, checked against `rounds.py`).
+
+- **On the spot** a turn costs 67 units of A + B a second whatever its rate (flown: 74): 200 units last 3 s. Nothing gives them back while it turns.
+- **Rolling round a circle** a degree to the left costs 0.27 units at 0.45 m/s, 0.22 at 0.52 and 0.18 at 0.59 (the Chief of Staff's count of the flights:
+  0.35, 0.23, 0.16), and to the right a third more: the leaning wheel rolls round by itself, as a cone does, and the faster the more.
+- **The purse** is 168 units of A + B either way (the rules end an arc with a wheel at 84), 336 from one end to the other if the circle begins wound the
+  other way, less what must stay free to stand up from the lean.
+- **So a circle on end is 3 to 4 rounds** at any speed the robot can hold with room to catch itself (0.4 to 0.6 m/s, 15 to 20 cm), begun wound; half that
+  from wheels at rest; 2 to 3 to the right. At 0.70 to 0.75 m/s round 30 cm it would be 10 to 13, and round 45 cm 18 to 31: the motor's true top is 0.73 to
+  0.79 m/s, which leaves no room to catch a fall there, and a circle of 45 cm is 90 cm of a landing 120 cm wide.
+- **The circle that costs nothing** is the one the cone and the camber turn by themselves: 0.97 m round at 0.45 m/s, 0.83 at 0.60, 0.60 at 0.75. None fits.
+- **But rolling straight gives back**: the camber pulls to the left with 8.6 units a second (flown: 8.1), at any rolling speed, as much in a second at a
+  crawl as at a sprint. A round that spends 85 units at 0.50 m/s is paid for by two straights of 5 s, which at 0.08 m/s are 40 cm each.
+
+**That is the periodic round, and set 9 flies it.** An arc of two rounds or more (the turns add up, as ever: ten orders of 360° are one arc) is flown as
+half rounds at speed with a straight after each, at a crawl of 6 counts a tick, for as long as the pull needs to bring A + B back to where the first round
+began: 10 s at most, and the last 0.8 s of it getting fast again. The straights lie where the halves end, all along the line the arc began on: an oval 1.5
+to 1.9 m long and 40 cm wide. No pull that pays (to the right; the firmware's own count of this robot's pull, 3 units a second or more), or the last half:
+no straight, and the arc makes what its wheels pay for, as before. The order's 30 s do not run while rounds are under way: ten take two minutes. Their end
+is the arc's own, the wheels', any stop's, the fence's and the pattern's.
+
+**Simulated** (48 robots a world, ten rounds of 15 cm asked for 3 s into a drive, wheels at rest; `rounds.py --rounds 10 --rolls 3`):
+
+| | Set 8 | Set 9 |
+|---|---|---|
+| To the left: made all ten rounds, of 48 | 1 and 0 | **24 and 18** |
+| ... turned, in the middle | 295° and 289° | **3,585°** and 1,267° |
+| ... fell or were stopped | 6 and 9 | 12 and 12 |
+| ... the track's length | 1.2 m | 1.7 m |
+| To the right: turned, in the middle | 146° and 108° | 181° and 172° (no pull to pay: one robot in sixteen has its camber the other way and goes round) |
+
+A robot that makes its ten rounds has A + B at the beginning of each round where it was at the first, within 12 units (traced: 105, 94, 93, ...): the round
+is periodic, and it would make twenty. The others: a quarter fall or are stopped on the way, most of them in the brake into the first crawl, swinging front
+to back (the same two-in-ten robots that swing in a sprint); the rest have too little pull and end after one to three rounds with their wheels spent.
+
+**What physics allows, and what would change it.** On end, without a straight: 3 to 4 rounds, and no firmware can make it more. With straights: any number
+to the left, **if the pull at a crawl is what it is at speed**. That is the model's, and the firmware's own reading of the flown drives (full from 0.05 m/s
+on); no flight has measured it at a crawl. Flight 13 does. What would change the number on end: reaction wheels with half as much inertia again make 5.4
+rounds of 3.6; a weight on the right side makes the pull larger and the straights 3 s instead of 5 (one on the left, which the owner tried on flight 9,
+makes them 11 s); the tyre's viscous loss as it turns is nearly all of the cost, so a harder or narrower tyre is the one change that could make a plain
+circle last; a softer one only weakens the pull.
+
+**Room and time.** 110,524 B of 112,128. The tick in which an arc is ordered at speed takes 2.91 ms under set 9 (2.87 under set 8): the limit of
+`budget.py` and of 05-timing is 3.1 ms now, 62 % of the tick, decided here; SF-9 stops at 4.0 ms as before. Sets 0, 1 and 8 are 3.7.0's tick for tick.

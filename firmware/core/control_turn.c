@@ -709,7 +709,11 @@ static struct {
     bool arc_whole;             /* ... the last arc of this radius went round as far as it was asked, half a turn or more */
     bool arc_cut;               /* this arc was ended early: its wheels were spent */
     float arc_asked;            /* deg this arc was asked for, all in all */
+    float half_at, half_spent, straight, straight_due; /* 3.8.0, set 9, rounds: deg turned at which this half round ends, what A + B had spent as the first began, s of its straight left and due */
+    bool  tight;                /* 3.8.0: the arc goes round tighter than told */
     float owed;                 /* 3.3.0: deg an arc could not make because its wheels were spent: made on the spot once the drive is over */
+    int16_t queue[8];           /* 3.8.0, set 9: tenths of a deg, the arcs of a path that wait for the arc under way (ARC_QUEUE) */
+    uint8_t queued;
     float carried;              /* 3.7.0, set 8: ... or, when the next arc is ordered first, taken into that one (CT-62) */
     bool  owes;                 /* ... that turn is under way */
 } t;
@@ -735,6 +739,7 @@ void turn_init(void)
 bool control_turning(void) { return t.by_angle || t.by_key || t.ask; }
 bool control_arcs(void) { return t.arc != 0.0f; }
 bool turn_arc_goes(void) { return t.arc_goes; }
+bool turn_arc_tight(void) { return t.tight && t.arc != 0.0f; }
 
 /* 3.1.0 (F20; the chief of staff's advice: "radius step by step, each only after the one before held. The research robot's standard circle is 50 cm
    at 0.2 m/s; below 30 cm nobody has shown it"). Command 67 02 RR: the radius of the arcs to come, ARC_CM_LEAST to ARC_CM_MOST cm, or 0 for the turning
@@ -891,6 +896,9 @@ void turn_told(control_told_t *out)
 #define ANS_ARC_FROM 16.0f
 #endif
 #ifndef LEAN_ARC_STANDS
+#ifndef LEAN_ARC_STANDS9
+#define LEAN_ARC_STANDS9 7.0f  /* 3.8.0, set 9, the arc of a limit run (69 02) and rounds: of 48 simulated circles to the left 37 came round whole where 11 left 30; to the right 11 fell where 11 left 7 */
+#endif
 #define LEAN_ARC_STANDS 11.0f  /* 3.7.0, set 8: units of A - B an arc leaves free for each degree it leans (ANS_ARC_STANDS: 15). The curve holds the lean and stands the body up at its end;
                                  with 15 a circle that leant 11 deg was ended after 230 deg of 360; with 8 nine of 96 eights and circles fell, with 11 four, as without the lean
                                  (simulated, flight 10's numbers, 48 robots) */
@@ -900,7 +908,8 @@ void turn_told(control_told_t *out)
 #define DROP_COASTS 0.12f
 #endif
 /* His stick, a wall, the end of a run: what an arc still owed is not made any more. */
-void turn_owes_none(void) { t.owed = 0.0f; t.owes = false; t.carried = 0.0f; }
+#define ARC_QUEUE 8u
+void turn_owes_none(void) { t.owed = 0.0f; t.owes = false; t.carried = 0.0f; t.queued = 0u; }
 
 void turn_drop(void)
 {
@@ -913,6 +922,15 @@ void turn_drop(void)
 
 bool control_turn_by(int16_t tenths)
 {
+    /* 3.8.0, set 9 (CT-65; the owner, F29: "the slalom as one flowing path"; flight 12: "each turn is ordered when the last one is reported done, and until the
+       body answers the wheel rolls on": 52 cm to the side where the figure needs 15). A turn ordered while an arc is under way the other way round waits for
+       that arc's end and begins in the same tick; so does every order after it, in their order. The app may send a slalom's arcs one after the other as the
+       drive begins. (The same way round they add up, as ever: ten circles are one arc.) The drive's end, a stop, a direction and command 11 drop what waits. */
+    if (set_nine() && t.arc != 0.0f && !t.by_angle && !t.by_key && (t.queued != 0u || t.arc * (float)tenths < 0.0f)) {
+        if (t.queued >= ARC_QUEUE) { return false; }
+        t.queue[t.queued++] = tenths;
+        return true;
+    }
     if (set_rides()) { /* 3.3.0: the newest order wins */
         control_turn_takes(0.1f * (float)tenths);
         if (t.by_angle && !t.own) { t.drops = true; }
@@ -940,6 +958,67 @@ bool turn_begin(int16_t tenths)
     t.ask_deg = 0.1f * (float)tenths;
     return true;
 }
+
+/* 3.8.0, set 9 (CT-65, CT-66): what the rules' circle asks for, deg/s.
+   THE LEAN THAT WAS TOLD (a limit run, 69 02 VV). A circle leans by v2 / (g r), and the wheel has only the speed its room leaves: 0.46 m/s on a weak robot, where
+   a circle of 15 cm leans 8 deg. So the radius told is the widest: while the speed is short of the lean that was told the circle is tighter, down to
+   TIGHT_CM, and control.c makes it faster until its own radius leans so.
+   ROUNDS (the owner, F29: "a PERIODIC circle that ends each round with the wheels as it began, by pumping speed and lean within the round, using the wheel's
+   camber"). Turning costs A + B what the tyre does not give: less for a degree the faster it rolls. Rolling straight, the tyre's camber gives some of it
+   back, to the left only and as much in a second at a crawl as at speed (the pull: 8 units/s, flown; full from PULL_FULL on). So an arc of two rounds or
+   more is flown as half rounds at speed with a straight after each, rolled at a crawl (control.c) for as long as the pull needs to bring A + B back to where the first round began,
+   ROUND_STRAIGHT_MOST s at most (the landing); in its last ROUND_UP s the wheel gets fast again. The straights lie where the halves end, all of them
+   along the line the arc began on. No pull that pays (to the right), or the last half: no straight, and the arc makes what its wheels pay for, as ever. */
+#define ROUNDS_FROM     720.0f  /* deg asked for, all in all */
+#define ROUND_LOOKS     45.0f   /* deg before a half's end its straight is decided */
+#ifndef ROUND_STRAIGHT_MOST
+#define ROUND_STRAIGHT_MOST 10.0f /* s: 80 cm at the crawl */
+#endif
+#define ROUND_LOOKS_S    1.0f    /* s: for what the rest of the half round, and getting fast again, still cost */
+#define ROUND_STRAIGHT_LEAST 0.8f
+#define ROUND_UP        0.8f    /* s */
+#define ROUND_PAYS      3.0f    /* units/s of A + B the pull must give */
+#define TIGHT_CM        8.0f
+#define TIGHT_RATE_MOST 300.0f  /* deg/s */
+#ifdef FW_SIM_DEBUG
+float turn_seen[6];
+#endif
+static float round9(const view_t *v, float way, float left, float rolls, float fast, float per_count, float room, float round)
+{
+    const float speed = fabsf(rolls);
+    t.tight = false;
+    if (v->arc_tan > 0.0f && speed > ARC_FROM) {
+        const float own = per_count * 200.0f * speed, leans = fminf(v->arc_tan / (ARC_LEAN * speed), (ARC_CM_PER_COUNT / TIGHT_CM) * 200.0f * speed);
+        if (leans > own) {
+            t.tight = true;
+            round = fminf(fast * fminf(TIGHT_RATE_MOST, leans) * (v->common * way < 0.0f ? room : 1.0f), ARC_RATE_LEAST + left / ARC_OUT);
+        }
+    }
+    if (fabsf(t.arc_asked) < ROUNDS_FROM || !t.arc_goes || t.arc_cut) { t.straight = 0.0f; return round; }
+    /* (counted by what is turned, not by what is left: ten rounds come as ten orders, one after the other) */
+    const float spent = -way * v->common, to_go = t.half_at - (fabsf(t.arc_asked) - left);
+    if (t.half_at <= 0.0f) { t.half_at = 180.0f; t.half_spent = spent; t.straight_due = -1.0f; return round; }
+    if (t.straight > 0.0f) {
+        t.straight -= DT;
+        if (t.straight <= 0.0f) { t.straight = 0.0f; t.half_at += 180.0f; t.straight_due = -1.0f; }
+        return 0.0f;
+    }
+    if (t.straight_due < 0.0f && to_go < ROUND_LOOKS) {
+        const float pays = way * t.pull;
+        t.straight_due = left - to_go >= 180.0f && pays > ROUND_PAYS ? fminf(ROUND_STRAIGHT_MOST, (spent - t.half_spent - fabsf(v->att->turn_rate) / KZ) / pays + ROUND_LOOKS_S) : 0.0f; /* (less what the body's own turning holds: it comes back as the turning ends) */
+        if (t.straight_due < ROUND_STRAIGHT_LEAST) { t.straight_due = 0.0f; }
+    }
+#ifdef FW_SIM_DEBUG
+    { extern float turn_seen[6]; turn_seen[0] = t.pull; turn_seen[1] = t.straight_due; turn_seen[2] = to_go; turn_seen[3] = t.half_at; turn_seen[4] = spent - t.half_spent; turn_seen[5] = left; }
+#endif
+    if (t.straight_due > 0.0f) { round = fminf(round, ARC_RATE_LEAST + fmaxf(0.0f, to_go) / ARC_OUT); }
+    if (to_go <= 0.0f) {
+        if (t.straight_due > 0.0f) { t.straight = t.straight_due; }
+        else { t.half_at += 180.0f; t.straight_due = -1.0f; }
+    }
+    return round;
+}
+uint8_t turn_arc_straight(void) { return t.arc == 0.0f || t.half_at <= 0.0f ? 0u : t.straight <= 0.0f ? 3u : t.straight > ROUND_UP ? 1u : 2u; }
 
 /* 3.3.0: part of an arc is still owed, or being made on the spot: the drive it was ordered in is not over for the app. */
 bool turn_owes(void) { return t.owed != 0.0f || t.owes; }
@@ -1088,6 +1167,15 @@ static void requests(const view_t *v)
         if (t.owes) { t.owes = t.by_angle || t.ask; }
         else if (!t.ask && (!t.by_angle || t.own) && !t.by_key && t.arc == 0.0f && !v->arcs_may && !v->busy) { t.ask = t.owes = true; t.ask_deg = t.owed; t.owed = 0.0f; }
     }
+    if (t.queued != 0u && t.arc == 0.0f && !t.ask && !t.by_angle && !t.by_key) { /* 3.8.0, set 9: the path's next arc */
+        if (v->arcs_may) {
+            t.ask = true; t.ask_deg = 0.1f * (float)t.queue[0];
+            t.queued--;
+            for (uint8_t i = 0u; i < t.queued; i++) { t.queue[i] = t.queue[i + 1u]; }
+        } else { /* the drive is over: what waited is owed, as a cut arc is */
+            while (t.queued != 0u) { t.owed += 0.1f * (float)t.queue[--t.queued]; }
+        }
+    }
     if (t.ask && (!t.by_angle || t.own) && !t.by_key && variant_turn() != 0u && variant_drive() != 0u && (t.arc != 0.0f || v->arcs_may)) { /* 3.1.0: an arc */
         t.ask = false;
 #ifndef ARC_MADE_UP
@@ -1095,7 +1183,7 @@ static void requests(const view_t *v)
 #endif
         /* 3.6.0 (CT-55), set 7: ... but what the arc under way had left is made up: the new one is that much shorter or longer, and the course ends where the orders add up to */
         if (set_rides() && t.arc * t.ask_deg < 0.0f && !(ARC_MADE_UP && set_seven())) { t.net -= t.arc; t.arc = 0.0f; } /* 3.3.0: the other way round than the arc under way: the newest order wins, from where the body is */
-        if (t.arc == 0.0f) { t.arc_cut = false; t.arc_asked = 0.0f; }
+        if (t.arc == 0.0f) { t.arc_cut = false; t.arc_asked = 0.0f; t.half_at = 0.0f; t.straight = 0.0f; t.tight = false; }
         if (t.carried != 0.0f) { /* 3.7.0, set 8: with what the arc before was cut by, where that makes this one shorter */
             if (t.carried * t.ask_deg < 0.0f) { const float with = t.ask_deg + clampf(t.carried, ARC_CARRY_MOST); t.ask_deg = with * t.ask_deg > 0.0f ? with : 0.0f; }
             t.carried = 0.0f;
@@ -2017,15 +2105,16 @@ float turn_step(const view_t *v)
                 if (rolls > from + ARC_WHOLE * v->top) { if (!t.arc_goes) { t.moment = BB_KIND_ARC; } t.arc_goes = true; } /* ... and once it goes round it does, though the wheel slows as it leans in */
                 const float fast = t.arc_goes ? 1.0f : fminf(1.0f, fmaxf(0.0f, (rolls - from) / (ARC_WHOLE * v->top)));
                 const float per_count = t.arc_cm != 0u ? ARC_CM_PER_COUNT / (float)t.arc_cm : ARC_PER_COUNT[variant_turn()];
-                const float round = fminf(fast * fminf(ARC_RATE_MOST, per_count * 200.0f * fabsf(rolls)) * (v->common * way < 0.0f ? room : 1.0f),
+                float round = fminf(fast * fminf(ARC_RATE_MOST, per_count * 200.0f * fabsf(rolls)) * (v->common * way < 0.0f ? room : 1.0f),
                                          ARC_RATE_LEAST + left / ARC_OUT);
+                if (set_nine()) { round = round9(v, way, left, rolls, fast, per_count, room, round); }
                 t.arc_rate = towards(t.arc_rate, way * round, ARC_GAINS * DT);
                 /* Its wheels are spent: the arc ends here, within the angle its rate needs to come to nothing, and the drive goes straight on. (A turn
                    costs the wheels what the tyre does not give; how much, the floor says. Ten full circles are asked for as one arc, and it makes as many
                    of them as its wheels pay for.) */
                 /* 3.3.0: ... and what is left of A - B must still stand it up from the lean it has: ANS_ARC_STANDS units for each degree (algorithm/live/edge.py: the
                    recoverable lean shrinks with the wheels' room). 6 of 160 simulated eights and circles fell without it, as one that ended at 7.6 deg of lean with 85 units of A - B left; none with 15 (one eight in 80 with 18). */
-                const bool leans_on = set_rides() && 2.0f * ANS_ARC_FULL - fabsf(v->common) < (set_eight() ? LEAN_ARC_STANDS : ANS_ARC_STANDS) * fabsf(v->lean);
+                const bool leans_on = set_rides() && 2.0f * ANS_ARC_FULL - fabsf(v->common) < (set_nine() && (v->arc_tan > 0.0f || t.half_at > 0.0f) ? LEAN_ARC_STANDS9 : set_eight() ? LEAN_ARC_STANDS : ANS_ARC_STANDS) * fabsf(v->lean);
                 if ((fastest > ARC_WHEEL - ARC_SPENT || leans_on) && v->common * way < 0.0f && left > fabsf(t.arc_rate) * ARC_OUT + 1.0f) {
                     if (set_rides()) { t.owed += t.arc - way * (fabsf(t.arc_rate) * ARC_OUT + 1.0f); }
                     t.net -= t.arc - way * (fabsf(t.arc_rate) * ARC_OUT + 1.0f);
@@ -2038,7 +2127,8 @@ float turn_step(const view_t *v)
                 if (rolls > ARC_FROM) {
                     const float per_deg = 0.0174533f / (ARC_LEAN * rolls); /* deg/s that hold a degree of lean at this speed */
                     const float held = per_deg * (v->lean + ARC_STEERS * (v->lean - v->lean_asked) + ARC_DAMPS * v->att->roll_rate);
-                    const float share = fast * fminf(1.0f, (rolls - ARC_FROM) / ARC_FROM); /* (not before it goes round: a degree of lean is 49 deg/s at 0.2 m/s) */
+                    float share = fast * fminf(1.0f, (rolls - ARC_FROM) / ARC_FROM); /* (not before it goes round: a degree of lean is 49 deg/s at 0.2 m/s) */
+                    if (t.straight > 0.0f) { share = 0.0f; } /* 3.8.0, set 9: a round's straight is steered by its heading, as any straight drive */
                     steer += share * (clampf(held - t.arc_rate, ARC_STEER_MOST));
                 }
                 t.curve_rate = towards(t.curve_rate, steer, ARC_STEER_GAINS * DT);
