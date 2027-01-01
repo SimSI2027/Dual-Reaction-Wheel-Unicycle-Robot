@@ -45,6 +45,7 @@ typedef struct {
     bool  arcs_may;         /* 3.1.0: a drive by distance rolls forward fast enough for a turn to be made as an arc (control_turn.c) */
     float arc_tan;          /* 3.8.0, set 9, a limit run: the tangent of the lean into an arc that was told (69 02 VV); 0: none */
     bool  arc_late;         /* ... and an arc that still waits for its speed has used up the drive's way: it goes round now, or not at all */
+    float place_x, place_y, place_faces; /* 3.9.0, set 10: counts from home where the wheel stands, and home's direction, deg (the endless eight: control_turn.c) */
     bool  drive_waits;      /* 2.7.0: a drive is asked for and waits until the body faces its course: the law's own sweep comes sooner (control.c) */
     float aim;              /* 2.5.0: deg beside the course a drive steers to, back onto its line */
     joy_cmd_t joy;          /* what the joystick asks for */
@@ -76,6 +77,12 @@ void  turn_ready_at(float at);          /* 3.1.2: standing, in this tick: bring 
 float turn_pull(void);                  /* 3.1.2: units/s2 of A + B rolling forward winds them up by; positive: it pulls to the left */
 bool  turn_pull_note(uint8_t *what, int16_t *a, int16_t *b); /* ... what a drive showed of it, once after it */
 void  turn_calm_to(float to);          /* 2.7.0: standing, in this tick: let the reaction wheels down to this of A + B, either way */
+bool  turn_eight(void);                 /* 3.9.0, set 10 (CT-69): the endless eight goes round */
+uint8_t turn_eight_laps(void);
+bool turn_eight_disc(float *x, float *y, float *reach); /* ... its crossing and how far it reaches from it, counts (false: no eight) */
+bool turn_eight_over(void);            /* ... true once: it ended by itself */
+float turn_eight_speed(void);          /* ... counts a tick it gets no faster than (0: no eight) */
+float turn_eight_lean(float most);     /* ... deg the circle under way is told to lean (0: as its radius asks), `most` what the run allows */
 bool  turn_calms(void);                 /* 2.5.0: standing, the reaction wheels are being brought to where the next drive has most of them */
 void  turn_expects(float way);          /* 2.5.0: the next drive will be forward (+1) or backward (-1) */
 float turn_winds(void);                 /* 2.5.0: +1: rolling forward speeds A + B up, -1: it slows them down (as learned) */

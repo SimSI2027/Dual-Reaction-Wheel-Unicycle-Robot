@@ -718,9 +718,11 @@ static struct {
     bool  owes;                 /* ... that turn is under way */
 } t;
 
+static void eight_forget(void); /* 3.9.0, set 10: the endless eight, below */
 void turn_init(void)
 {
     memset(&t, 0, sizeof t);
+    eight_forget();
     t.coast = 0.09f;
     t.grip = 1.0f;
     t.rolling = 150.0f;
@@ -814,7 +816,7 @@ bool turn_spent(void)
 float turn_curve_rate(void) { return t.steering ? t.curve_rate : 0.0f; }
 float turn_arc_rate(void) { return t.steering && t.arc != 0.0f ? t.arc_rate : 0.0f; }
 float turn_arc_way(void) { return t.arc > 0.0f ? 1.0f : t.arc < 0.0f ? -1.0f : 0.0f; }
-float turn_arc_left(void) { return fabsf(t.arc_asked) >= 360.0f ? 360.0f : fabsf(t.arc); } /* (a full circle is a circle to its end: the plan is ahead of the body there) */
+float turn_arc_left(void) { return fabsf(t.arc_asked) >= 360.0f || turn_eight() ? 360.0f : fabsf(t.arc); } /* (3.9.0: and so is a circle of the endless eight, which is a lead short of one) */ /* (a full circle is a circle to its end: the plan is ahead of the body there) */
 bool turn_arc_next(void) { return t.queued != 0u; }
 float turn_arc_radius(void) { return 57.29578f / (t.arc_cm != 0u ? ARC_CM_PER_COUNT / (float)t.arc_cm : ARC_PER_COUNT[variant_turn()]); }
 
@@ -912,7 +914,155 @@ void turn_told(control_told_t *out)
 #endif
 /* His stick, a wall, the end of a run: what an arc still owed is not made any more. */
 #define ARC_QUEUE 8u
-void turn_owes_none(void) { t.owed = 0.0f; t.owes = false; t.carried = 0.0f; t.queued = 0u; }
+/* 3.9.0, set 10 (CT-69): THE ENDLESS EIGHT. The owner, F30: "A circle to the left winds A + B one way (0.20 a degree), one to the right the other way (0.28). So
+   circles in turn, along the landing, keep the purse balanced: lean without a stop for minutes. Plan it as one path, correct left against right from lap to lap by
+   the purse really spent, and raise the lean by half a degree a lap until told to stop or the body says no."
+   No new frame tells it. Two full circles asked one way and the other are one eight, as under set 9 (the path's queue). A THIRD full circle asked while the first
+   still goes round means: on and on. From then the firmware itself lets the other circle wait behind each one, EIGHT_LAPS laps at most; "come home", a direction,
+   command 11, a stop, the drive's end and the fence end it as they end any arc, and so does an arc that its wheels cut short.
+   ONE PATH. The figure has one fixed point: the crossing, where the first circle ended. Each circle after it begins there and goes round at its radius; once it has
+   turned EIGHT_HOMES_FROM deg, what is left of it is the angle between its course and the line to the crossing: it homes on the crossing, slower as that angle
+   closes, and ends as it faces it. Then it rolls straight on until it has passed the crossing by the tail of the next circle, and that circle begins. So every lobe
+   closes on the same point whatever the hand-over from lean to lean costs in way (three eights on end by the queue alone walked 24 cm a lap, simulated), and a lobe
+   that is led in and out so turns less than 360 deg (a lemniscate's lobes turn 270).
+   LEFT AGAINST RIGHT. Rolling, the tyre pulls the heading one way all the time (flown, flight 13: a circle to the left 0.20 units of A + B a degree, one to the
+   right 0.28), so two circles of the same angle leave the purse out by the pull times the lap's time, whatever their speeds. What balances it is the angle: the
+   kind of circle that winds the purse the way it is out begins further past the crossing (a longer tail), so it turns less before it faces the crossing again; the
+   eight then turns slowly round its crossing, as fast as the tyre pulls. At every lap's end the middle of the purse's swing is read (A + B at the lap's two
+   crossings): the tail grows by EIGHT_DRIFT counts for each unit the middle moved in the lap and by EIGHT_MIDDLE for each unit it is from nothing.
+   THE LEAN. It is told (as a limit run tells it: the circle gets faster, and tighter, until it leans so): EIGHT_LEAN_LEAST in the first lap, half a degree more each
+   lap, up to 12 deg, or to what a limit run told (69 02 VV). The body says no when a reaction wheel came within EIGHT_WHEEL of its stop in the lap, or the lean it
+   reached stayed EIGHT_SHORT behind what was told: then the lean goes back a degree and stays.
+   When the eight ends by itself (its laps are flown, its wheels cut a circle short) the drive it is part of ends there too: it brakes and stands (control.c). */
+#define EIGHT_LAPS       40u
+#define EIGHT_HOMES_FROM 170.0f    /* deg a circle has turned before it homes on the crossing */
+#define EIGHT_NEAR       900.0f    /* counts (6 cm): nearer to the crossing than this the line to it says nothing: the circle ends by the angle it had left */
+#define EIGHT_OUT        0.3f      /* s: the rate comes off so as the angle to the crossing closes */
+#define EIGHT_TAIL       300.0f    /* counts: a circle begins 2 cm past the crossing (before it, the crossing may lie inside the circle, and no line from the circle faces it), ... */
+#define EIGHT_TAIL_MOST  600.0f    /* ... or so much further at most, for the purse (4 cm: the figure reaches 2 radii and its tail from its crossing, and the landing is 60 cm to a side) */
+#define EIGHT_LOST       430.0f    /* deg: a circle that has turned so far has not found the crossing: the figure ends */
+#define EIGHT_PULLS      900.0f    /* counts of tail at first for each unit/s the tyre pulls A + B by, as the drives before learnt it */
+#define EIGHT_WAITS      300u      /* ticks: the longest it rolls straight on for a tail */
+#define EIGHT_DRIFT      75.0f     /* counts of tail for each unit of A + B the middle of the swing moved in a lap */
+#define EIGHT_MIDDLE     15.0f     /* ... and for each unit it is from nothing */
+#define EIGHT_ASKS       420.0f    /* deg asked of each circle: it ends by the crossing, not by this */
+#define EIGHT_LEAN_STEP  0.5f      /* deg a lap */
+#define EIGHT_LEAN_LEAST 4.5f      /* deg: the first lap's */
+#define EIGHT_LEAN_MOST  12.0f     /* deg, with no limit run */
+#define EIGHT_WHEEL      66.0f     /* units: a wheel beyond this in a lap, and the body says no (the rules cut an arc at 84) */
+#define EIGHT_SHORT      2.5f      /* deg */
+#define EIGHT_TIGHT      38.0f     /* counts a tick (0.5 m/s): a lean that the radius asked would need more speed than this for is flown tighter (15 cm: from 10 deg on) */
+static struct {
+    bool on, endless, no, over; /* over: it ended by itself, and the drive has not been told yet */
+    bool tails;                 /* the circle under way still rolls straight on, for its tail */
+    uint8_t laps, crossings, kind, more; /* kind: of the circle under way; more: the kind that winds A + B up */
+    float way;                  /* the first circle's, +1 or -1 */
+    float lean, most;
+    float at[2];                /* the crossing, counts from home */
+    float turned;               /* deg the circle under way has turned */
+    float tail;                 /* counts: > 0 the kind `more` begins so far past the crossing, < 0 the other kind */
+    float purse, middle;        /* A + B at the crossing before; the middle of the last lap's swing */
+    float spent[2];             /* what each circle of the lap took */
+    float wheel, leant;         /* in this lap: the fastest reaction wheel, the sum of the lean */
+    uint16_t ticks, waited;
+} eight;
+bool turn_eight(void) { return eight.on; }
+uint8_t turn_eight_laps(void) { return eight.on ? eight.laps : 0u; }
+/* deg the circle under way is told to lean; 0: as its radius asks. `most`: what the run allows. */
+float turn_eight_lean(float most)
+{
+    eight.most = most;
+    return (eight.on || eight.endless) ? fminf(most, eight.lean) : 0.0f;
+}
+static float eight_per_count(void) { return t.arc_cm != 0u ? ARC_CM_PER_COUNT / (float)t.arc_cm : ARC_PER_COUNT[variant_turn()]; }
+/* counts a tick at which the circle's own radius leans as the eight is told: it gets no faster than that (a circle wider than it was asked has no room). A lean
+   that would need more than EIGHT_TIGHT is flown tighter than asked, at the speed the wheel has, as a limit run's told circle is. 0: no eight. */
+float turn_eight_speed(void)
+{
+    if (!(eight.on || eight.endless) || eight.lean == 0.0f) { return 0.0f; }
+    const float told = 0.0174533f * fminf(eight.most, eight.lean);
+    return sqrtf(told * (1.0f + 0.3333f * told * told) / (ARC_LEAN * eight_per_count() * 200.0f));
+}
+static void eight_ends(void) { eight.on = eight.endless = false; }
+static void eight_forget(void) { memset(&eight, 0, sizeof eight); }
+/* The eight's place, for the fence (control.c): its crossing, counts from home, and how far from it the figure reaches. False: no eight. */
+bool turn_eight_disc(float *x, float *y, float *reach)
+{
+    if (!eight.on) { return false; }
+    *x = eight.at[0]; *y = eight.at[1];
+    *reach = 2.1f * turn_arc_radius() + EIGHT_TAIL + fabsf(eight.tail) + 450.0f;
+    return true;
+}
+/* true once: the endless eight has ended by itself, and the drive it was part of ends with it (control.c) */
+bool turn_eight_over(void) { const bool over = eight.over; eight.over = false; return over; }
+void turn_eight_seen(float out[6]) { out[0] = eight.tail; out[1] = eight.middle; out[2] = eight.lean; out[3] = (float)eight.laps; out[4] = (float)eight.crossings; out[5] = eight.no ? 1.0f : 0.0f; } /* (for the tests) */
+/* The figure begins: its crossing is where the wheel is. */
+static void eight_begins(const view_t *v, float way)
+{
+    eight.on = true;
+    eight.way = way;
+    eight.purse = v->common;
+    eight.at[0] = v->place_x; eight.at[1] = v->place_y;
+    eight.more = way > 0.0f ? 1u : 0u; /* a circle to the left takes A + B down */
+    eight.tail = clampf(EIGHT_PULLS * alg_pull(), EIGHT_TAIL_MOST);
+    eight.kind = 0u; eight.tails = false; eight.turned = 0.0f;
+}
+/* A circle has ended and the next of the path is taken from the queue: what is asked of it, deg. 0: the figure is over. */
+static float eight_next(const view_t *v, float deg)
+{
+    if (!set_ten() || !eight.endless || fabsf(deg) < 359.0f) { return deg; }
+    const float sign = deg > 0.0f ? 1.0f : -1.0f;
+    if (t.arc_cut) { eight_ends(); eight.over = true; t.queued = 0u; return 0.0f; } /* its wheels cut the circle short: the figure is broken, and ends */
+    if (!eight.on) { eight_begins(v, -sign); }
+    const uint8_t kind = sign * eight.way < 0.0f ? 0u : 1u; /* 0: a circle of the first kind has ended */
+    const float before = eight.purse;
+    eight.spent[kind] = v->common - before;
+    eight.purse = v->common;
+    if (eight.crossings < 250u) { eight.crossings++; }
+    if (kind == 1u) { /* a lap is over */
+        const float leant = eight.ticks != 0u ? eight.leant / (float)eight.ticks : 0.0f, middle = 0.5f * (before + v->common);
+        /* left against right: by where the middle of the swing is, and by how far it moved in this lap */
+        eight.tail = clampf(eight.tail + EIGHT_MIDDLE * middle + (eight.laps != 0u ? EIGHT_DRIFT * (middle - eight.middle) : 0.0f), EIGHT_TAIL_MOST);
+        eight.middle = middle;
+        if (eight.laps < 250u) { eight.laps++; }
+        if (eight.wheel > EIGHT_WHEEL || leant < eight.lean - EIGHT_SHORT) { if (!eight.no) { eight.lean = fmaxf(EIGHT_LEAN_LEAST, eight.lean - 1.0f); } eight.no = true; }
+        else if (!eight.no) { eight.lean = fminf(eight.most, eight.lean + EIGHT_LEAN_STEP); }
+        t.note = NOTE_EIGHT;
+        t.note_a = (eight.no ? -1.0f : 1.0f) * (100.0f * (float)eight.laps + 2.0f * eight.lean);
+        eight.wheel = eight.leant = 0.0f; eight.ticks = 0u;
+    } else if (eight.laps != 0u) { t.note = NOTE_EIGHT_PURSE; t.note_a = eight.middle; }
+    if (eight.laps < EIGHT_LAPS && t.queued < ARC_QUEUE) { t.queue[t.queued++] = (int16_t)(-sign * 3600.0f); } /* the other circle waits behind this one */
+    else { eight.endless = false; }
+    eight.kind = (uint8_t)(1u - kind);
+    eight.tails = true; eight.waited = 0u; eight.turned = 0.0f;
+    return sign * EIGHT_ASKS;
+}
+/* The circle of the eight that is under way: the rate it goes round at, from what its radius and its lean ask (`round`). */
+static float eight_steers(const view_t *v, float way, float round)
+{
+    float sine, cosine;
+    const float faces = t.course - v->place_faces; /* its course, as the place counts it */
+    fw_sincos(faces, &sine, &cosine);
+    const float dx = eight.at[0] - v->place_x, dy = eight.at[1] - v->place_y;
+    if (eight.tails) {
+        const float tail = EIGHT_TAIL + (eight.kind == eight.more ? fmaxf(0.0f, eight.tail) : fmaxf(0.0f, -eight.tail));
+        if (dx * cosine + dy * sine <= -tail || ++eight.waited > EIGHT_WAITS) { eight.tails = false; }
+        else { return 0.0f; }
+    }
+    eight.turned += fabsf(t.curve_rate) * DT;
+    if (eight.turned > EIGHT_LOST) { t.arc_cut = true; t.arc = way * 0.5f; return round; } /* (as an arc that was cut: the figure ends) */
+    if (eight.turned > EIGHT_HOMES_FROM && !t.arc_cut) {
+        if (dx * dx + dy * dy > EIGHT_NEAR * EIGHT_NEAR) {
+            float to = way * (57.29578f * fw_atan2(dy, dx) - faces);
+            to -= 360.0f * (float)fw_round(to * (1.0f / 360.0f));
+            if (to < -90.0f) { to += 360.0f; }
+            t.arc = way * fmaxf(0.5f, to);
+        }
+        round = fminf(round, ARC_RATE_LEAST + fabsf(t.arc) / EIGHT_OUT);
+    }
+    return round;
+}
+void turn_owes_none(void) { t.owed = 0.0f; t.owes = false; t.carried = 0.0f; t.queued = 0u; eight_ends(); }
 
 void turn_drop(void)
 {
@@ -929,6 +1079,12 @@ bool control_turn_by(int16_t tenths)
        body answers the wheel rolls on": 52 cm to the side where the figure needs 15). A turn ordered while an arc is under way the other way round waits for
        that arc's end and begins in the same tick; so does every order after it, in their order. The app may send a slalom's arcs one after the other as the
        drive begins. (The same way round they add up, as ever: ten circles are one arc.) The drive's end, a stop, a direction and command 11 drop what waits. */
+    /* 3.9.0, set 10 (CT-69): a third full circle, asked while the first of an eight still goes round: the endless eight. (Any more of them change nothing.) */
+    if (set_ten() && t.arc != 0.0f && !t.by_angle && !t.by_key && (tenths == 3600 || tenths == -3600)
+        && (eight.endless || (t.queued == 1u && t.queue[0] == -tenths && t.arc * (float)tenths > 0.0f && fabsf(fabsf(t.arc_asked) - 360.0f) < 1.0f))) {
+        if (!eight.endless) { eight_forget(); eight.endless = true; eight.lean = EIGHT_LEAN_LEAST; eight.most = EIGHT_LEAN_MOST; }
+        return true;
+    }
     if (set_nine() && t.arc != 0.0f && !t.by_angle && !t.by_key && (t.queued != 0u || t.arc * (float)tenths < 0.0f)) {
         if (t.queued >= ARC_QUEUE) { return false; }
         t.queue[t.queued++] = tenths;
@@ -993,7 +1149,7 @@ static float round9(const view_t *v, float way, float left, float rolls, float f
     t.tight = false;
     if (v->arc_tan > 0.0f && speed > ARC_FROM) {
         const float own = per_count * 200.0f * speed, leans = fminf(v->arc_tan / (ARC_LEAN * speed), (ARC_CM_PER_COUNT / TIGHT_CM) * 200.0f * speed);
-        if (leans > own) {
+        if (leans > own && !(turn_eight_speed() != 0.0f && turn_eight_speed() <= EIGHT_TIGHT)) { /* (3.9.0, set 10: the eight first gets fast on the radius it was asked) */
             t.tight = true;
             round = fminf(fast * fminf(TIGHT_RATE_MOST, leans) * (v->common * way < 0.0f ? room : 1.0f), ARC_RATE_LEAST + left / ARC_OUT);
         }
@@ -1146,6 +1302,14 @@ static float bleed(const view_t *v)
 
 static void requests(const view_t *v)
 {
+    if (eight.on) { /* 3.9.0, set 10: what a lap of the endless eight is judged by */
+        const float fastest = 0.5f * (fabsf(v->common) + fabsf(v->opposed));
+        eight.wheel = fmaxf(eight.wheel, fastest);
+        eight.leant += fabsf(v->lean);
+        if (eight.ticks < 60000u) { eight.ticks++; }
+        if (t.arc == 0.0f && t.queued == 0u && !t.ask) { eight_ends(); eight.over = true; }
+    } else if (eight.endless && t.arc == 0.0f && t.queued == 0u && !t.ask) { eight.endless = false; }
+    else if (eight.endless && t.arc != 0.0f && t.arc_goes) { eight_begins(v, t.arc > 0.0f ? 1.0f : -1.0f); } /* the first circle, as the third is asked: it too ends by the crossing */
     if (t.drops) { /* 3.3.0 */
         t.drops = false;
         if (t.by_angle) {
@@ -1175,9 +1339,11 @@ static void requests(const view_t *v)
     }
     if (t.queued != 0u && t.arc == 0.0f && !t.ask && !t.by_angle && !t.by_key) { /* 3.8.0, set 9: the path's next arc */
         if (v->arcs_may) {
-            t.ask = true; t.ask_deg = 0.1f * (float)t.queue[0];
+            const float next = 0.1f * (float)t.queue[0];
             t.queued--;
             for (uint8_t i = 0u; i < t.queued; i++) { t.queue[i] = t.queue[i + 1u]; }
+            t.ask_deg = eight_next(v, next); /* (3.9.0, set 10: the endless eight; else as it was asked) */
+            t.ask = t.ask_deg != 0.0f;
         } else { /* the drive is over: what waited is owed, as a cut arc is */
             while (t.queued != 0u) { t.owed += 0.1f * (float)t.queue[--t.queued]; }
         }
@@ -2111,9 +2277,12 @@ float turn_step(const view_t *v)
                 if (rolls > from + ARC_WHOLE * v->top) { if (!t.arc_goes) { t.moment = BB_KIND_ARC; } t.arc_goes = true; } /* ... and once it goes round it does, though the wheel slows as it leans in */
                 const float fast = t.arc_goes ? 1.0f : fminf(1.0f, fmaxf(0.0f, (rolls - from) / (ARC_WHOLE * v->top)));
                 const float per_count = t.arc_cm != 0u ? ARC_CM_PER_COUNT / (float)t.arc_cm : ARC_PER_COUNT[variant_turn()];
+                /* (3.9.0, set 10: a circle of the endless eight does not stand up at its end: the other circle takes the lean over) */
+                const bool flows = eight.on && t.queued != 0u;
                 float round = fminf(fast * fminf(ARC_RATE_MOST, per_count * 200.0f * fabsf(rolls)) * (v->common * way < 0.0f ? room : 1.0f),
-                                         ARC_RATE_LEAST + left / ARC_OUT);
-                if (set_nine()) { round = round9(v, way, left, rolls, fast, per_count, room, round); }
+                                         flows ? 1000.0f : ARC_RATE_LEAST + left / ARC_OUT);
+                if (set_nine()) { round = round9(v, way, flows ? 1000.0f : left, rolls, fast, per_count, room, round); }
+                if (eight.on) { round = eight_steers(v, way, round); }
                 t.arc_rate = towards(t.arc_rate, way * round, ARC_GAINS * DT);
                 /* Its wheels are spent: the arc ends here, within the angle its rate needs to come to nothing, and the drive goes straight on. (A turn
                    costs the wheels what the tyre does not give; how much, the floor says. Ten full circles are asked for as one arc, and it makes as many

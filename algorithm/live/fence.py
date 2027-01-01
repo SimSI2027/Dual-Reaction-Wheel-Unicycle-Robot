@@ -59,6 +59,9 @@ CASES = {
     "the stick to the side, again": (3, 0.0, [("order", TURN, 900), ("run", 3.5), ("stick", 270), ("fence", 30), ("stick", 510), ("run", 0.2), ("stick", 270), ("run", 30), ("stick", 510), ("run", 12)]),
     "the link lost a second before the fence": (3, 0.0, [("order", GO, 40), ("run", 6.5), ("order", GO, 40), ("run", 0.95), ("stick", -1), ("run", 30)]),
     "a drive ordered every 0.1 s after the fence": (3, 0.0, [("order", GO, 40), ("run", 6.5), ("order", GO, 40), ("fence", 10)] + [("order", GO, 40), ("run", 0.1)] * 150 + [("run", 20)]),
+    # the attack of F30: arcs that wait one behind the other, the first of them ending as it faces an edge
+    "queued arcs, right then left": (3, 0.0, [("order", GO, 8), ("run", 6.0), ("order", LAB, 0x0200 | 30), ("run", 0.4), ("order", GO, 32), ("run", 0.6), ("order", TURN, s16(-900)), ("run", 0.5), ("order", TURN, 1800), ("run", 0.5), ("order", TURN, 450), ("run", 30)]),
+    "queued arcs, askew by 4 deg": (3, -4.0, [("order", GO, 8), ("run", 6.0), ("order", LAB, 0x0200 | 30), ("run", 0.4), ("order", GO, 32), ("run", 0.6), ("order", TURN, s16(-900)), ("run", 0.5), ("order", TURN, 1800), ("run", 0.5), ("order", TURN, 450), ("run", 30)]),
     "the landing taken away": (3, 0.0, [("order", DIAL, 0x0C00), ("run", 0.5), ("order", GO, 40), ("run", 6.5), ("order", GO, 40), ("run", 34)]),
 }
 

@@ -284,6 +284,8 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_PWM = 32,       /* 3.7.0: the drive's PWM rate was chosen (command 6B): a = kHz, b = 1 if it changed */
        NOTE_ZERO = 33,      /* 3.7.0 (set 8): the gyro's zero about the vertical in use, 2 s after the start and every 30 s: a = 0.001 deg/s, b = the sensor's temperature, 0.01 deg C */
        NOTE_FENCE = 34,     /* 3.8.0 (F29): the fence ended what was under way: it brakes, stands and comes home: a, b = cm ahead of home and to its left, as the robot counts them */
+       NOTE_EIGHT = 36,     /* 3.9.0 (F30, set 10): a lap of the endless eight is over: a = 100 x the laps + twice the lean told for the next, deg (negative: the body said no, the lean stays) */
+       NOTE_EIGHT_PURSE = 37, /* ... and at its middle: a = what the lap before took from A + B, all in all */
        NOTE_DIAL = 35,      /* 3.8.0: a dial was set (command 6C DD VV): a = which (255: all rules back to as built), b = its value (0: as built) */
        NOTE_LEANS = 29,     /* 3.4.0 (F25, set 5): it has read its own lean for an acceleration in a change of speed: a = per cent of the computed lean it plans with now,
                                b = per cent this reading said */

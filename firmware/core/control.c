@@ -1305,6 +1305,7 @@ static float lean_plan = LEAN_PLAN;    /* (a limit run plans more: control_limit
 #define LIMIT_CALM_TICKS  100u         /* ... for half a second */
 static struct { bool on; uint8_t pitch, roll, tip_ticks, calm; uint16_t fades; float tip, tip_now, tip_side; } limit_run;
 bool control_limit_on(void) { return limit_run.on; }
+static float arc_told; /* deg: the lean into an arc that was told, by a limit run (69 02 VV) or by the endless eight; 0: none */
 static float arc_lean_most(void) { return limit_run.roll != 0u ? (float)limit_run.roll : set_eight() ? LEAN_SIDE : ARC_LEAN_MOST; }
 #ifndef LAW_RIDE
 #define LAW_RIDE          1u          /* the law a ride has: 1, the one for both drives; 0, the law of sets 5 and 7 */
@@ -1441,7 +1442,7 @@ static void go_step(view_t *v)
     go_was = 300u;
     /* (3.8.0, set 9: rounds with their straights at a crawl are not of the order's 30 s: ten of them take two to three minutes. Their end is the arc's own,
        its wheels', any stop's and the pattern's.) */
-    if (!v->running || !v->joy.released || h.stage != HOME_NOT || ++go.ticks > (set_nine() && turn_arc_straight() != 0u ? ROUNDS_MOST : GO_MOST)) { go.on = false; return; } /* he drives, or it is called home */
+    if (!v->running || !v->joy.released || h.stage != HOME_NOT || ++go.ticks > ((set_nine() && turn_arc_straight() != 0u) || (set_ten() && turn_eight()) ? ROUNDS_MOST : GO_MOST)) { go.on = false; return; } /* he drives, or it is called home */
     v->busy = true;
     v->goes = GO_SIDES;
     if (c.bumped || go.stopped) { /* a wall, or its reaction wheels spent: its own joystick stays as it is until it stands, as the app's would */
@@ -1503,6 +1504,7 @@ static void go_step(view_t *v)
        it rolls while the arc waits for its speed is of the order's way: once that is used up the arc goes round at the speed it has or is given up
        (control_turn.c), and the drive ends after it. (Without this a wheel that never came to its speed, on the leash far from home or with a drive
        train that sticks, rolled straight on with its arc owed: 6 simulated robots in 32 went 2 to 4 m so.) */
+    if (set_ten() && turn_eight_over()) { go.far = go.done; } /* 3.9.0, set 10 (CT-69): the endless eight ended by itself: the drive ends where it is */
     if (control_arcs()) {
         if (!go.arced) {
             go.arced = true;
@@ -1512,7 +1514,7 @@ static void go_step(view_t *v)
         }
         if (!turn_arc_goes()) { go.done += go.way * v->drive; }
     } else if (go.arced) {
-        go.done += go.way * v->drive;
+        if (!(set_ten() && turn_eight())) { go.done += go.way * v->drive; } /* (3.9.0, set 10: the tails of the endless eight are not of the order's way) */
         go.left = go.far - go.done - GO_LAG * fmaxf(0.0f, go.way * c.wheel);
     } else if (set_rides()) {
         /* 3.3.0: by the plan's own way, not the wheel's. The wheel rolls to and fro under the body as it speeds up, and a goal that goes by that wheel swings
@@ -1615,6 +1617,7 @@ enum { FENCE_FREE = 0, FENCE_BRAKES, FENCE_HOME };
    7,700 deg left less than 3.7).
    FENCE_SLOPE_TEN at most (36 deg: the doubt is to hold what the heading may be off by, and a first run from cold may be 31 deg off at its end). It does not shrink while the robot stands: nothing the robot has sees its heading then (F27 tried the gyro three ways; F30 looked at
    what A + B gain in the standing seconds of flight 13, 75 windows: a scatter of 3 to 4 units/s, and no step with the zero's known error). */
+#define FENCE_ZERO_NINE   0.025f      /* deg/s: the least the zero is unsure by while set 9 flies (that set keeps no line by the thermometer) */
 #define FENCE_NET         0.08f       /* 1/1024 a deg: 0.45 per cent */
 #define FENCE_ALL         0.0054f     /* 1/1024 a deg: 0.03 per cent */
 #define FENCE_ZERO        0.0894f     /* 1/1024 for each deg/s the zero may be off, a tick */
@@ -1642,10 +1645,13 @@ static __attribute__((noinline)) void fence_step(view_t *v)
 {
     if (!fenced() || !v->running || !h.let_go) { fence.stage = FENCE_FREE; fence.doubt = FENCE_SLOPE; fence.tries = 0u; fence.deaf = false; fence.slows = 0u; fence.zero = fence.net = fence.all = 0.0f; return; }
     fence.ran = true;
+    /* (The attack of F30: counted under set 10 alone, a run that flew some blocks under set 9 came back with a doubt of 5 deg for a heading 5.5 off, and 23 of 64
+       simulated robots were outside by up to 45 cm. What the doubt is made of is counted under every set; under set 9 the zero by what that set does not
+       know of it.) */
+    fence.zero += FENCE_ZERO * (set_ten() ? attitude_zero_unsure() : fmaxf(attitude_zero_unsure(), FENCE_ZERO_NINE));
+    fence.net += DT * v->att->turn_rate;
+    fence.all += DT * fabsf(v->att->turn_rate);
     if (set_ten()) {
-        fence.zero += FENCE_ZERO * attitude_zero_unsure();
-        fence.net += DT * v->att->turn_rate;
-        fence.all += DT * fabsf(v->att->turn_rate);
         fence.doubt = fminf(FENCE_SLOPE_TEN, FENCE_SLOPE + fence.zero + FENCE_NET * fabsf(fence.net) + FENCE_ALL * fence.all);
     } else {
         fence.doubt = fminf(FENCE_SLOPE_END, fence.doubt + (fence.doubt < FENCE_SLOPE_MOST ? FENCE_GROWS : 0.0f) + FENCE_TURNS * fabsf(v->att->turn_rate));
@@ -1692,7 +1698,18 @@ static __attribute__((noinline)) void fence_step(view_t *v)
     const bool ten = set_ten();
     const float rate = turn_arc_way(), radius = FENCE_WIDER * fminf(fabsf(v->drive_calm) * 11459.0f / (fabsf(c.turns_calm) + 1.0f), (ten ? 1.0f : 1.2f) * turn_arc_radius());
     const bool round = set_nine() && turn_arc_goes() && c.speed != 0.0f && turn_arc_straight() % 3u == 0u && (fabsf(c.turns_calm) > FENCE_RATE || (ten && fence.slows > 0u)); /* (set 10: slowed to a crawl it turns at 23 deg/s, and is a circle still) */ /* (no rounds, or a half round; and it does turn: an arc that only rolls on is a drive) */
-    if (round) {
+    float ex = 0.0f, ey = 0.0f, reach = 0.0f;
+    if (ten && turn_eight_disc(&ex, &ey, &reach)) {
+        /* 3.9.0, set 10 (CT-69): the endless eight is judged as the whole figure, the disc round its crossing that its circles and their tails stay in: where that
+           reaches beyond the fence the figure ends, and the robot, which is inside it, brakes, stands and comes home. (Judged circle by circle and as a drive
+           straight on in between, the tails ended it: 39 cm of stopping way where it faces the side, simulated.) */
+        int32_t most = fence_over((int32_t)(ex + reach), (int32_t)ey);
+        int32_t there = fence_over((int32_t)(ex - reach), (int32_t)ey); most = there > most ? there : most;
+        there = fence_over((int32_t)(ex + reach), (int32_t)(ey + reach)); most = there > most ? there : most;
+        there = fence_over((int32_t)(ex + reach), (int32_t)(ey - reach)); most = there > most ? there : most;
+        acts = most > 0 && most > now;
+        fence.slows = 0u;
+    } else if (round) {
         const float way = c.speed < 0.0f ? -rate : rate;
         float rx = way * radius * h.sine, ry = -way * radius * h.cosine, left = fminf(turn_arc_left(), 300.0f); /* from the circle's centre to the wheel */
         const float cx = h.x - rx, cy = h.y - ry;
@@ -1706,9 +1723,9 @@ static __attribute__((noinline)) void fence_step(view_t *v)
             most = there > most ? there : most;
             left -= step;
         }
-        if (turn_arc_left() < 300.0f && !(set_ten() && turn_arc_next())) { /* ... and where it would stand once the arc is over and it rolls on as it faces then (3.9.0, set 10: not while
-                                                                             another arc waits: it does not roll on so, and that arc is judged from its first tick. Whole runs, simulated: a slalom
-                                                                             at 0.47 m/s was ended at its first arc, 13 cm from home) */
+        if (turn_arc_left() < 300.0f) { /* ... and where it would stand once the arc is over and it rolls on as it faces then. (3.9.0, set 10, as first built, did not
+                                           judge this while another arc waited, for a slalom that was ended at its first arc. The attack of F30: an arc that ends facing an
+                                           edge with another behind it then left by up to 46 cm, 9 of 64 simulated robots, where set 9 keeps all 7 cm inside. It is judged.) */
             const float on = (rate < 0.0f ? -by_speed : by_speed) / radius;
             const int32_t there = fence_over((int32_t)(cx + rx - on * ry), (int32_t)(cy + ry + on * rx));
             most = there > most ? there : most;
@@ -3304,7 +3321,10 @@ void control_step(const control_in_t *in, control_out_t *out)
         v.top = control_arcs() ? fminf(drive_top(), set_seven() ? LAW_ARC_TOP : ARC_TOP) : drive_top();
         v.lean = c.leans;
         v.lean_asked = c.arc_lean;
-        { const float told = 0.0174533f * (float)limit_run.roll; v.arc_tan = set_nine() ? told * (1.0f + 0.3333f * told * told) : 0.0f; }
+        v.place_x = h.x; v.place_y = h.y; v.place_faces = h.faces;
+        arc_told = set_ten() ? turn_eight_lean(arc_lean_most()) : 0.0f; /* 3.9.0, set 10: the endless eight tells its own lean, lap by lap */
+        if (arc_told == 0.0f && !(set_ten() && turn_eight())) { arc_told = (float)limit_run.roll; }
+        { const float told = 0.0174533f * arc_told; v.arc_tan = set_nine() ? told * (1.0f + 0.3333f * told * told) : 0.0f; }
         common_acc = turn_step(&v);
         if (set_nine() && in->sup->direction_active) { turn_owes_none(); } /* (the second attack, F29: a direction seen for one tick left the arc it ended owed, and the robot turned alone) */
         if (set_seven()) { alg_round(v.att->heading_deg, v.att->turn_rate, v.common, v.running && v.drive_calm >= LAW_ROLLS); } /* 3.5.0: the observer round */
@@ -3316,7 +3336,9 @@ void control_step(const control_in_t *in, control_out_t *out)
                the body has (control_turn.c). */
             const float circle = 57.29578f * fw_atan2(ARC_LEAN * v.drive_calm * turn_arc_rate(), 1.0f);
             c.arc_lean = towards(c.arc_lean, clampf(circle, arc_lean_most()), ARC_LEANS * DT);
-            const float arc_top = dialled(DIAL_ARC_TOP, LEAN_ARC_TOP), arc_up = dialled(DIAL_ARC_UP, LEAN_ARC_UP); /* (3.8.0: the dials) */
+            float arc_top = dialled(DIAL_ARC_TOP, LEAN_ARC_TOP); /* (3.8.0: the dials) */
+            const float arc_up = dialled(DIAL_ARC_UP, LEAN_ARC_UP);
+            if (set_ten() && turn_eight_speed() != 0.0f) { arc_top = fminf(arc_top, fmaxf(LEAN_ARC_LEAST, turn_eight_speed())); } /* 3.9.0, set 10: the eight is as fast as its radius leans so */
             /* 3.8.0, set 9: ... and so does an arc that goes round from its first tick, as every arc asked at speed does. Set 8 has what the arc before left there, or
                LEAN_ARC_LEAST after switch-on: its plan stepped from 29 counts a tick to 22 as the circle began, and it braked into the curve (simulated). */
             const uint8_t straight = set_nine() && turn_arc_straight() < 3u ? turn_arc_straight() : 0u;
@@ -3326,7 +3348,7 @@ void control_step(const control_in_t *in, control_out_t *out)
                 arc8 = towards(arc8, straight == 1u ? ROUND_CRAWL : arc_fast, ROUND_BRAKES * DT);
             } else if (!turn_arc_goes() || (set_nine() && !arc9)) { arc8 = fminf(arc_top, fmaxf(ARC_TOP, fabsf(v.drive_calm))); } /* it begins at the speed it rolls at: a plan that stepped down to 31 braked at 8 deg as the arc began */
             else {
-                const float asks = limit_run.roll != 0u ? arc_up : clampf(LEAN_ARC_GAIN * arc_pays, arc_up);
+                const float asks = arc_told != 0.0f ? arc_up : clampf(LEAN_ARC_GAIN * arc_pays, arc_up);
                 float gets = fabsf(circle) > arc_lean_most() ? -2.0f * arc_up : fabsf(circle) > arc_lean_most() - LEAN_ARC_ROOM ? fminf(asks, 0.0f) : asks;
                 /* 3.8.0, set 9 (CT-65; the owner: "speeding up into the lean"): an arc that goes round tighter than it was told, for the lean that was told
                    (control_turn.c), gets faster until its own radius leans so. (A speed that followed the body's lean as well, 4 counts a tick per s for each
