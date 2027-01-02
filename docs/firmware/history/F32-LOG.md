@@ -115,16 +115,22 @@ ask, not end the day**.
 
 No robot fell and none was outside in these. Told 0.6 m/s (`--speed 45`) every row is the same to the round: the ring flies no faster.
 
-**The change of direction is rare in the simulated robots.** At 40 cm they flew 248 rounds to the left and 14 to the right, and the middle robot never
-changed direction in two minutes: A + B began at +35 and stood at +7 to +16 after seven to nine rounds to the left, while one round to the right takes
-about 95 to 105 (as the robot tells it in note 40: -48 to -58 a round to the left, +94 to +104 to the right). The Chief of Staff's flown prices (28 and 81
-at 45 cm) say three left for one right: **the simulated tyre makes the left round too cheap, and flight 14's notes will say what it is.**
+**The change of direction, counted from the heading itself.** At 40 cm the middle robot changes its direction **8 or 9 times in two minutes**: about two
+rounds to the left, through the middle, most of a round to the right, through the middle again. It turns 14.7 rounds' worth to the left and 6.7 to 7.4 to
+the right. A round to the left moves A + B by 45 to 58 units one way and a round to the right by 93 to 104 the other way (as the robot tells it in note
+40), so **two to the left for one to the right**; the Chief of Staff's flown prices (28 and 81 at 45 cm) say three for one, and flight 14's notes will say
+what it is. At 35 cm it changes 10 to 12 times, at 30 cm 13 or 14. A stretch to the right is seldom a whole round, so the robot tells few of them (at 40
+cm 248 whole rounds told to the left, 14 to the right). **Until F32's last hour `ring.py` counted the changes between those whole rounds and found none,
+and this log said that the robot never changed its direction: that was the count's mistake, not the robot's.**
 
 **What the order asked and what is there.** "First master the large circle: round within 3 cm, 5 rounds on end, in 9 of 10 simulated robots": **27 of 32 at
-40 cm from a fresh start** (84 in 100), a round within 1.5 cm in the middle and 2.8 cm for 9 in 10. In the long run, after a walk and other blocks: 5 rounds
-or more in 62 of 80 rings of 40 cm. **"At 0.5, then 0.6 m/s" is not reached**: the ring rolls at 0.38 m/s at 40 cm and slower when tighter; the law slows
-an arc to what its lean and its reaction wheels allow, and told 0.6 it flies as told 0.5. **A ring to the right is dear**: it costs 95 to 180 units more
-than to the left in the simulated robots, and the drive's own pull winds A + B the same way.
+40 cm from a fresh start** (84 in 100), a round within 1.5 cm in the middle and 2.8 cm for 9 in 10. **On 32 other robots** (`--first 7100`; the ring's
+numbers were chosen on the first 32) **19 of 32**: the fence refuses four at once (their step to the side ran 3 to 4 cm on), the wheels of two are spent,
+one falls. So **46 of 64, 72 in 100**; at 35 cm 20 and 19 of 32, at 30 cm 10 and 10, the tight rings as in the table. (A step to the side one quarter turn
+shorter flew 50 of 64 from a fresh start, and in the long run the fence then ended 57 of 94 rings of 40 cm: not taken.) In the long run, after a walk and
+other blocks: 5 rounds or more in 62 of 80 rings of 40 cm (51 of 76 on the other robots). **"At 0.5, then 0.6 m/s" is not reached**: the ring rolls at 0.38 m/s at 40 cm and slower when tighter; the law slows
+an arc to what its lean and its reaction wheels allow, and told 0.6 it flies as told 0.5. **A round to the right costs about twice a round to the left**
+in the simulated robots (93 to 104 units against 45 to 58), and the drive's own pull winds A + B the same way.
 
 **Found and mended on the way** (each in whole runs of 32 robots):
 

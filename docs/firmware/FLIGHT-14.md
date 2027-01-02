@@ -66,16 +66,18 @@ walked last, after the sides have shown that its count holds. **Nothing is neare
 | Radius | Rounds on end within 3 cm (middle robot; floor 1, floor 2) | 5 or more on end | A round is round within (middle; 9 in 10) | Rolls at | What ends it |
 |---|---|---|---|---|---|
 | 45 cm | does not fit: a disc of 90 cm and the doubt on a landing of 120 | - | - | - | the fence refuses it; the app leaves it out |
-| 40 cm | 7; 6 | 27 of 32 | 1.5 to 1.7 cm; 2.8 | 0.38 m/s | told to stop after its time |
-| 35 cm | 6; 6 | 20 of 32 | 1.7 to 1.9 cm; 3.3 | 0.34 m/s | told to stop; its wheels spent in 3 of 32 |
-| 30 cm | 4; 4 | 10 of 32 | 2.0 to 2.1 cm; 4.4 | 0.30 m/s | told to stop; its wheels spent in 4 of 32 |
+| 40 cm | 7; 6 | 27 of 32 (19 of 32 other robots) | 1.5 to 1.7 cm; 2.8 | 0.38 m/s | told to stop after its time |
+| 35 cm | 6; 6 | 20 of 32 (19) | 1.7 to 1.9 cm; 3.3 | 0.34 m/s | told to stop; its wheels spent in 3 of 32 |
+| 30 cm | 4; 4 | 10 of 32 (10) | 2.0 to 2.1 cm; 4.4 | 0.30 m/s | told to stop; its wheels spent in 4 of 32 |
 | 25 cm | 3 rounds one way (the least 2) | 2 of 32 | 1.0 cm; 1.6 | 0.38 m/s | its wheels spent: it leaves by itself, upright |
 | 20 cm | 2 (the least 1) | none | 0.9 cm; 1.5 | 0.36 m/s | the same |
 | 15 cm | 2 (the least 1) | none | 1.0 cm; 1.9 | 0.29 m/s | the same |
 
 **Not reached, and said so**: "5 rounds on end within 3 cm in 9 of 10" holds for 27 of 32 robots at 40 cm from a fresh start, and for about three rings of
 four in the long run. The ring does not roll at the 0.5 or 0.6 m/s it is told: the law slows an arc to what its lean and the reaction wheels allow, 0.38 m/s
-at 40 cm; told 0.6 it flies as told 0.5. A ring to the right costs the reaction wheels far more than one to the left, as on flight 13.
+at 40 cm; told 0.6 it flies as told 0.5. **What it looks like**: about two rounds to the left, through the middle in an S, most of a round to the right, through the
+middle again: 8 or 9 changes of direction in two minutes at 40 cm. A round to the right costs the reaction wheels about twice a round to the left (simulated:
+93 to 104 units of A + B against 45 to 58), as on flight 13. In brackets: the same rings on 32 robots the numbers were not chosen on.
 
 ## 3. The run, block by block
 

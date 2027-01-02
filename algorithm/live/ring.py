@@ -161,12 +161,19 @@ def one(task) -> dict:
     ab = figure[:, C["a"]] + figure[:, C["b"]]
     rolling = np.abs(figure[:, C["v"]]) > 8.0
     moved = max((math.hypot(r[3] - rounds[0][3], r[4] - rounds[0][4]) for r in rounds), default=0.0)
-    changes = sum(1 for a, b in zip(rounds, rounds[1:]) if a[1] != b[1])
     apart = figure[:, C["a"]] - figure[:, C["b"]]
     arcs = np.nonzero(figure[:, C["flags"]].astype(int) & 32)[0]       # while it turns: the ring, from its first tick to where it left
     first, last = (int(arcs[0]), int(arcs[-1])) if len(arcs) else (0, 0)
+    # A change of direction: the body's turning changes its sign (the S's first half goes the same way round, its second half the other way). Counted from the
+    # heading itself, half a second at a time. (Until F32's last night the changes were counted between the whole rounds the robot tells, note 40: a stretch
+    # to the right is seldom a whole round, so nearly every change was missed, and the log said that the robot never changed its direction.)
+    rate = (yaw[first + 100 : last + 1 : 20] - yaw[first : last + 1 - 100 : 20]) / (100 * bench.DT) if last - first > 200 else np.zeros(0)
+    way_now = np.sign(rate[np.abs(rate) > 15.0])
+    changes = int((way_now[1:] != way_now[:-1]).sum())
+    step = np.diff(yaw[first : last + 1]) if last > first else np.zeros(0)
+    turned = (float(step[step > 0].sum()) / 360.0, float(-step[step < 0].sum()) / 360.0)      # rounds' worth of turning to the left and to the right
     return {"world": world, "number": number, "ended": ended, "seconds": len(figure) * bench.DT, "rounds": len(rounds), "on_end": best,
-            "within": sorted(r[2] for r in rounds), "moved": moved, "changes": changes,
+            "within": sorted(r[2] for r in rounds), "moved": moved, "changes": changes, "turned": turned,
             "left": [r[5] for r in rounds if r[1] > 0], "right": [r[5] for r in rounds if r[1] < 0],
             "n_left": sum(1 for r in rounds if r[1] > 0), "n_right": sum(1 for r in rounds if r[1] < 0),
             "leant": float(np.percentile(np.abs(figure[:, C["roll"]])[rolling], 90)) if rolling.any() else 0.0,
@@ -203,8 +210,10 @@ def measure(worlds, robots, radius=45, ahead=10, seconds=60.0, speed=0, askew=4.
                 f"the centre moved at most: median {100 * float(np.median([r['moved'] for r in part])):.1f} cm, the worst robot {100 * max(r['moved'] for r in part):.1f}")
         left = [v for r in part for v in r["left"]]
         right = [v for r in part for v in r["right"]]
-        say(f"      a round takes of A + B: to the left {np.median(left) if left else 0:+.0f}, to the right {np.median(right) if right else 0:+.0f} (medians); rounds to the left {sum(r['n_left'] for r in part)}, "
-            f"to the right {sum(r['n_right'] for r in part)}; changes of direction: median {sorted(r['changes'] for r in part)[n // 2]}")
+        say(f"      a round takes of A + B: to the left {np.median(left) if left else 0:+.0f}, to the right {np.median(right) if right else 0:+.0f} (medians); whole rounds told to the left {sum(r['n_left'] for r in part)}, "
+            f"to the right {sum(r['n_right'] for r in part)}")
+        say(f"      changes of direction: median {sorted(r['changes'] for r in part)[n // 2]}, the least {min(r['changes'] for r in part)}; it turned (medians) "
+            f"{np.median([r['turned'][0] for r in part]):.1f} rounds' worth to the left and {np.median([r['turned'][1] for r in part]):.1f} to the right")
         say("      ended: " + ", ".join(f"{k} {v}" for k, v in sorted(why.items())) + f"; falls {sum(r['fell'] for r in part)}; outside the true landing {sum(r['over'] > 0 for r in part)}"
             f" (nearest to an edge: {-max(r['over'] for r in part):.0f} cm inside)")
         mid = [float(np.median([r["wheels"][k] for r in part])) for k in range(5)]
@@ -235,6 +244,7 @@ def main() -> int:
     ap.add_argument("--show", action="store_true")
     ap.add_argument("--name", default="live")
     ap.add_argument("--define", action="append", default=[])
+    ap.add_argument("--first", type=int, default=7000, help="the first robot's number: others than those the numbers were chosen on (7000 to 7015) judge them fairly")
     args = ap.parse_args()
     worlds = args.world.split(",")
     if args.ladder:
@@ -242,8 +252,8 @@ def main() -> int:
             for radius in RADII:
                 measure(worlds, args.robots, radius, args.ahead, args.seconds, speed, args.askew, args.hold, fenced=not args.no_fence, way=-1 if args.right else 1)
         return 0
-    measure(worlds, args.robots, args.radius, args.ahead, args.seconds, args.speed, args.askew, args.hold, show=args.show, fenced=not args.no_fence, way=-1 if args.right else 1,
-            name=args.name, defines=tuple(args.define))
+    measure(worlds, args.robots, args.radius, args.ahead, args.seconds, args.speed, args.askew, args.hold, first=args.first, show=args.show, fenced=not args.no_fence,
+            way=-1 if args.right else 1, name=args.name, defines=tuple(args.define))
     return 0
 
 
