@@ -800,6 +800,7 @@ try {
       check(await page('document.documentElement.scrollWidth <= innerWidth'), 'on a phone nothing is wider than the page');
       const small = await page('[...document.querySelectorAll("main button, main input")].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 44 || r.right > innerWidth + 1 || r.left < 0); }).map(e => e.textContent || e.name || e.type)');
       check(small.length === 0, `every button and slider is large enough and on the page ${small.join(', ')}`);
+      check(await page('new Set([...document.querySelectorAll(".facts > div")].map(e => Math.round(e.getBoundingClientRect().top))).size === 1'), 'the three flown figures stand in one row');
       await shots(`phone-${colours}`);
     }
     await open(1280, 900, false, 'dark', true);

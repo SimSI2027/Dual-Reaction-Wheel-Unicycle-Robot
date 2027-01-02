@@ -80,7 +80,7 @@ svg text { font: 15px var(--text); fill: var(--soft); text-anchor: middle; }
 
 /* the recording */
 .scene.picture { height: min(48vh, 440px); min-height: 300px; margin: -4px -8px 0; border: 0; background: none; }
-.facts { margin: 0 0 20px; } .facts dt { font: 600 clamp(22px, 2.3vw, 30px)/1.1 var(--readout); } .facts dd { font-size: 15px; line-height: 1.35; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; } .facts dt { font: 600 clamp(22px, 2.3vw, 30px)/1.1 var(--readout); } .facts dd { font-size: 15px; line-height: 1.35; }
 
 .more { border-top: 1px solid var(--edge); padding: 56px 0 64px; }
 .more ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 64px; list-style: none; padding: 0; margin: 0; color: var(--soft); }
@@ -96,6 +96,7 @@ svg text { font: 15px var(--text); fill: var(--soft); text-anchor: middle; }
   figure > svg { max-height: none; } figure.tall > svg { max-height: 300px; }
   .line { font-size: clamp(21px, 6.6vw, 30px); } .line button { padding: 4px 0; min-width: 0; flex: 1 1 36px; }
   .more ul { grid-template-columns: minmax(0, 1fr); }
+  #curve .lean .sum { display: block; margin-top: 4px; }
   #curve .slide, #formula .slide, #observer .slide { grid-template-columns: 4em minmax(0, 1fr) 6.6em; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
