@@ -30,7 +30,6 @@ figcaption p { margin: 0; }
 #curve .slide, #formula .slide, #observer .slide { grid-template-columns: 5.2em minmax(0, 1fr) 8.4em; }
 #curve .slide output, #formula .slide output, #observer .slide output { grid-column: 3; text-align: right; }
 input[type=range] { width: 100%; min-height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; touch-action: pan-y; }
-.pill.real { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 
 /* the robot and what acts on it */
 svg text { font: 15px var(--text); fill: var(--soft); text-anchor: middle; }
@@ -81,11 +80,6 @@ svg text { font: 15px var(--text); fill: var(--soft); text-anchor: middle; }
 
 /* the recording */
 .scene.picture { height: min(48vh, 440px); min-height: 300px; margin: -4px -8px 0; border: 0; background: none; }
-#flown .map { position: absolute; right: 4px; top: 8px; width: 31%; height: 42%; max-height: none; overflow: visible; pointer-events: none; } .way { fill: none; stroke: var(--yaw); stroke-linejoin: round; } .here { fill: var(--ink); }
-.scene .hint { position: absolute; left: 12px; bottom: 6px; }
-.seek output { min-width: 7.2em; text-align: right; font-size: 16px; }
-.now, .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
-.now dt { font-weight: 400; font-size: 15px; color: var(--soft); } .now dd { margin: 0; font: 600 22px var(--readout); color: var(--ink); font-variant-numeric: tabular-nums; } .now .roll dd { color: var(--roll); } .now .pitch dd { color: var(--pitch); }
 .facts { margin: 0 0 20px; } .facts dt { font: 600 clamp(22px, 2.3vw, 30px)/1.1 var(--readout); } .facts dd { font-size: 15px; line-height: 1.35; }
 
 .more { border-top: 1px solid var(--edge); padding: 56px 0 64px; }
@@ -94,7 +88,6 @@ svg text { font: 15px var(--text); fill: var(--soft); text-anchor: middle; }
 
 @media (max-width: 860px) {
   body { font-size: 17px; }
-  header { align-items: flex-start; } .links { font-size: 15px; gap: 2px 14px; }
   .screen { grid-template-columns: minmax(0, 1fr); gap: 20px; min-height: 0; padding: 40px 0; align-items: start; }
   .screen.first { padding-top: 4px; }
   .tells { display: contents; } .tells > * { order: 1; margin: 0 !important; } .screen > figure { order: 2; } .tells > .small, .tells > .facts { order: 3; }

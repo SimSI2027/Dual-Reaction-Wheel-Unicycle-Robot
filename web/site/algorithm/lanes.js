@@ -3,10 +3,10 @@
 
 const SPAN = 6, KEEP = 1300;                               // seconds across; steps kept
 const LANES = [
-  { name: 'Sideways lean, °', least: 3, digits: 1, lines: [{ key: 'roll', colour: '--roll', label: 'real' }, { key: 'rollSeen', colour: '--ink', label: 'observer', dash: [2, 4] }] },
-  { name: 'Lean front to back, °', least: 3, digits: 1, lines: [{ key: 'pitch', colour: '--pitch', label: 'real' }, { key: 'pitchSeen', colour: '--ink', label: 'observer', dash: [2, 4] }] },
+  { name: 'Sideways lean, °', least: 3, digits: 1, lines: [{ key: 'roll', colour: '--roll', label: 'as it is' }, { key: 'rollSeen', colour: '--ink', label: 'what it believes', dash: [2, 4] }] },
+  { name: 'Lean front to back, °', least: 3, digits: 1, lines: [{ key: 'pitch', colour: '--pitch', label: 'as it is' }, { key: 'pitchSeen', colour: '--ink', label: 'what it believes', dash: [2, 4] }] },
   { name: 'Drive command, PWM: all of it, and what it answers', least: 2000, digits: 0, lines: [{ key: 'command', colour: '--ink', label: 'all' }, { key: 'lean', colour: '--pitch', label: 'lean', law: true }, { key: 'tipping', colour: '--pitch', label: 'tipping', dash: [6, 3], law: true }, { key: 'rest', colour: '--soft', label: 'wheel', law: true }] },
-  { name: 'Balance point has moved sideways, °', least: 1.5, digits: 1, lines: [{ key: 'moved', colour: '--roll', label: 'real' }, { key: 'movedSeen', colour: '--ink', label: 'observer', dash: [2, 4] }] },
+  { name: 'Balance point has moved sideways, °', least: 1.5, digits: 1, lines: [{ key: 'moved', colour: '--roll', label: 'as it is' }, { key: 'movedSeen', colour: '--ink', label: 'what it believes', dash: [2, 4] }] },
 ];
 const signed = (value, digits) => (Number(value.toFixed(digits)) === 0 ? (0).toFixed(digits) : value.toFixed(digits)).replace('-', '−');
 

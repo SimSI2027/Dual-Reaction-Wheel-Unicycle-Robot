@@ -1,0 +1,8 @@
+/* Copyright (c) 2026 ED. MIT licence. The replay of flight 13 (flown.js), on "Algorithms for Everyone" and on the algorithm's page. */
+.map { position: absolute; right: 4px; top: 8px; width: 31%; height: 42%; max-height: none; overflow: visible; pointer-events: none; } .way { fill: none; stroke: var(--yaw); stroke-linejoin: round; } .here { fill: var(--ink); }
+.scene .hint { position: absolute; left: 12px; bottom: 6px; }
+.seek output { min-width: 7.2em; text-align: right; font-size: 16px; }
+.now { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.now dt { font-weight: 400; font-size: 15px; color: var(--soft); } .now dd { margin: 0; font: 600 22px var(--readout); color: var(--ink); font-variant-numeric: tabular-nums; } .now .roll dd { color: var(--roll); } .now .pitch dd { color: var(--pitch); }
+@media (max-width: 860px) { .now dd { font-size: 18px; white-space: nowrap; } .now { gap: 8px; grid-template-columns: 1fr 1.35fr 1fr; } }
+.pill.real { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }

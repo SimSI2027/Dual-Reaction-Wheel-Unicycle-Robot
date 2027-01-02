@@ -249,6 +249,18 @@ if (alone) {
 // 4. The algorithm's page (site/algorithm): its robot is algorithm/live's. Each law stands, bears a push it can bear, falls to one that is too hard, and its observer finds a weight.
 if (alone) {
   const bench = await loadBench(readFileSync(at('dist/algorithm/robot.wasm')), JSON.parse(readFileSync(at('dist/algorithm/robot.json'))));
+  // F31: it stands as calmly as the real one. Front to back flight 13 had 2.2 to 2.3 deg/s at 10 kHz; the middle of 60 seconds, each the root mean square of means of four ticks.
+  const calm = [];
+  for (let seed = 1; seed <= 3; seed++) {
+    bench.stand(SETS.leans, seed);
+    for (let second = 0; second < 20; second++) {
+      let squares = 0;
+      for (let i = 0; i < 50; i++) { let sum = 0; for (let k = 0; k < 4; k++) { bench.step(); sum += bench.value('pitch_rate') / 4; } squares += sum * sum; }
+      calm.push(Math.sqrt(squares / 50));
+    }
+  }
+  const middle = calm.sort((a, b) => a - b)[30];
+  check(middle > 1.5 && middle < 2.7, `the algorithm's page: its robot tips at ${middle.toFixed(2)} deg/s as it stands, flight 13 had 2.2 to 2.3`);
   for (const [name, set] of Object.entries(SETS)) {
     let stood = 0, far = 0, fell = 0, found = 0, kept = 0, told = 0;
     for (let seed = 1; seed <= 10; seed++) {
@@ -272,7 +284,7 @@ if (alone) {
       bench.run(1000);
       fell += bench.over;
     }
-    check(kept === { 1: 0, 8: 10 }[set] && told === 10, `who has the robot after a push, as the firmware notes it: the algorithm keeps it in ${kept} of 10`);
+    check(kept === (set === 1 ? 0 : 10) && told === 10, `who has the robot after a push, as the firmware notes it: the algorithm keeps it in ${kept} of 10`);
     check(stood === 10 && far < 8 && fell === 10 && Math.abs(found / 10 + 1) < 0.25, `the algorithm's page, set ${set} (${name}): ${stood} of 10 bear a push of 50 deg/s and lean ${far.toFixed(1)} deg at most, ${fell} of 10 fall at 130, and the observer finds ${(-found / 10).toFixed(2)} of a weight's 1.00 deg in 10 s`);
   }
 }

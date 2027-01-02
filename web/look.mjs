@@ -850,18 +850,18 @@ try {
     }
     await picture('algorithm-push');
     const who = () => read('who');
-    check(/3\.\d+\.\d+: the algorithm has it$/.test(await who()), `it opens with the set that answers by itself: "${await who()}"`);
+    check(await who() === 'Simulated: the algorithm of 3.8.0', `it opens with the law that flew last: "${await who()}"`);
     await set('size', '50');
     await until('bench.seconds > 1', 20);
     await press('[data-push="1,0"]');
     await wait(0.4);
-    check((await who()).endsWith('the algorithm has it'), `pushed at 50° a second it answers itself: "${await who()}"`);
+    check((await who()).includes(': the algorithm of'), `pushed at 50° a second it answers itself: "${await who()}"`);
     await set('law', 'old');
     await until('bench.seconds > 1', 20);
     check((await who()).endsWith(': the old law'), `and with the old law chosen it says so: "${await who()}"`);
     await picture('algorithm-guard');
     await set('law', 'leans');
-    check(await until('document.getElementById("who").textContent.endsWith("has it")', 10), 'and that the algorithm has it back');
+    check(await until('document.getElementById("who").textContent.includes(": the algorithm of")', 10), 'and that the algorithm has it back');
     await press('#weight');
     check(await until('bench.look().balance < 1.5', 5), 'the weight moves its balance point');
     const law = await page('[...document.getElementById("law").options].map(o => o.value)');
@@ -869,6 +869,11 @@ try {
     await set('size', '120');
     await press('[data-push="1,0"]');
     check(await until('bench.over', 10) && await until('!bench.over && bench.on', 15), 'pushed too hard it falls, and stands again by itself');
+    // F31: the real robot's recording, beside the simulated one, and nothing that says which is which is left out.
+    await page('document.getElementById("real").scrollIntoView()');
+    for (const clip of ['drive', 'circle', 'stand']) { await press(`#real [data-clip=${clip}]`); check(await until(`real.name === '${clip}' && real.now > 0.5`, 20), `flight 13's recording "${clip}" plays`); }
+    check((await page('document.querySelector("#real .pill").textContent')) === 'Flown, not simulated', 'and says that it is flown');
+    await picture('algorithm-real');
     await page('document.getElementById("curve").scrollIntoView()');
     await set('speed', '0.5'); await set('radius', '30');
     check((await read('lean')).startsWith('4.9° to the left'), `0.5 m/s on 30 cm: ${await read('lean')}, ${await read('rate')}, rolling ${await read('rolling')}, on the spot ${await read('spot')}`);
@@ -880,7 +885,7 @@ try {
     for (const colours of ['light', 'dark']) {
       await open(390, 844, true, colours);
       check(await page('document.documentElement.scrollWidth <= innerWidth'), 'on a phone nothing is wider than the page');
-      check(await page('[...document.querySelectorAll("#push button, #push select, #curve button")].every(e => { const r = e.getBoundingClientRect(); return r.height >= 44 && r.right <= innerWidth; })'), 'and every button is large enough and on the page');
+      check(await page('[...document.querySelectorAll("#push button, #push select, #real button, #curve button")].every(e => { const r = e.getBoundingClientRect(); return r.height >= 44 && r.right <= innerWidth; })'), 'and every button is large enough and on the page');
       await page('document.getElementById("push-title").scrollIntoView()');
       await wait(1);
       await picture(`algorithm-phone-${colours}`);

@@ -21,9 +21,19 @@ import model  # noqa: E402
 import planner  # noqa: E402
 
 
+# F31: the page's robot stood rougher than the real one (3.7 degrees a second front to back, where flight 13 had 2.2). Two of the model's numbers, which the
+# fit sees while the robot drives and hardly while it stands, did it, and the page's robot stands on flight 13's own instead. docs/ALGORITHM.md, chapter 11.
+STANDS_RR = 37.0         # 1/s^2: the tyre's answer to a lean. The fit's 45.3 is from driving; the seconds of standing alone give 36.0 +- 2.1 and 37.9 +- 2.3
+
+
+def stands(P: dict) -> dict:
+    """The drive needs no more to set off than to keep rolling: on flight 13 its wheel broke away at 576 to 672 PWM, the model wanted 1,000."""
+    return {**P, "rr": STANDS_RR, "fs": P["fc"]}
+
+
 def numbers() -> dict:
     p, _ = bench.robot("play", 0)
-    P = p["algo"]
+    P = p["algo"] = stands(p["algo"])
     balance = [p["place"]["roll_balance"], p["place"]["pitch_balance"]]
     axle = bench.robot_world.old.body.constants(P["w2r"], P["w2"], bench.robot_world.old.body.BODY)[2]
     f = planner.flown()

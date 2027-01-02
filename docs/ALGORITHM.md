@@ -458,6 +458,8 @@ against and what happens without it, is in [the log](firmware/history/F24-LOG.md
 | Old law, set 1 (3.7.0) | 0 | 0 | 0 | 18 |
 | 3.6.0, set 7 (3.7.0) | 0 / 0 | 0 / 0 | 4 / 0 | 22 / 0 |
 | 3.7.0, set 8 | 0 / 1 | 0 / 1 | 4 / 1 | 17 / 1 |
+| 3.8.0, set 9, and the old law beside it (3.9.0; `--sets 1,9,10`) | 0 / 0 (0) | 0 / 0 (0) | 4 / 0 (0) | 20 / 0 (17) |
+| 3.9.0, set 10 | 0 / 0 | 0 / 0 | 5 / 0 | 19 / 0 |
 | 3.2.0, set 2 (as measured with 3.3.0; no longer in 3.7.0) | 0 / 100 | 0 / 100 | 8 / 100 | 44 / 100 |
 | 3.3.0, set 4 (as measured with 3.3.0; no longer in 3.7.0) | 0 / 3 | 0 / 3 | 4 / 3 | 20 / 4 |
 
@@ -1032,6 +1034,10 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on the ot
   wheel's stop sees it; the algorithm's does not (its observer takes the angle it is held at for the balance point, and the law calms its wheels),
   and the reaction wheels' stop ends it later. Not mended: a rule for "the body does not answer" would be new and unflown
   ([Q78](../firmware/QUESTIONS.md)). Every other fault of the campaign is stopped in time under the algorithm too (2,400 robots).
+- **The fitted robot stands rougher than the real one under sets 8 to 10** (F31, after the owner saw it on the page): it tips front to back at 3.7 °/s in the middle second where flight 13's recordings have 2.3, in a hunt that never rests. Two numbers
+  do it, which the fit sees while the robot drives and hardly while it stands. **Setting off**: the model needs 1,000 PWM, the flown wheel broke away at 576 to 672, no more than keeps it rolling. **The tyre's answer to a lean** (`rr`): 45.3 fitted, 36.0 ± 2.1 and
+  37.9 ± 2.3 from the standing seconds alone. With both ([`algorithm/page.py`](../algorithm/page.py), `stands`) the page's robot tips at 2.1 °/s. What stays: the real robot rests and then steps (its command varies by 89 PWM in the middle second, its wheel rocks 7.5 mm), the
+  simulated one corrects all the time (413 PWM, 2.7 mm). The fitted parameters, the gains and every other figure here are as they were: whether a new fit should take these two over is open.
 - **The observer does not estimate the pull or the gyro's bias**: the old filter and 3.1.2's rule keep them (chapter 4).
 - **Friction is one number in the model and is not one number on the robot** (489 PWM fitted, about 190 while rolling: chapter 4). The planner's sprint
   reserve is computed with the larger one and is therefore on the safe side.

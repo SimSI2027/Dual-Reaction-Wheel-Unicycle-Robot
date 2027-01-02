@@ -1288,3 +1288,14 @@ The order and what came of it: [F30's log](../firmware/history/F30-LOG.md); the 
 - **Unchanged**: arming from 23.1 V, disarming below 23.0 V while armed and not started, the robot's stop at 22.2 V for 5 s: all by the raw reading.
 - **The sounds, replayed**: flight 11: 119 tones and 6 times "Battery low." before, 1 warning after; flight 12: 13 and 3, 0 after; flight 13: 144 and 14, 1 after.
 - **The pull was the other sound that repeated**: 103, 59 and 118 times on those flights. It is said as the first of a run and when it changed by 2 units/s² or more. "The fence." stays: each one tells of something the robot did.
+
+## 89. "Algorithms for Everyone", and the algorithm's page stands as the robot does (2027-01-01, F31; the owner away: "Don't ask: decide and write it down")
+
+- **One idea a screen, one picture each, nothing to install and nothing to know.** The curve begins with a motorcycle, because at 26° the two pushes are seen apart and at the robot's 5.8° they are not; the robot is one button further.
+- **K is tried out on a small model in the page**, with the real gains (930 PWM a degree), marked "Simulated". Too weak is an eighth of the robot's own, too strong four times: there the small model surely falls and surely shakes (it stands from a quarter to 2.4 times).
+- **Flown and simulated never share a picture.** The loop's numbers and the replay are flight 13's readings, straight lines between them; leans drawn larger say so, and how much.
+- **The algorithm's page was rougher than the robot because of its model, not its law**: 3.7 °/s front to back in the middle second for 2.3 flown, under every set alike. Two numbers the fit sees while driving and hardly while standing: the push to set off (1,000 PWM for 576 to 672 flown) and the
+  tyre's answer to a lean (45 for 36 to 38). They are changed **in the page's robot only** (`algorithm/page.py`): now 2.1. `check.mjs` holds it between 1.5 and 2.7. The fitted parameters, the gains and every simulated figure of 3.9.0 stay; whether the next fit takes the two over is the next firmware's question.
+- **Left as it is, and said on the page**: the real robot rests and then takes one step, the simulated one corrects a little all the time. Leans are no longer drawn four times larger unless asked: that alone made it look rough.
+- **The long list went to where it belongs** (`docs/ALGORITHM.md`, chapter 9, already had every number of it); the page keeps three cards: flown, simulated, not good yet.
+- **The demo page** lost two thirds of its text above the robot; the history of the turning laws folds away; its drive buttons stood in a column 50 pixels wide and two lists ran off a phone's screen.

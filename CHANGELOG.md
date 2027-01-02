@@ -48,6 +48,8 @@ Tried in the simulator only, unless a line says otherwise.
 
 ### Changed
 
+- **The algorithm's page** stands as calmly as the real robot (2.1 °/s front to back for 2.3 flown; 3.7 before), shows the recording of flight 13 beside the simulation, and lets you choose the algorithm of 3.8.0, which flew last, 3.9.0, which is built, or the old law.
+- **The demo page** is shorter, and its buttons and lists fit every screen.
 - **Space between two runs of a flight**, with the robot not armed, no longer ends the flight: in the app's window it still sends its stop, and typed into another window it is not taken. While the robot is armed or running,
   Space stops it from any window and ends the flight, as before. Esc, STOP and a spoken "stop" end the flight at any time.
 - **Enter does nothing on a flight day** (once the day's sentence is typed).

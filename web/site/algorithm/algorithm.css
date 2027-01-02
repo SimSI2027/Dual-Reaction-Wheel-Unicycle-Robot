@@ -26,5 +26,9 @@ h3 { font: 600 18px/1.2 var(--readout); margin: 0 0 6px; }
 #chart .rolls { stroke: var(--yaw); stroke-width: 2; stroke-dasharray: 6 4; } #chart .now { fill: var(--roll); stroke: var(--card); stroke-width: 2; }
 .wide { margin: 20px 0 0; overflow-x: auto; }
 .wide img { display: block; width: 100%; max-width: 1080px; min-width: 720px; height: auto; }
+.tick[hidden] { display: none; } #real .row { flex-wrap: wrap; } #real .now div { border: 0; padding: 0; } #real dd.roll { color: var(--roll); } #real dd.pitch { color: var(--pitch); }
+.beside td, .beside thead th { white-space: nowrap; } .how .cards { margin-top: 0; } .how .cards + p { margin: 14px 0 28px; }
+.beside { border-collapse: collapse; width: 100%; font-size: 15px; font-variant-numeric: tabular-nums; } .beside caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+.beside th, .beside td { text-align: right; padding: 6px 0 6px 12px; border-top: 1px solid var(--edge); } .beside thead th, .beside thead td { border: 0; color: var(--soft); font-weight: 400; } .beside th[scope=row] { text-align: left; font-weight: 400; padding-left: 0; }
 code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 15px; }
-@media (max-width: 860px) { .tools { grid-row: auto; } #push .picture, #curve .picture { height: 44vh; min-height: 300px; } #push .plots { height: 520px; } .tools .row > label { flex: 1 1 100%; min-width: 0; max-width: 100%; } .tools select { flex: 1; min-width: 0; } }
+@media (max-width: 860px) { .wide::before { content: "Swipe the picture to see all of it."; position: sticky; left: 0; display: block; font-size: 14px; color: var(--soft); margin-bottom: 4px; } .tools { grid-row: auto; } #push .picture, #real .picture, #curve .picture { height: 44vh; min-height: 300px; } #push .plots { height: 520px; } .tools .row > label { flex: 1 1 100%; min-width: 0; max-width: 100%; } .tools select { flex: 1; min-width: 0; } }

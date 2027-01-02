@@ -55,6 +55,11 @@ td:first-child { font-weight: 600; } td:nth-child(2) { color: var(--soft); }
 .pad button { user-select: none; -webkit-user-select: none; touch-action: none; padding: 9px 6px; }
 .pad .up { grid-area: 1 / 2; } .pad .left { grid-area: 2 / 1; } .pad .down { grid-area: 2 / 2; } .pad .right { grid-area: 2 / 3; }
 .row, .runs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.laws { grid-column: 1 / -1; }
+.laws label, .laws select { min-width: 0; max-width: 100%; }
+summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+details p { margin: 0 0 10px; }
 .options { margin: 12px 0 32px; }
 .options label, .laws label { display: flex; gap: 8px; align-items: center; }
 .seek { flex: 1; display: flex; gap: 10px; align-items: center; min-width: 220px; }
@@ -69,10 +74,11 @@ dt { font-weight: 600; } dd { margin: 4px 0 0; color: var(--soft); }
 footer { color: var(--soft); font-size: 14px; padding-bottom: 24px; }
 .flown { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 16px; }
 .flown img, img.strip { display: block; width: 100%; height: auto; border: 1px solid var(--edge); border-radius: 8px; }
-.flown .note { grid-column: 1 / -1; margin: 0; }
+.flown .note { grid-column: 1 / -1; margin: 0; } #first { margin: 12px 0 4px; }
 img.strip { margin-bottom: 12px; }
 .go { display: inline-block; margin-left: 8px; padding: 6px 16px; border-radius: 8px; background: var(--yaw); color: var(--on-ink); font-weight: 600; text-decoration: none; white-space: nowrap; }
 @media (max-width: 860px) {
+  header { flex-wrap: wrap; gap: 8px 16px; } .links { flex: 1 1 100%; justify-content: flex-start; gap: 6px 18px; font-size: 15px; } .laws label { flex: 1 1 100%; } .laws select { flex: 1; }
   .stage { grid-template-columns: minmax(0, 1fr); }
   .flown { grid-template-columns: minmax(0, 1fr); } .go { margin: 8px 0 0; }
   .choice label { flex: 1 1 100%; justify-content: space-between; } th, td { padding-right: 8px; }

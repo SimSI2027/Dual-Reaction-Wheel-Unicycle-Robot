@@ -9,6 +9,7 @@
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="../mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../flown.css">
 <link rel="stylesheet" href="algorithm.css">
 <script type="module" src="page.js"></script>
 </head>
@@ -21,7 +22,7 @@
   <section class="intro">
     <h1>One law for a robot on one wheel</h1>
     <p>An observer estimates what the sensors show and what none of them shows. A law computed from a model of the robot answers: it stands, drives and leans into curves. Here you can push it and look inside.</p>
-    <p class="state"><strong>This page is simulated; the algorithm has flown.</strong> On 29 December 2026 it beat the old law on the real robot in seven of eight pairs and did not fall in eight runs. On 30 December its newer sets flew for 26 minutes: quarter curves ended within 1° of their heading, the slalom is not good yet, and it fell twice with its drive at the limit. Its model was fitted to flights of the real robot and tested on flights it never saw.</p>
+    <p class="state"><strong>What you push here is simulated; the algorithm has flown.</strong> Last on 1 January 2027 with firmware 3.8.0: 34 minutes on one wheel, no fall in ordinary driving, eight tight circles of eight, leaning up to 15.4°. Built and not flown yet: 3.9.0. <a href="#real">The real robot’s recording is further down</a>.</p>
   </section>
 
   <section id="push" aria-labelledby="push-title">
@@ -35,18 +36,42 @@
         </div>
         <label class="slide">How hard <input id="size" type="range" min="10" max="120" step="5" value="50"><output id="size-says"></output></label>
         <div class="row">
-          <label>Law <select id="law"><option value="leans">The algorithm of 3.7.0</option><option value="old">The old law, as flown</option></select></label>
+          <label>Law <select id="law"><option value="leans">3.8.0, flown last</option><option value="next">3.9.0, built, not flown</option><option value="old">The old law, set by hand</option></select></label>
           <label>Time <select id="pace"><option value="1">Real</option><option value="0.25">A quarter</option><option value="0.05">A twentieth</option></select></label>
           <button id="weight" aria-pressed="false">Hang a weight on its left</button>
-          <label class="tick"><input id="larger" type="checkbox" checked> Draw leans four times larger</label>
+          <label class="tick"><input id="larger" type="checkbox"> Draw leans four times larger</label>
         </div>
       </div>
       <div class="plots"><canvas id="lines" aria-label="Lean, the observer's estimate, and the parts of the law's command over the last six seconds"></canvas></div>
     </div>
     <div class="cards">
-      <div><h3>The observer</h3><p>The dotted lines are what it believes. Hang the weight on: the robot now balances 1° further to the right, no sensor says so, and the lowest plot shows the observer finding most of it within two seconds.</p></div>
-      <div><h3>The law</h3><p class="equation">u = u<sub>ref</sub> − K (x̂ − x<sub>ref</sub>)</p><p>The third plot takes the drive's command apart: so much for the lean, so much for how fast it tips, the rest for the wheel's speed and place. K is computed from the model, not tried out.</p></div>
-      <div><h3>Where it ends</h3><p>Of 100 sideways shoves of 80° a second, at robots up to 20 % off, 4 end on the floor with the algorithm of 3.7.0 and none with the old law; at 100° a second 17 and 18. So it bears hard shoves no better than the old one. It answers them itself: a guard gives 1 shove in 100 to the old law, for a second, and the plots are shaded then. Until 3.2.0 that was every shove from 30° a second on.</p></div>
+      <div><h3>The observer</h3><p>The dotted lines are what it believes. Hang the weight on: the robot now balances 1° further to the right, no sensor says so, and the lowest plot shows the observer finding three quarters of it within two seconds.</p></div>
+      <div><h3>The law</h3><p class="equation">u = u<sub>ref</sub> − K (x̂ − x<sub>ref</sub>)</p><p>The third plot takes the drive's command apart: so much for the lean, so much for how fast it tips, the rest for the wheel's speed and place. K is computed from the model, not tried out. <a href="../everyone/#t-formula">Each symbol in plain words</a>.</p></div>
+      <div><h3>Where it ends</h3><p>Of 100 sideways shoves of 80° a second, at robots up to 20 % off, 4 end on the floor with the algorithm of 3.8.0, 5 with 3.9.0 and none with the old law; at 100° a second 20, 19 and 17. So it bears hard shoves no better than the old law. What it does better is stand, drive and lean.</p></div>
+    </div>
+  </section>
+
+  <section id="real" aria-labelledby="real-title">
+    <h2 id="real-title">The real one</h2>
+    <div class="stage">
+      <div class="picture"><canvas aria-label="The real robot in 3D, as recorded on flight 13. Drag to look round it."></canvas><p class="pill real">Flown, not simulated</p><svg class="map" role="img" aria-label="Its way from above"></svg>
+        <div class="words"><p class="hint">Drag to look round it.</p></div></div>
+      <div class="answers">
+        <div class="row"><button data-clip="stand">Standing</button><button data-clip="drive">There and back</button><button data-clip="circle">A tight circle</button></div>
+        <div class="seek"><button data-play>Pause</button><input type="range" min="0" step="0.02" value="0" aria-label="Where in the recording"><output data-clock></output></div>
+        <dl class="now"><div><dt>Sideways</dt><dd class="roll" data-lean></dd></div><div><dt>Front to back</dt><dd class="pitch" data-front></dd></div><div><dt>Speed</dt><dd data-speed></dd></div></dl>
+        <label class="tick"><input data-larger type="checkbox"> Draw leans four times larger</label>
+        <table class="beside">
+          <caption>How calmly it stands: the middle second, measured the same way</caption>
+          <thead><tr><td></td><th scope="col">Flown</th><th scope="col">This page</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">It tips front to back at</th><td>2.3 °/s</td><td>2.1 °/s</td></tr>
+            <tr><th scope="row">Its wheel rocks by</th><td>7.5 mm</td><td>2.7 mm</td></tr>
+            <tr><th scope="row">The drive’s command varies by</th><td>1 %</td><td>6 %</td></tr>
+          </tbody>
+        </table>
+        <p class="note">They are as calm as each other, in different ways: the real robot rests, then takes one step of its wheel; the simulated one corrects a little all the time. Until 1 January 2027 this page’s robot tipped at 3.7 °/s, rougher than the real one: its model took more push to set off than the real wheel needs, and its tyre answered a lean too strongly.</p>
+      </div>
     </div>
   </section>
 
@@ -91,16 +116,12 @@
 
   <section class="how">
     <h2>What is flown, what is simulated, what is missing</h2>
-    <ul>
-      <li><strong>Flown</strong>: the recordings the model was fitted to and tested on, the ten curves, the prices of a turn; and, on flight 9 with 3.3.0, the algorithm itself, standing and driving: better than the old law in seven of eight pairs, no fall in eight runs; and on flight 10 the two sets below.</li>
-      <li><strong>Simulated</strong>: every run with the algorithm. What moves when you push is the firmware's own code, compiled for the browser, round the fitted model; it is not a film.</li>
-      <li><strong>3.4.0 and 3.5.0, set 5</strong>: the law is told the lean before it needs it, so a drive brakes at 9° where it braked at 1°: a leg of 1.46 m in 3.9 to 4.2 s for 6.4. By physics the model allows 3.27 s within that lean and 0.56 m/s, and 0.68 s from 0.5 m/s to standing upright; the whole stop takes 0.83 to 0.98 s, simulated. Flown: the leg in 3.5 to 5.1 s, the stop in 0.6 to 0.8 s. The drive was at its limit about 30 times, and the robot fell twice from it.</li>
-      <li><strong>Law, 3.5.0, set 6, to choose</strong>: a curve driven at 0.2 m/s or more. A plan gives the heading, the lean and the reaction wheels' part; a feedback computed from the model holds the robot to it, with the one sum that no motor can move taken out of it. Curves of the slalom that end within 4°, simulated: 100 and 96 in 100 for 94 and 95 under the rules; with a push in every lap 99 and 94 for 72 and 70. Flown: 8 of 15 for 6 of 11, no difference; quarter curves 4 of 4 for 2 of 4.</li>
-      <li><strong>Law, 3.6.0, set 7, on after switch-on</strong>: room to catch itself. A body that leans q and tips at r is caught only if the wheel can still gain (w q + r)(1 + w τ)/c of speed: 0.21 m/s for 4° and 15°/s with the drive as flight 10 found it. The plan's top speed is the wheel's top less that, a plan gains speed only as that room allows, and the command goes beyond 6,000 of 7,200 only to catch. Simulated with flight 10's numbers: the rules' set falls in 5 of 120 slaloms and curves, as it did on the floor, this set in none. Flown, 43 minutes: no fall; slalom curves within 4° of their order 14 of 16, 4 of 16 under set 5.</li>
-      <li><strong>Still rules, set by hand</strong>: turns on the spot, the hold on a straight line, "come home", everything below 0.2 m/s, what a curve may cost the reaction wheels, and every stop. Under set 5 curves are rules too.</li>
-      <li><strong>Not good</strong>: full circles. The reaction wheels cannot pay for a circle of 15 cm; set 6 cuts it to about 150° before it begins and turns the rest on the spot, set 5 runs into its wheels after about 275°. In one fast figure of eight set 6 fell more often than set 5 (5 of 48 for 1, on one of two simulated robots), which is why it is a choice. Flown, neither fell in the eight; full circles were whole twice in four under set 5 and never in four under set 6.</li>
-      <li><strong>Not known</strong>: why it twice hit a wall while it believed itself on its line, and whether the law beats the rules in the slalom: most of its curves were asked before the wheel was fast enough for the law.</li>
-    </ul>
+    <div class="cards">
+      <div><h3>Flown</h3><p>The algorithm since 29 December 2026: better than the old law in seven of eight pairs. Since then 43 minutes without a fall on flight 11, a stop from full speed in 0.76 s on flight 12, and eight tight circles of eight on flight 13. The ten curves above and every price of a turn are flown too.</p></div>
+      <div><h3>Simulated</h3><p>All that moves under “Push it”: the robot’s own program, unchanged, round a model fitted to its flights. And what 3.9.0 adds: it stays where it stands calmly instead of shoving itself back onto its mark, and flies a figure of eight on and on.</p></div>
+      <div><h3>Not good yet</h3><p>Its fence stopped it 31 times with no edge near. Circle after circle: one, where more were asked. Its sense of “forward” slowly moves. Turns on the spot, the way home and every stop are still rules set by hand, not the law.</p></div>
+    </div>
+    <p><a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/ALGORITHM.md#9-in-the-firmware-320-to-360">Every version and what it added, with its numbers</a> · <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/firmware/history/FLIGHT-13-LOG.md">The log of the last flight</a></p>
     <h2>Check it yourself</h2>
     <p>The recordings, the model, the law and its proof are in the repository. <code>python scripts/verify_algorithm.py</code> says PASS or FAIL line by line, with the numbers, in about three minutes (a slow computer needs over ten). <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/VERIFY.md">How to check it, and how to break it</a>; <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/ALGORITHM.md">the whole derivation</a>.</p>
   </section>

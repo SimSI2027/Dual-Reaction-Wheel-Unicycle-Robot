@@ -8,7 +8,7 @@ import { STEP, SETS, load } from './bench.js';
 import { Lanes } from './lanes.js';
 
 const $ = id => document.getElementById(id);
-const DEG = Math.PI / 180, MOST_LEAN = 11;                  // deg: what the firmware asks of a curve at most (firmware/core/control.c, ARC_LEAN_MOST)
+const DEG = Math.PI / 180, MOST_LEAN = 12;                  // deg: what the firmware asks of a curve at most (firmware/core/control.c, LEAN_SIDE)
 const number = (value, digits = 0) => value.toFixed(digits).replace('-', '−');
 const get = async name => { const answer = await fetch(name); if (!answer.ok) throw new Error(`${name}: ${answer.status}`); return answer; };
 const numbers = await (await get('robot.json')).json();
@@ -17,11 +17,12 @@ const numbers = await (await get('robot.json')).json();
 const pushed = async () => {
   const bench = await load(await (await get('robot.wasm')).arrayBuffer(), numbers);
   const scene = pictured($('robot')), lanes = new Lanes($('lines'));
+  scene.drawn = as;
   await scene.load('../robot.glb');
   let stood = [0, 0], owed = 0, down = 0, turns = [0, 0, 0], before = [0, 0, 0], place = [0, 0], weight = false, seed = 1, falls = 0, gone = 0;
   const size = () => Number($('size').value);
   const says = text => { if ($('status').textContent !== text) $('status').textContent = text; };
-  const who = () => { const text = `Simulated, ${numbers.firmware}: ${$('law').value === 'old' ? 'the old law' : bench.law ? 'the algorithm has it' : 'the guard gave it to the old law'}`; if ($('who').textContent !== text) $('who').textContent = text; };
+  const who = () => { const text = `Simulated: ${$('law').value === 'old' ? 'the old law' : bench.law ? `the algorithm of ${$('law').value === 'leans' ? '3.8.0' : numbers.firmware}` : 'the guard gave it to the old law'}`; if ($('who').textContent !== text) $('who').textContent = text; };
   const begin = () => {
     bench.stand(SETS[$('law').value], seed++);
     stood = [bench.look().balance, bench.look().balanceSeen];
@@ -157,6 +158,7 @@ const curved = async () => {
 try {
   await pushed();
   await curved();
+  window.real = await replay($('real'), { model: '../robot.glb', still: matchMedia('(prefers-reduced-motion: reduce)').matches });     // flight 13, for look.mjs too
   document.documentElement.dataset.curve = 'yes';
 } catch (error) {
   $('status').textContent = `The robot could not be loaded: ${error.message}`;
