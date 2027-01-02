@@ -27,10 +27,10 @@ It looks, works out what is going on, compares it with what should be, and answe
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/algorithm/limits-dark.svg"><img src="docs/assets/algorithm/limits-light.svg" width="830" alt="Two fans of angles drawn as large as they are. Front to back: 15.0 degrees flown, the robot's own stop at 15, physics up to 28. Sideways: 15.5 degrees flown, 12 planned, physics 13 standing and 16.5 rolling"></picture>
 </a>
 
-**Flown**: on flight 12 (31 December 2026, firmware 3.7.0) the robot leant 15° front to back, on flight 13 (1 January 2027, firmware 3.8.0) 15.5° into a circle, and came upright again. On flight 12 it climbed ladders of harder and harder stops, leans and circles until it fell.
-**What ends it** front to back is the motor: the wheel must outrun the fall, and it tops out at 0.73 to 0.79 m/s. A stop from full speed held at 12° and fell at 14 (12.4° leant); a stop from slow held at 17 told (15.0° leant) and fell at 20 (16.4° leant); sideways a circle of 15 cm came round at 13.7°. No ladder was ended by the body alone: three by the motor, one by the reaction wheels' purse, one by a rule ([the map](docs/firmware/history/FLIGHT-12-LOG.md#the-map-of-the-breaking-point)).
-**Physics**, a linear program on the model fitted to flight 11, allows 28° front to back, 13° sideways on the spot and 16.5° in a curve at 0.5 m/s. That model's motor is too strong. [The catch map](docs/ALGORITHM.md#the-catch-map) has it by speed.
-[The map of the breaking point](docs/firmware/history/FLIGHT-12-LOG.md#the-map-of-the-breaking-point), rung by rung.
+**Flown**: 15° front to back on flight 12 (31 December 2026) and 15.5° into a circle on flight 13 (1 January 2027), and upright again each time.
+**What ends a lean is the motor**: the wheel must outrun the fall, and it tops out at 0.73 to 0.79 m/s. By physics alone, on a model whose motor is stronger than the real one, 28° would be caught.
+
+[Where it broke, step by step](docs/firmware/history/FLIGHT-12-LOG.md#the-map-of-the-breaking-point) · [What any law could catch, by speed](docs/ALGORITHM.md#the-catch-map)
 
 ## 43 minutes on one wheel
 
@@ -66,11 +66,8 @@ u = u_{ref} - K \, (\hat{x} - x_{ref}) \qquad\qquad \tan\varphi = \frac{v^2}{g \
 
 **[Push it and look inside, in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/)** · **[Check it yourself, and try to break it](docs/VERIFY.md)** · [The derivation, for a student](docs/ALGORITHM.md)
 
-**Flown**: the recordings behind the model, and ten curves that lie on the equation above within 0.6°. The law itself since 29 December 2026: in the robot's own comparison it beat the old law in seven of eight pairs. Curves under the law since flights 10 and 11:
-84 of 100 slalom arcs ended within 4° of what was asked. **Not good yet**: tight curves (47 of 100 on flight 11) and full circles (one of four whole).
-**Leaning as the way to move** (firmware 3.7.0, flight 12): a hard stop in 0.76 s at 9.7°, half the time of flight 11. One run left its course and went down the stairs.
-**Tight circles** (firmware 3.8.0, [flight 13](docs/firmware/history/FLIGHT-13-LOG.md), 1 January 2027): 34 minutes, no fall in ordinary driving, and eight circles of 15 cm out of eight came round at the 8 to 14° they were told, left and right. The owner: the best flight so far.
-**Not good yet**: its new fence (told its landing, the robot brakes before the edge, stands and comes home, also without the PC) never let it out, but spoke 31 times with no edge nearer than 38 cm, and ended every slalom; circles on end: one; and after a hard stop it shoves itself 4 cm back onto its mark, which it need not.
+- **Flown** since 29 December 2026: better than the old law in seven of eight pairs; 43 minutes without a fall on [flight 11](docs/firmware/history/FLIGHT-11-LOG.md); a stop from full speed in 0.76 s, leaning 9.7°, on [flight 12](docs/firmware/history/FLIGHT-12-LOG.md); eight circles of 15 cm out of eight on [flight 13](docs/firmware/history/FLIGHT-13-LOG.md), leaning 8 to 14° as told.
+- **Not good yet**: circle after circle (one, where more were asked); the slalom, which its new fence ended every time; that fence, built after a run of flight 12 went down the stairs, which spoke 31 times with no edge nearer than 38 cm; and after a hard stop it shoves itself 4 cm back onto its mark.
 
 ## See it move
 
@@ -118,7 +115,7 @@ The pictures are from `main`; the Robot page and the new wheel drawing are not i
 These are kits sold under several names, and yours may run different firmware: **check the protocol ([unicycle](docs/devices/unicycle/protocol.md), [bike](docs/devices/bike/protocol.md)) against your robot before you send anything.**
 [How to start them](docs/guides/starting-the-robots.md): clear floor, doors closed, stairs blocked, safety glasses.
 
-## How it works
+## What is inside
 
 - **Balance.** The two reaction wheels catch a fall to the side: they speed up one way and push the body the other. The drive wheel catches a fall forward or back: it rolls under the body. Both reaction wheels together turn the robot.
 - **One place owns safety in the app**: a single Bluetooth write, behind one safety controller, with a closed list of messages. Tests fail if a second way appears. Arming needs a checklist. Letting go of the keys, losing the window or 0.3 s without input ends a movement; Space and Esc always stop. ([Audit](docs/development/history/audit-2026-12.md))

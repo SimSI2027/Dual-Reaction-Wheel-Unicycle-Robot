@@ -1299,3 +1299,4 @@ The order and what came of it: [F30's log](../firmware/history/F30-LOG.md); the 
 - **Left as it is, and said on the page**: the real robot rests and then takes one step, the simulated one corrects a little all the time. Leans are no longer drawn four times larger unless asked: that alone made it look rough.
 - **The long list went to where it belongs** (`docs/ALGORITHM.md`, chapter 9, already had every number of it); the page keeps three cards: flown, simulated, not good yet.
 - **The demo page** lost two thirds of its text above the robot; the history of the turning laws folds away; its drive buttons stood in a column 50 pixels wide and two lists ran off a phone's screen.
+- **The README and the app's Firmware page** lost their long paragraphs too: what is flown and what is not good yet in two points, and the newest version in four sentences. Every figure that went stands in the flights' logs or in `docs/ALGORITHM.md`.
