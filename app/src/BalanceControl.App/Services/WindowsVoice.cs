@@ -35,6 +35,8 @@ public sealed class WindowsVoice(ILogger<WindowsVoice> logger) : IVoice, IDispos
         ("angle", VoiceCommand.Angle),
         ("wheels", VoiceCommand.Wheels),
         ("status", VoiceCommand.Status),
+        ("close", VoiceCommand.Close),
+        ("too close", VoiceCommand.Close),
     ];
 
     private const string Words = "words";

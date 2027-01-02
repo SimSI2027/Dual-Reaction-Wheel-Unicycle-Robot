@@ -45,6 +45,15 @@ public static class UnicycleFrameCodec
     public static IReadOnlyList<int> ArcRadii { get; } = [0, 60, 45, 30, 20, 15, 12];
 
     /// <summary>
+    /// The ring's radii in cm (open firmware 3.9.1; the owner's order F32, 2027-01-01: "Radii 45 or what the map allows, 40, 35, 30, 25, 20, 15 cm"), largest first.
+    /// Three of them are new to command 67 02 RR: 40, 35 and 25 (<see cref="RingRadiiMore"/>); the firmware has taken any radius from 12 to 60 cm since 3.1.0.
+    /// </summary>
+    public static IReadOnlyList<int> RingRadii { get; } = [45, 40, 35, 30, 25, 20, 15];
+
+    /// <inheritdoc cref="RingRadii"/>
+    public static IReadOnlyList<int> RingRadiiMore { get; } = [40, 35, 25];
+
+    /// <summary>
     /// What one press of the left or right arrow key turns it by after ten spins, in tenths of a degree: only in that step of a flight pattern
     /// (the owner's order F19, 2026-12-28: "I turn it with the arrow keys until it faces as at the start").
     /// </summary>
@@ -119,6 +128,7 @@ public static class UnicycleFrameCodec
         .. Enumerable.Range(0, LabPrograms + 1).Select(p => Command(string.Create(CultureInfo.InvariantCulture, $"lab_{p}"), DriveCommand.LabProgram(p), 0x67)),
         .. Enumerable.Range(0, HoldSets).Select(s => Command(string.Create(CultureInfo.InvariantCulture, $"hold_set_{s}"), DriveCommand.HoldSet(s), 0x67)),
         .. ArcRadii.Select(cm => Command(string.Create(CultureInfo.InvariantCulture, $"arc_radius_{cm}"), DriveCommand.ArcRadius(cm), 0x67)),
+        .. RingRadiiMore.Select(cm => Command(string.Create(CultureInfo.InvariantCulture, $"arc_radius_{cm}"), DriveCommand.ArcRadius(cm), 0x67)), // F32: the ring's
 
         // The owner's approval F28 (2026-12-30), from 3.7.0 on: the drive's PWM at 10 or 20 kHz (6B), "a frame that switches 10 and 20 for a comparison by ear".
         PwmFrame(10), PwmFrame(20),
@@ -134,7 +144,7 @@ public static class UnicycleFrameCodec
     public const int LabPrograms = 4;
 
     /// <summary>The sets of the standing wheel's hold that the firmware has (CT-40).</summary>
-    public const int HoldSets = 11;
+    public const int HoldSets = 12;
 
     /// <summary>The limit run's bounds (firmware-spec PR-33), as the firmware holds them: the planned lean front to back and into an arc in degrees, a tip on the spot in tenths.</summary>
     public const int LimitPitchLeast = 8;

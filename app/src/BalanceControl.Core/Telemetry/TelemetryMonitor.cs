@@ -76,6 +76,21 @@ public sealed record RobotNotes(long Drives, FastNoteFrame? Drive, long Touches,
 
     /// <summary>3.8.0: how often it said that it took a dial or a side of the landing (command 6C), and the last such word.</summary>
     public (long Count, FastNoteFrame? Last) Dial { get; init; }
+
+    /// <summary>3.9.1: how often it said that it took a true place (command 6A), and the last such word.</summary>
+    public (long Count, FastNoteFrame? Last) Truth { get; init; }
+
+    /// <summary>3.9.1: how often it said that its gyro's zero is lost (a knock, a thermometer that does not move), and the last such word.</summary>
+    public (long Count, FastNoteFrame? Last) Lost { get; init; }
+
+    /// <summary>3.9.1: how often it said a round of the ring, and the last such word; and how round the rounds were.</summary>
+    public (long Count, FastNoteFrame? Last) Ring { get; init; }
+
+    /// <inheritdoc cref="Ring"/>
+    public (long Count, FastNoteFrame? Last) RingRound { get; init; }
+
+    /// <summary>3.8.0: how often its fence ended what was under way.</summary>
+    public long Fences { get; init; }
 }
 
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
@@ -488,6 +503,26 @@ public sealed class TelemetryMonitor
                 else if (note.What == FastNoteFrame.DialSet)
                 {
                     _told = _told with { Dial = (_told.Dial.Count + 1, note) };
+                }
+                else if (note.What == FastNoteFrame.TruthTaken)
+                {
+                    _told = _told with { Truth = (_told.Truth.Count + 1, note) };
+                }
+                else if (note.What == FastNoteFrame.ZeroLost)
+                {
+                    _told = _told with { Lost = (_told.Lost.Count + 1, note) };
+                }
+                else if (note.What == FastNoteFrame.Ring)
+                {
+                    _told = _told with { Ring = (_told.Ring.Count + 1, note) };
+                }
+                else if (note.What == FastNoteFrame.RingRound)
+                {
+                    _told = _told with { RingRound = (_told.RingRound.Count + 1, note) };
+                }
+                else if (note.What == FastNoteFrame.Fence)
+                {
+                    _told = _told with { Fences = _told.Fences + 1 };
                 }
 
                 _note = note;

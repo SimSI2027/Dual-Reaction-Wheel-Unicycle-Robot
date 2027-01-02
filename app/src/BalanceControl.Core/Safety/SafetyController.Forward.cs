@@ -99,6 +99,11 @@ public sealed partial class SafetyController
             return false;
         }
 
+        if (_walking)
+        {
+            return false; // the safe zone run: a touch there is "too close", the side comes in and it walks on (SafetyController.Zone.cs)
+        }
+
         if (snapshot.NoteCount <= _hitNotes)
         {
             return false;

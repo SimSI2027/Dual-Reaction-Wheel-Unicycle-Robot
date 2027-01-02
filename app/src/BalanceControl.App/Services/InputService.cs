@@ -150,6 +150,20 @@ public sealed partial class InputService : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Enter or Backspace while a flight pattern has a use for them (the owner's order F32 and its change, 2027-01-01): while the robot walks its safe zone
+    /// both mean "too close" ("One large key"); at the question "Am I home and straight?" Enter means "true". True: the key was taken.
+    /// </summary>
+    public bool PressLargeKey(bool enter)
+    {
+        if (!DrivePageActive || !_safety.TakesEnter)
+        {
+            return false;
+        }
+
+        return _safety.TooClose(enter ? "Enter key" : "Backspace key") || (enter && _safety.ConfirmHome("Enter key"));
+    }
+
+    /// <summary>
     /// Enter on the Drive page while disarmed: arms again right after a run, if the owner's setting allows it and the safety core agrees (F6).
     /// Null: the key was not taken, and Enter does what it always does.
     /// </summary>

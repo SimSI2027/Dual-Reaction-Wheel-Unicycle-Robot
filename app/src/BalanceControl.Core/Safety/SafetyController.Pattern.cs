@@ -269,7 +269,8 @@ public sealed partial class SafetyController
             return "The app drops its own link in it: only open firmware 2.9.1 or later holds its place without one.";
         }
 
-        if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true && !(pattern.HasBlocks && pattern.RunLimit == TestPattern.LongRunLimit && _link?.Profile.Balance is not null))
+        if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true && !(pattern.HasBlocks && pattern.RunLimit == TestPattern.LongRunLimit && _link?.Profile.Balance is not null)
+            && !(pattern is { HasBlocks: true, UsesZone: true, FirstVersion: >= Devices.Unicycle.UnicycleFirmware.FirstWithMap } && pattern.RunLimit == TestPattern.DayRunLimit && _link?.Profile.Balance is not null))
         {
             return "This robot has no run length for it.";
         }
@@ -283,6 +284,7 @@ public sealed partial class SafetyController
         _patternRunsMade = 0;
         _patternNote = null;
         _runLimit = pattern.RunLimit;
+        ZoneForLocked(pattern); // 3.9.1: what its blocks need of the landing (SafetyController.Zone.cs)
         if (_flightFast is { } flight)
         {
             _fastCarried = flight; // a flight's own rate, tried before its first run: SafetyController.Line.cs
@@ -364,9 +366,10 @@ public sealed partial class SafetyController
     private int? NotLeftOutLocked(TestPattern pattern, int step)
     {
         int? at = step;
-        while (at is { } s && pattern.Steps[s].Block is { } block && _blockBroke.GetValueOrDefault(pattern.Steps[s].Ladder ?? block) >= BlockBreaksMost)
+        while (at is { } s && pattern.Steps[s].Block is { } block
+            && (_blockBroke.GetValueOrDefault(pattern.Steps[s].Ladder ?? block) >= BlockBreaksMost ? "it broke off twice in this run" : ZoneLeavesOutLocked(pattern, s)) is { } why)
         {
-            _journal.Add(EventCategory.Safety, EventSeverity.Info, "Test pattern: a block is left out", $"{block} (step {s + 1}): it broke off twice in this run");
+            _journal.Add(EventCategory.Safety, EventSeverity.Info, "Test pattern: a block is left out", $"{block} (step {s + 1}): {why}");
             at = pattern.NextBlock(s);
         }
 
@@ -387,15 +390,16 @@ public sealed partial class SafetyController
         _order = null;
         (_rest, _restOver) = (null, false);
         EnterAlignLocked(step, now);
+        EnterZoneLocked(step, now);
         _patternNotes = _telemetry.Snapshot().NoteCount;
         _law = _pattern!.Steps[step] is { Action: PatternAction.Law, Amount: var laws } ? (laws, 0, now, 0) : null;
         if (_pattern.Steps[step].Action == PatternAction.Home)
         {
             BeginHomeLocked(now);
         }
-        else if (_pattern.Steps[step] is { Action: PatternAction.Distance, Amount: var quarters })
+        else if (_pattern.Steps[step] is { Action: PatternAction.Distance } drive)
         {
-            BeginDistanceLocked(quarters, now);
+            BeginDistanceLocked(drive.QuartersIn(_zone), now); // (F32: a ring's step to the side goes by the zone's middle line)
         }
         else if (_pattern.Steps[step].Action is PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled
             or PatternAction.Hold or PatternAction.Push or PatternAction.Limit or PatternAction.Pwm or PatternAction.Dial)
@@ -424,7 +428,7 @@ public sealed partial class SafetyController
         if (_pattern.Steps[step].Block is { } block && _blockSaidAt != step)
         {
             _blockSaidAt = step;
-            SayLocked($"{_ladderNews}{(_patternResumedAt == step ? "It goes on with: " : string.Empty)}{block}."); // each block is announced (the owner's order F25)
+            SayLocked($"{_ladderNews}{(_patternResumedAt == step ? "It goes on with: " : string.Empty)}{block}.{ZoneWordsLocked(step)}"); // each block is announced (the owner's order F25)
             _ladderNews = null;
         }
     }
@@ -446,7 +450,9 @@ public sealed partial class SafetyController
 
         if (_pattern is { HasBlocks: true } blocks && _patternStep is { } left && !(_patternResumedAt == left && _letGoOwed)) // (a start that was not taken leaves it where it was)
         {
-            _resume = blocks.NextBlock(left) is { } next ? (blocks, next) : null; // played to its end: nothing to go on with
+            // (flight 14, the owner's order F32: "After a fall it goes on where it was": the block that broke is begun again; twice broken it is left out)
+            _resume = blocks.UsesZone && blocks.BlockStart(left) is { } again ? (blocks, again)
+                : blocks.NextBlock(left) is { } next ? (blocks, next) : null; // played to its end: nothing to go on with
         }
 
         _patternStep = null;
@@ -454,6 +460,7 @@ public sealed partial class SafetyController
         (_law, _roam, _patternFlagsWanted, _home, _distance, _order) = (null, null, false, null, null, null);
         (_alignFrom, _alignNudge, _alignSaid, _alignOver, _alignKeyAt) = (null, 0, false, false, null);
         (_rest, _restOver, _homeAgain) = (null, false, false);
+        LeaveZoneLocked();
         _patternNote = note;
         _journal.Add(EventCategory.State, EventSeverity.Info, "Test pattern", note);
     }
@@ -470,14 +477,19 @@ public sealed partial class SafetyController
         }
 
         var step = pattern.Steps[at];
-        if (step.Action != PatternAction.Align)
+        if (step.Action is not (PatternAction.Align or PatternAction.AskHome))
         {
             ForgetAlignKeysLocked(now);
         }
 
+        WatchZoneLocked(snapshot);
         if (step.Action == PatternAction.Align)
         {
             AlignLocked(step, now, snapshot); // the arrow keys are this step's own
+        }
+        else if (step.Action == PatternAction.AskHome)
+        {
+            AskLocked(step, now, snapshot); // ... and this one's (3.9.1: "Am I home and straight?")
         }
         else if (!_intent.IsNeutral)
         {
@@ -505,6 +517,15 @@ public sealed partial class SafetyController
             _patternStepAt = now; // a run that goes on at a block: its stand begins once the robot has taken the start, not while his hands still hold it
         }
 
+        if (step.Action == PatternAction.Walk)
+        {
+            WalkLocked(step, now, snapshot); // the safe zone run: it may go to another step ("twice too close": home)
+            if (_patternStep != at)
+            {
+                return DriveIntent.None;
+            }
+        }
+
         var waited = _time.GetElapsedTime(_patternStepAt, now);
         var over = _restOver || step.Action switch
         {
@@ -517,6 +538,8 @@ public sealed partial class SafetyController
             PatternAction.Roam => waited >= step.For && _roam is not { Stage: RoamStage.Leg or RoamStage.Turn },
             PatternAction.Drive => waited >= step.For || (waited > TimeSpan.Zero && DriveEndedLocked(snapshot)), // 2.3.0 ends a drive at a wall by itself
             PatternAction.Align => _alignOver || (waited >= step.For && _turn is null && _intent.IsNeutral),
+            PatternAction.Walk => _walkOver,
+            PatternAction.AskHome => _askOver || (_ask is { Stage: 0 } && !_askSaid && waited >= AskWaitsLocked(step) && _turn is null && _distance is null && _intent.IsNeutral),
             _ => waited >= (_patternResumedAt == at && step.For < ResumeStand ? ResumeStand : step.For),
         };
         if (!over && step.Action == PatternAction.Turn && _patternTurnAsked && _turn is null)
@@ -553,9 +576,27 @@ public sealed partial class SafetyController
             SayLocked("No key. It goes on.");
         }
 
+        if (over && step.Action == PatternAction.AskHome && AskSilentLocked(now))
+        {
+            LeavePatternLocked($"Step {at + 1} ({step.Text}): a knock stands, and the owner did not say that it is home. The run ends here.");
+            FinishRunLocked("a knock felt", AlertLevel.Warning, "The robot felt a knock and got no word at home.");
+            return DriveIntent.None;
+        }
+
+        if (over && WalkAgainLocked(pattern, at) is { } walkAgain)
+        {
+            EnterStepLocked(walkAgain, now);
+            return DriveIntent.None;
+        }
+
         if (over)
         {
-            if (at + 1 < pattern.Steps.Count && NotLeftOutLocked(pattern, at + 1) is { } next)
+            if (at + 1 >= pattern.Steps.Count || pattern.Steps[at + 1].Block is not null)
+            {
+                BlockFlownLocked(pattern, at); // flight 14: does this flight of the block count for its question?
+            }
+
+            if (at + 1 < pattern.Steps.Count && !BatteryEndsLocked(pattern, at + 1, snapshot) && NotLeftOutLocked(pattern, at + 1) is { } next)
             {
                 EnterStepLocked(next, now);
                 return DriveIntent.None;

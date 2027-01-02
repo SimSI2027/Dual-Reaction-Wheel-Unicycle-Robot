@@ -181,6 +181,18 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     /// <summary>3.9.0, set 10: at the middle of a lap of the endless eight: what the lap before took from A + B, all in all (<see cref="A"/>).</summary>
     public const int EightPurse = 37;
 
+    /// <summary>3.9.1, set 11: what the accelerometer felt at most since the note before, in 0.01 g (<see cref="A"/>), and the thermometer's raw reading (<see cref="B"/>).</summary>
+    public const int Felt = 38;
+
+    /// <summary>3.9.1, set 11: the gyro's zero is lost, said once: 1 a knock was felt (the fence brings the robot home; the owner's word there forgives it), 2 the thermometer does not move (<see cref="A"/>).</summary>
+    public const int ZeroLost = 39;
+
+    /// <summary>3.9.1, set 11: a round of the ring is over: the rounds flown so far, negative to the right (<see cref="A"/>), and 0.1 units of A + B the round took (<see cref="B"/>).</summary>
+    public const int Ring = 40;
+
+    /// <summary>... and in the tick after: mm the wheel was off its circle at most in that round, by the robot's own count (<see cref="A"/>), and 0.1° it leant in the middle (<see cref="B"/>).</summary>
+    public const int RingRound = 41;
+
     public const int EndedTurn = 1;
     public const int EndedDrive = 2;
     public const int EndedWayHome = 4;
@@ -214,9 +226,14 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         LimitTold when A == 0 => "The limit run is over.",
         LimitTold when A == 3 => string.Create(CultureInfo.CurrentCulture, $"Limit run: a tip of {Math.Abs(B) / 10.0:0.0}° to the {(B < 0 ? "right" : "left")}."),
         LimitTold => string.Create(CultureInfo.CurrentCulture, $"Limit run: it may lean {B}° {(A == 1 ? "front to back" : "into an arc")}."),
+        TruthTaken when A < 0 => string.Create(CultureInfo.CurrentCulture, $"The true place, in part (a bound cut it): home moves by {(-A - 1) / 10.0:0.0} cm and turns by {B / 10.0:0.0}°."),
         TruthTaken => string.Create(CultureInfo.CurrentCulture, $"The true place: home moves by {A / 10.0:0.0} cm and turns by {B / 10.0:0.0}°."),
         PwmChosen => string.Create(CultureInfo.CurrentCulture, $"The drive's PWM is at {A} kHz."),
         GyroZero => string.Create(CultureInfo.CurrentCulture, $"The gyro's zero about the vertical is {A / 1000.0:0.000} °/s at {B / 100.0:0.0} °C."),
+        ZeroLost => A == 1 ? "It felt a knock: its heading is no longer trusted, and it comes home." : "Its thermometer does not move: the gyro's zero is held as it is, and its doubt is the widest.",
+        Ring => string.Create(CultureInfo.CurrentCulture, $"The ring: round {Math.Abs(A)} to the {(A < 0 ? "right" : "left")} took {Math.Abs(B) / 10.0:0.0} units of the reaction wheels."),
+        RingRound => string.Create(CultureInfo.CurrentCulture, $"The ring: that round was round within {A / 10.0:0.0} cm by its own count, leaning {B / 10.0:0.0}°."),
+        Felt => string.Create(CultureInfo.CurrentCulture, $"The accelerometer felt {A / 100.0:0.00} g at most; the thermometer reads {B}."),
         Fence => string.Create(CultureInfo.CurrentCulture, $"The fence ended what was under way, {A} cm ahead of home and {B} cm to its left: it comes home."),
         DialSet when A == 255 => "Every rule is as built again.",
         DialSet when A >= 12 => string.Create(CultureInfo.CurrentCulture, $"The landing: {B * 5} cm {(A == 12 ? "ahead" : A == 13 ? "behind" : A == 14 ? "to the left" : "to the right")}."),
@@ -265,6 +282,10 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         PwmChosen => "the drive's PWM rate",
         GyroZero => "the gyro's zero and its temperature",
         Fence => "the fence acted",
+        Felt => "what the accelerometer felt",
+        ZeroLost => "the gyro's zero is lost",
+        Ring => "a round of the ring",
+        RingRound => "how round that round was",
         DialSet => "a dial was set",
         Gone => "drive by distance over",
         Held => "touched from the side",

@@ -61,7 +61,7 @@ public sealed partial class SimulatedUnicycle
     private bool HasAlgorithm => _version >= UnicycleFirmware.FirstWithAlgorithm;
 
     /// <summary>The sets of the standing wheel's hold this firmware has: seven until 3.1.2, four in 3.2.0, five from 3.3.0 on.</summary>
-    private int HoldSetsHere => _version >= UnicycleFirmware.FirstWithSilk ? 11 : _version >= UnicycleFirmware.FirstWithFence ? 10 : _version >= UnicycleFirmware.FirstWithLean ? 9 : _version >= UnicycleFirmware.FirstWithRoom ? 8 : _version >= UnicycleFirmware.FirstWithArcLaw ? 7 : _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : 7;
+    private int HoldSetsHere => _version >= UnicycleFirmware.FirstWithMap ? 12 : _version >= UnicycleFirmware.FirstWithSilk ? 11 : _version >= UnicycleFirmware.FirstWithFence ? 10 : _version >= UnicycleFirmware.FirstWithLean ? 9 : _version >= UnicycleFirmware.FirstWithRoom ? 8 : _version >= UnicycleFirmware.FirstWithArcLaw ? 7 : _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : 7;
 
     private double _lab; // seconds the lab still takes; 0: none is under way
     private double _labWhole; // ... and took when it began
@@ -86,6 +86,43 @@ public sealed partial class SimulatedUnicycle
     private double _arcLeft; // degrees of an arc still to go round, positive = left
     private int _eightAsked; // 3.9.0: full circles asked in turn while this drive rolls (3: the endless eight; 4: its second circle)
     private int _eightWay; // ... and the side of the first
+    private int _ringAsked; // 3.9.1: full circles asked the same way, one after the other, while this drive rolls (3: the ring)
+    private int _ringWay;
+    private int _ringRounds; // the rounds this robot flies of a ring; 0: no ring
+    private int _ringTold;
+    private readonly int[] _truth = new int[3]; // 3.9.1: the parts of a true place (command 6A)
+    private int _truthGot;
+
+    /// <summary>The rounds this robot flies of a ring before it ends it by itself.</summary>
+    public int RingRounds { get; set; } = 6;
+
+    /// <summary>
+    /// 3.9.1, set 11 (command 6A; the owner's word at home): one part of where it truly is, from home. With the third the robot takes all three: where it
+    /// stands is that place, and it says by how much home moved (note 31). Standing, the stick released, nothing under way.
+    /// </summary>
+    private void TruthLocked(int argument)
+    {
+        var (which, value) = ((argument >> 14) & 3, (short)((argument & 0x3FFF) << 2) >> 2);
+        _refused = _holdSet < 11 || !_started || _stick != 510 || _turnLeft != 0 || _going != 0 || _homing != 0 || which > 2;
+        if (_refused)
+        {
+            _truthGot = 0;
+            return;
+        }
+
+        _truth[which] = value;
+        _truthGot = which == 0 ? 1 : _truthGot | (1 << which);
+        if (which == 2 && _truthGot == 7)
+        {
+            // as the firmware: 20 cm ahead, 20 cm to the side and 15 degrees of a fix are taken; one that a bound cut says so with a negative
+            var (x, y, faces) = (_truth[0] / 100.0, _truth[1] / 100.0, _truth[2] / 10.0);
+            var (dx, dy, turn) = (Math.Clamp(x - _x, -0.20, 0.20), Math.Clamp(y - _y, -0.20, 0.20), Math.Clamp(Wrapped(faces - _heading), -15.0, 15.0));
+            var cut = Math.Abs(dx - (x - _x)) > 0.01 || Math.Abs(dy - (y - _y)) > 0.01 || Math.Abs(turn - Wrapped(faces - _heading)) > 0.5;
+            var mm = (int)Math.Round((Math.Abs(dx) + Math.Abs(dy)) * 1000);
+            (_x, _y, _heading, _truthGot) = (_x + dx, _y + dy, _heading + turn, 0);
+            TellLocked(FastNoteFrame.TruthTaken, cut ? -mm - 1 : mm, (int)Math.Round(-turn * 10));
+        }
+    }
 
     /// <summary>The lab is under way (command 67 00 PP, 3.1.0).</summary>
     public bool IsInLab
@@ -373,6 +410,7 @@ public sealed partial class SimulatedUnicycle
         {
             _goWay = Math.Sign(quarters); // it may still roll the other way: then it turns round first
             (_going, _goLeft, _gone, _goLine, _goX, _goY, _arcLeft, _eightAsked) = (1, quarters * UnicycleFrameCodec.MetresPerQuarter, 0, _heading, _x, _y, 0, 0);
+            (_ringAsked, _ringRounds, _ringTold) = (0, 0, 0);
         }
     }
 
@@ -402,6 +440,18 @@ public sealed partial class SimulatedUnicycle
             // 3.1.0: an arc. It goes round its circle at the speed it rolls with, and the drive's distance waits until the arc is over.
             var round = Math.Min(Math.Abs(_arcLeft), Math.Abs(way) / (ArcCmLocked() / 100.0) * 180 / Math.PI);
             (_heading, _arcLeft) = (_heading + (Math.Sign(_arcLeft) * round), _arcLeft - (Math.Sign(_arcLeft) * round));
+            for (var flown = _ringRounds - (int)Math.Ceiling((Math.Abs(_arcLeft) / 360.0) - 1e-9); _ringRounds > 0 && _ringTold < flown;)
+            {
+                // 3.9.1, set 11: a round of the ring is over: so many flown, what it took of the reaction wheels, how round it was (notes 40 and 41)
+                _ringTold++;
+                TellLocked(FastNoteFrame.Ring, _ringWay * _ringTold, 350);
+                TellLocked(FastNoteFrame.RingRound, 14, 35);
+            }
+
+            if (_ringRounds > 0 && Math.Abs(_arcLeft) < 0.01)
+            {
+                (_goLeft, _ringRounds, _ringAsked) = (0, 0, 0); // the ring ends the drive it is part of
+            }
             if (Math.Abs(_arcLeft) < 0.01)
             {
                 (_arcLeft, _arcWhole) = (0, true);

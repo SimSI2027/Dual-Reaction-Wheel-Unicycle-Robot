@@ -16,6 +16,9 @@ public static class AppPaths
     /// <summary>What the last calibration of each robot's gyro found.</summary>
     public static string GyroScaleFile { get; } = Path.Combine(SettingsFolder, "gyro-scale.json");
 
+    /// <summary>The safe zone each robot walked (F32): deleted, the next flight maps it anew.</summary>
+    public static string SafeZoneFile { get; } = Path.Combine(SettingsFolder, "safe-zone.json");
+
     public static string FlightApprovalFile { get; } = Path.Combine(SettingsFolder, "flight-approval.txt");
 
     public static string LogFolder { get; } =

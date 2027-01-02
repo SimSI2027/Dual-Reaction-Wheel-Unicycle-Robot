@@ -20,6 +20,12 @@ public enum VoiceCommand
 
     /// <summary>Reads the state aloud: connection, armed or not, battery, which step.</summary>
     Status,
+
+    /// <summary>
+    /// "Too close" (the owner's order F32, 2027-01-01: "One large key, or the word 'close', means TOO CLOSE"): while the robot walks its safe zone, it
+    /// stops and that side of the zone comes in. It can only stop the robot and make its zone smaller.
+    /// </summary>
+    Close,
 }
 
 /// <summary>A word that was recognised, and how sure the recogniser is (0 to 1).</summary>

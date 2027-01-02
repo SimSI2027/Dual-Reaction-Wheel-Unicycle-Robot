@@ -260,7 +260,7 @@ public sealed partial class SafetyController
 
                 case PatternAction.Dial when SideOfLanding(step) is { } side:
                     // The owner's addition to flight 13: "No run starts unless the robot has confirmed the fence." A side it did not confirm is asked again.
-                    if (snapshot.Told.Dial is { Last: { } took } dial && dial.Count > _orderNotes && took.A == side && took.B == (step.Amount & 0xFF))
+                    if (snapshot.Told.Dial is { Last: { } took } dial && dial.Count > _orderNotes && took.A == side && took.B == DialValueLocked(step))
                     {
                         _landing[side - UnicycleFrameCodec.DialAhead] = took.B * 5;
                         _order = null;
@@ -392,7 +392,7 @@ public sealed partial class SafetyController
             PatternAction.Hold => DriveCommand.HoldSet(SetLocked(step.Amount < HoldSetsLocked ? step.Amount : 1)),
             PatternAction.Limit => DriveCommand.Limit(step.Amount >> 8, limit),
             PatternAction.Pwm => DriveCommand.Pwm(kHz),
-            PatternAction.Dial => DriveCommand.Dial(step.Amount >> 8, step.Amount & 0xFF),
+            PatternAction.Dial => DriveCommand.Dial(step.Amount >> 8, DialValueLocked(step)),
             PatternAction.Push => DriveCommand.LabProgram(2),
             PatternAction.Radius => DriveCommand.ArcRadius(step.Amount),
             PatternAction.Roll => DriveCommand.Distance(step.Amount),
@@ -481,7 +481,11 @@ public sealed partial class SafetyController
 
     /// <summary>The sets of the standing wheel's hold the firmware read in this connection has: seven from 3.5.0 on (6: arcs under the law), six in 3.4.0 (5: it rides), five from 3.3.0 on (4: the algorithm that always answers), four in 3.2.0 (0 and 1 the old law, 2 and 3 the algorithm), seven before.</summary>
     private int HoldSetsLocked => _firmware is not { Version: >= UnicycleFirmware.FirstWithAlgorithm and var version } ? 7
-        : version >= UnicycleFirmware.FirstWithSilk ? UnicycleFrameCodec.HoldSets : version >= UnicycleFirmware.FirstWithLean ? 10 : version >= UnicycleFirmware.FirstWithRoom ? 8 : version >= UnicycleFirmware.FirstWithArcLaw ? 7 : version >= UnicycleFirmware.FirstThatRides ? 6 : version >= UnicycleFirmware.FirstThatAnswers ? 5 : 4;
+        : version >= UnicycleFirmware.FirstWithMap ? UnicycleFrameCodec.HoldSets : version >= UnicycleFirmware.FirstWithSilk ? 11 : version >= UnicycleFirmware.FirstWithLean ? 10 : version >= UnicycleFirmware.FirstWithRoom ? 8 : version >= UnicycleFirmware.FirstWithArcLaw ? 7 : version >= UnicycleFirmware.FirstThatRides ? 6 : version >= UnicycleFirmware.FirstThatAnswers ? 5 : 4;
+
+    /// <summary>What a dial's step tells: its own value, or for a side of the landing told with 0 (3.9.1) the safe zone's, in steps of 5 cm, as wide as the step says.</summary>
+    private int DialValueLocked(PatternStep step) =>
+        SideOfLanding(step) is { } side && (step.Amount & 0xFF) == 0 ? (_zone.Of((ZoneSide)(side - UnicycleFrameCodec.DialAhead)) + step.Wider) / 5 : step.Amount & 0xFF;
 
     /// <summary>3.7.0 has the sets 0, 1, 5, 7 and 8: a pattern made for an older firmware that asks for one of the others gets its nearest that stays.</summary>
     private int SetLocked(int set) => _firmware is { Version: var version } ? UnicycleFirmware.SetFor(version, set) : set;

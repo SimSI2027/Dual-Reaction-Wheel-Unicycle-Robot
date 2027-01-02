@@ -1267,7 +1267,7 @@ The additions, word for word in substance, are in [the plan](../firmware/history
 
 ## 87. What F30 decided: 3.9.0, set 10 and flight 14 (2027-01-01, F30; the owner away: "Don't ask: decide and write it down")
 
-The order and what came of it: [F30's log](../firmware/history/F30-LOG.md); the plan: [flight 14](../firmware/FLIGHT-14.md).
+The order and what came of it: [F30's log](../firmware/history/F30-LOG.md); the plan: [flight 14 as F30 planned it](../firmware/history/FLIGHT-14-F30.md).
 
 - **One slot.** The bootloader has one slot of 220 KB where it had two of 110. Lost: the old program as a fall-back after an update over Bluetooth, which no robot ever had (no key is built in; the app never sends an update). A trial that does not confirm itself ends in update mode with the motors off.
 - **Set 10 is the set after switch-on; sets 0, 1, 8 and 9 are 3.8.0's tick for tick.** Set 8 stays though the owner allowed it to go: there is room.
@@ -1300,3 +1300,63 @@ The order and what came of it: [F30's log](../firmware/history/F30-LOG.md); the 
 - **The long list went to where it belongs** (`docs/ALGORITHM.md`, chapter 9, already had every number of it); the page keeps three cards: flown, simulated, not good yet.
 - **The demo page** lost two thirds of its text above the robot; the history of the turning laws folds away; its drive buttons stood in a column 50 pixels wide and two lists ran off a phone's screen.
 - **The README and the app's Firmware page** lost their long paragraphs too: what is flown and what is not good yet in two points, and the newest version in four sentences. Every figure that went stands in the flights' logs or in `docs/ALGORITHM.md`.
+
+## 90. What F32 decided: 3.9.1, the robot maps its own safe zone, the ring and a new flight 14 (2027-01-01 and 2027-01-02, F32; the owner away: "Don't ask: decide and write it down")
+
+The order: "THE MAP AND THE RING", and its change to part 1: "THE ROBOT MAPS ITS OWN SAFE ZONE; I do not teach it with the keyboard." His approvals: "command 6A again
+(true place and heading, bounded, blended in, RAM only), now also from the arrow keys; the workspace told as a rectangle that may lie turned in the robot's own
+frame; one run up to 45 minutes. No stop changes." Log: [F32-LOG](../firmware/history/F32-LOG.md); plan: [flight 14](../firmware/FLIGHT-14.md).
+
+- **Version 3.9.1, set 11**, on after switch-on; set 10 is 3.9.0's tick for tick (`algorithm/live/same.py`), `67 01 0A` is the way back without a write. No stop is changed.
+- **The zone is a rectangle from home, four sides in cm** (`SafeZone`): never wider than the landing (315 ahead, 45 behind, 60 to either side: the owner's own fence of flight 13).
+  **What the day needs is computed from its blocks** (`PathBox`: every turn, drive, arc and the ring's whole disc, each place with 5 cm of ground, a tenth of its distance from
+  home to the sides for the heading, three hundredths along; a drive by distance with the 10 cm it may run on, a sprint 15 more): flight 14 needs 245 cm ahead and the
+  landing's full width, "3.0 by 1.3 metres" with the robot's own width.
+  **The robot's half width is taken as 5 cm**: the clean room has no drawing of it, and 5 cm is what the owner's own fence leaves to the cardboard. The ring of 45 cm does not
+  fit a landing 1.30 m wide (its disc with its doubt needs 61 cm to either side): it is left out, and 40 cm is "what the map allows".
+- **No angle is told for a rectangle that lies turned**: the owner's correction at home (6A) turns the robot's own frame instead, which is the same thing with one number less
+  and no new frame. A fifth dial for the angle was not built.
+- **The safe zone run** goes by the robot's own count (notes 6 and 7), with frames the app had: turns by 90°, drives by distance, "come home". First a small rectangle (35 cm wide about the
+  middle line, 68 cm ahead), then the full one: up the left side, across, back down the right side, home; then up the middle and **the far side last and slowest** (0.16 m/s
+  where the rest has 0.2). **It is walked inside the zone**: 25 cm inside the two sides and 40 cm inside the far side, and the long sides end 40 cm short of the far line.
+  Simulated, a robot set down 8° askew on a walk along the zone's own edge was 16 cm from the stairs before the fence turned it; with these margins nothing came within a metre.
+- **While it walks, the fence's two sides are told 60 cm wider; the far side never is.** The fence counts on a robot set down within 4° and grows its doubt from there: told the
+  zone's own sides it ended nearly every walk at its first corner. What the walk settles is exactly how the robot stands; beside it is cardboard, and a touch there is one of the
+  walk's own signals. Ahead are the stairs: there the fence is as strict as ever, and a fence that speaks ends the walk (the robot comes home by itself).
+- **"Too close" is Enter or Backspace** (the two largest keys beside Space, which stays the stop), the word "close", or a touch the robot felt. It stops by a drive of one quarter
+  turn the other way (the newest order wins in the firmware; sent at once), the side comes in by 10 cm and is saved at once, the fence is told, and the leg goes on inside the
+  new line. **Twice on one leg means the heading is wrong, not the wall**: that leg's pull is given back, it comes home and asks to be turned straight (arrows, then Enter), and the
+  walk begins again. "If I press nothing, the zone is confirmed": said at home, kept per robot in the settings folder (`safe-zone.json`, by a hash of its address).
+- **Later days walk the full rectangle only**; the small one is flown only while the zone is not confirmed. `ForgetZone` (and deleting the file) maps anew from the landing.
+- **A figure that needs both sides alike is centred on the zone's middle line**, so a side that came in costs the large rings and not all of them.
+- **"Am I home and straight?" after every block, and twice inside the walk.** Left and right arrow: 5° (the frames of the ten spins). Up and down arrow: one quarter turn of the
+  wheel, 5 cm (`65 00 01`, `65 FF FF`). Enter: "true", three frames `6A` of zeros. **Five seconds without a key: it goes on, and nothing is told** (the order said "if I do nothing
+  for 5 s it goes on"; F32 first read silence as "yes" and changed it: only his word may shrink the fence's doubt, since a wrong "yes" moves the fence towards the stairs).
+- **All fixes of a run may move home by 3 m and turn it by 3,600°** (first built: 90 cm and 120°). A word after every block of a 45 minute run used the 120° up (what the count is
+  off by after a ring has one sign), the fixes after that took nothing and still took the fence's doubt back: simulated, 6 of 32 robots outside by up to 19 cm. What bounds a fix is
+  the fix's own 20 cm and 15°. **A fix that a bound cut does not take the doubt back**; the robot says so (note 31, negative) and the app tells the fix again, three times at most.
+- **A drive by distance needs its end and 10 cm more inside the zone** (`PathBox`): that is how far the firmware's fence judges it. Without it the zone's far side was 220 cm, the
+  long leg of 208 cm was ended by the fence in most simulated runs (88 of 96), and "false fences" were mostly that. A sprint overshoots by 15 cm more. The day needs 245 cm
+  ahead: "3.0 by 1.3 metres".
+- **An up or down arrow together with a left or right one is a quarter turn** (`10 03 84`, `10 FC 7C`, frames the app had): the way to move it sideways at the question (a
+  quarter turn, steps, a quarter turn back). Simulated, a ring left the robot a hand's width beside home in one block of three, and steps ahead and back cannot mend that;
+  without his word the fence's doubt stays (1.6° for every round more one way than the other) and the next large ring is refused.
+- **The step to the side before a ring is driven at 0.2 m/s** (the sprint's dial told 15 before it). At the sprint's own speed a step of 42 cm overshot by 3 cm, and the fence
+  (60 cm, less 5, less the 10 a drive may run on) ended it there: every ring of 40 cm after a walk, simulated.
+- **A knock** (note 39): the app says "A knock. It comes home and asks."; the firmware's fence brings it home; the question then waits 30 s for Enter. With no word the run ends
+  there ("a knock felt"), lying still forgives it, and the flight goes on at that block: the day does not end.
+- **Flight 14 is one pattern** (`TestPattern.Flight14Map`), up to 45 minutes (`DayRunLimit`, only for a pattern in blocks that has a zone and is made for 3.9.1). A block names its
+  question, and how many flights make the answer sure; it is left out once it is sure, when it does not fit the zone, or (the small rectangle) once the zone is confirmed. The
+  run ends at a block's beginning once the calm battery is below 22.7 V. After a fall the block that broke is begun again; broken twice, it is left out.
+- **The ring by frames the app had**: the third full circle the same way while a drive rolls. Radii 40, 35 and 25 cm joined the list for it (`67 02 28`, `23`, `19`).
+  **From 30 cm on it changes direction through its middle; below that there is no room for the S** (its half circles would turn faster than the body follows), so a tight ring
+  goes one way until its wheels are spent and the app flies it once each way.
+- **The ring's speed is what the plan's own room allows**, about 0.37 m/s simulated, whatever is told (0.5 or 0.6). Not mended: F32 did not take reserve out of the catch to
+  meet a number. The blocks "faster" tell 0.6 and measure what the floor gives.
+- **The walk holds its heading**: before every leg the app reads the heading the robot says (note 7) and turns it by 5° if it is 7° or more off the leg's line, by 15° from 11°
+  on, by a quarter turn beyond 45°. Simulated, a stop twisted a body by 10° and the next leg ran into the cardboard; the walk may make 16 moves more than its legs for that.
+- **A tight ring leaves only where it faces along the line it came on**, home if it can (CT-73). As first built the law cut it wherever its wheels were spent, it braked
+  straight on as it faced and stood up to 16 cm beyond the side. **"Come home" asked in a ring waits for that place too** (15 s at most), in the firmware: the app sends what it
+  sent. Simulated over 32 runs of 40 minutes the fence then spoke 77 times, not 378 (250 of those were rings told to come home where they were).
+- **Keyboard teaching was not built**: "only a fallback", and the walk with "too close" covers it. Written down as not done.
+- **The old whole-run script counted the askew twice** when it judged "outside" (`algorithm/live/whole.py`): mended; F30's numbers of robots outside were too dark by that.

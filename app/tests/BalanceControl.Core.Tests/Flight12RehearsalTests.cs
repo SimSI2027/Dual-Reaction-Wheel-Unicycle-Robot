@@ -34,7 +34,7 @@ public sealed class Flight12RehearsalTests(ITestOutputHelper output)
     public void The_day_is_the_best_of_set_8_the_limit_run_and_the_free_ride()
     {
         Assert.Equal(370, Version);
-        Assert.Same(TestPattern.Flight14Day, TestPattern.FlightDay); // (F30: flight 14's runs are the day now; flight 12's stay in the list)
+        Assert.Same(TestPattern.Flight14MapDay, TestPattern.FlightDay); // (F32: flight 14's one run is the day now; flight 12's stay in the list)
         Assert.Equal(["Flight 12: run A, the best of set 8", "Flight 12: run B, the limit run", "Flight 12: run C, the free ride"], TestPattern.Flight12Day.Select(p => p.Name));
         Assert.All(TestPattern.Flight12Day, p => Assert.True(p is { HasBlocks: true, FirstVersion: Version, CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval }
             && p.RunLimit == TimeSpan.FromSeconds(720) && p.Place!.StartsWith("back, in the middle", StringComparison.Ordinal), p.Name));

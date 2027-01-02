@@ -302,9 +302,27 @@ public sealed partial class TestConductor : IDisposable
 
     // ---- what was heard -----------------------------------------------------------------------------
 
+    /// <summary>
+    /// The word "close" was heard, sure enough (as a "stop" must be). Whoever listens decides what it means; the conductor only passes it on, as it passes
+    /// a "stop" on: it still has no way to arm or to start.
+    /// </summary>
+    public event EventHandler<string>? CloseHeard;
+
     private void OnHeard(object? sender, VoiceHeard heard)
     {
         var word = heard.Command.ToString().ToLowerInvariant();
+        if (heard.Command == VoiceCommand.Close)
+        {
+            var sure = heard.Confidence >= StopThreshold && !heard.DuringSpeech;
+            if (sure)
+            {
+                CloseHeard?.Invoke(this, string.Create(CultureInfo.InvariantCulture, $"the word \"close\", confidence {heard.Confidence:0.00}"));
+            }
+
+            Run(() => VoiceLocked("heard", word, heard.Confidence, sure, sure ? "passed on as \"too close\"" : null));
+            return;
+        }
+
         if (heard.Command == VoiceCommand.Stop)
         {
             // First of all, outside every lock, whatever is going on, also while the app itself speaks.

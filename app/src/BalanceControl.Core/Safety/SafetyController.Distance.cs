@@ -37,8 +37,11 @@ public sealed partial class SafetyController
 
     private bool DrivesByDistanceLocked => _openFirmware && _firmware is { OpenCommands: true, DrivesByDistance: true };
 
+    private bool _distanceAtOnce; // F32: the drive that stops the safe zone run ("too close") does not wait between two moves: the newest order wins in the firmware
+
     private void BeginDistanceLocked(int quarters, long now)
     {
+        _distanceAtOnce = false;
         var snapshot = _telemetry.Snapshot();
         _distance = (quarters, 0, now, now, snapshot.Told.Drives, false);
         _driveFrom = snapshot.Home is { Ahead: { } ahead, Left: { } left, Course: { } course } ? (ahead, left, course) : null;
@@ -98,7 +101,7 @@ public sealed partial class SafetyController
             return FlagsAskedLatelyLocked(now) ? null : PrepareLocked(link, DriveCommand.ShowFlags, "drive by distance: show its flags", now, snapshot);
         }
 
-        if (drive.Sends == 0 && _time.GetElapsedTime(drive.Since, now) < BetweenMoves)
+        if (drive.Sends == 0 && !_distanceAtOnce && _time.GetElapsedTime(drive.Since, now) < BetweenMoves)
         {
             return null;
         }
@@ -107,6 +110,7 @@ public sealed partial class SafetyController
         if (send is not null)
         {
             _distance = drive with { Sends = drive.Sends + 1, At = now };
+            _distanceAtOnce = false;
         }
 
         return send;

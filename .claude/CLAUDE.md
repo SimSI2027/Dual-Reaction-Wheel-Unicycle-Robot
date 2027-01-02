@@ -158,8 +158,9 @@ are about the bike; for the unicycle:
   still and its black box is in, on the checklist confirmed at the flight's first arming, through every readiness check; it starts when the robot is stood up, plays the next pattern, says what it does, flies a
   run that broke off once more and then skips it. Space, Esc, STOP and a spoken "stop" end the run and the flight. After a lost link (the robot stops itself as ever; from 2.9.1 on it holds its place for up to 63 s: the app's half of that is row 18 of `docs/firmware/APP-CHANGES.md`, not built yet) it puts supervised verification and the
   start by itself back as they were and goes on. **Losing the window's focus does not end a flight**: the window's loop keeps the dead-man alive (a frozen app still ends the run), and Space is taken from the
-  whole PC as the emergency stop while the window is not in front. Outside a flight focus loss stops as ever. **Battery**: arming from 23.1 V; the app ends no run for the battery, it says "battery low" once
-  and flies on; the robot's own stop (22.2 V for 5 s) stays. Never `62` with another argument.
+  whole PC as the emergency stop while the window is not in front. Outside a flight focus loss stops as ever. **Battery**: arming from 23.1 V; the app ends no run for the battery: it judges
+  the calm voltage (the middle of 10 s at low load) and warns at most three times on one battery, once below 23.0, 22.7 and 22.4 V (decision 88, F31), and flies on; the robot's own stop
+  (22.2 V for 5 s) stays. (Flight 14's one long run ends itself at a block's beginning once the calm voltage is below 22.7 V: F32, below.) Never `62` with another argument.
 - **Open firmware 2.5.0, "Come home", and the keys on a flight day** (the owner's order F9, 2026-12-24; 2.6.1, F10, has the same frames). Behind the same experimental
   setting and after a version 2.5.0 or later was read in the same connection, the app may also send the one frame `79 78 64 00 00` (**come home**: the firmware itself holds the place
   and the direction in which the hands let go, turns towards it, drives there and turns to that direction): only in a supervised run, with the stick released, by the button
@@ -350,7 +351,7 @@ are about the bike; for the unicycle:
   laws and dials moved in pairs, run D the free ride, flown again until the battery no longer arms; each begun at the rear centre, every block said aloud and ended with "come home", under the
   rules of every flight pattern and of a run in blocks. Flight 13 is flown with 3.8.0 or later; flight 12's patterns stay in the list. **Set the robot down straight**: the fence counts on 4°.
 - **Open firmware 3.9.0, silk, set 10, the endless eight, and flight 14** (the owner's order F30, 2027-01-01, "SILK AND LONG RUNS"; built in F30, not on the robot until flight 14
-  writes it; `docs/firmware/history/F30-LOG.md`, `docs/firmware/FLIGHT-14.md`, [decision 87](../docs/development/decisions.md)). His words: "Set 9 stays tick for tick as the way back; set 8 may
+  writes it; `docs/firmware/history/F30-LOG.md`, `docs/firmware/history/FLIGHT-14-F30.md`, [decision 87](../docs/development/decisions.md)). His words: "Set 9 stays tick for tick as the way back; set 8 may
   go. New behaviour is set 10. No stop changes." "ONE slot over both, if nothing we use needs the second." "If it stands calmly within 6 cm, it stays there and moves the mark, or
   creeps." "THE ENDLESS EIGHT ... circles in turn, along the landing, keep the purse balanced ... raise the lean by half a degree a lap until told to stop or the body says no."
   "FLIGHT 14, ONE START, AS LONG AS THE BATTERY LASTS. My words: 'any test that does not gain data is forbidden', 'i absolutely do not like the short tests'. Two or three runs of
@@ -363,10 +364,46 @@ are about the bike; for the unicycle:
   half a degree a lap up to 12° (the robot's lean stop at 15° and the app's at 14° are as they were), and ends the figure and the drive by itself; "come home", a direction, a lost
   link and every stop end it. The app says "Lap N." for each lap the robot says (note 36) and sends nothing for it. The eight is not flown in a limit run.
   **One slot**: the bootloader has one slot of 220 KB; there is no second program to fall back to after a write (there never was one on the robot).
-  **Flight 14's patterns** (`docs/firmware/FLIGHT-14.md`, `TestPattern.Flight14Day`): run A the eight first (the calm, four eights, a tight circle each way, spins, drives to a mark
+  **Flight 14's patterns as F30 planned them** (`docs/firmware/history/FLIGHT-14-F30.md`, `TestPattern.Flight14Day`; not flown, F32 made a new flight 14): run A the eight first (the calm, four eights, a tight circle each way, spins, drives to a mark
   under sets 10 and 9, the long leg), run B silk (the calm, two eights, drives to a mark under sets 10, 9, 9 and 10, a tight circle each way, the long leg), run C the ride, flown
   again until the battery no longer arms; one start a run, about ten minutes each, every block with the landing told and ended with "come home", none a limit run, under the rules
   of every flight pattern and of a run in blocks. Flight 14 is flown with 3.9.0 or later; flight 13's patterns stay in the list.
+- **Open firmware 3.9.1, the robot maps its own safe zone, the ring, and a new flight 14** (the owner's order F32, 2027-01-01, "THE MAP AND THE RING", and his change to its
+  part 1; built in F32, not on the robot until flight 14 writes it; `docs/firmware/history/F32-LOG.md`, `docs/firmware/FLIGHT-14.md`, [decision 90](../docs/development/decisions.md)).
+  His approvals, word for word: "command 6A again (true place and heading, bounded, blended in, RAM only), now also from the arrow keys; the workspace told as a rectangle that may lie
+  turned in the robot's own frame; one run up to 45 minutes. No stop changes." And: "3.9.0 is not flown alone: build the next firmware on it, and a NEW flight 14. New behaviour is set
+  11; set 10 stays tick for tick." **His change to part 1**: "THE ROBOT MAPS ITS OWN SAFE ZONE; I do not teach it with the keyboard. ... Say it: 'I need 2.6 by 1.1 metres' (the real
+  numbers). My landing is 3.65 by 1.30 m, cardboard on both sides, and never changes; I put the robot at the rear centre. What does not fit is made smaller or left out. ... THE SAFE ZONE
+  RUN: it walks the edge of exactly that space by itself, slowly, 0.15 to 0.2 m/s: first a small rectangle, then the full one, and comes home. It says which side it is going to next. ...
+  I only watch. One large key, or the word 'close', means TOO CLOSE: it stops, steps back inwards, pulls that side in by 10 cm, for good, and goes on. A touch does the same. Space stays
+  the stop for everything. If I press nothing, the zone is confirmed. ... The zone is saved and used every day ... Later days need only the one walk at the start ... The correction at home
+  stays ('Am I home and straight?', arrow keys only if it is not). Steering round the edge with the keyboard is only a fallback."
+  **How F32 read them** (until the owner says otherwise). **The hold's sets are 0, 1, 8, 9, 10 and 11 with 3.9.1**; set 11 is the set after switch-on; the app sends `67 01 0B` only after
+  a 3.9.1 or later was read in the same connection, and `67 01 0A` is 3.9.0's behaviour again without a write. **No stop is changed.**
+  **Command `6A` again** (`79 78 6A hi lo`, as in 3.7.0: three frames, the top two bits the part; RAM only; the firmware takes at most 20 cm and 15° from a fix and 3 m and 3,600° from
+  all fixes of a run; a fix that a bound cut leaves the fence's doubt as it was, and the app tells it again, three times at most): behind the same experimental setting, after a version 3.9.1 or later was read in the same connection, in a supervised run of a pattern made for 3.9.1, while the
+  robot stands with the stick released. **From the owner's key the app sends only the three frames of zeros** (`6A 00 00`, `6A 40 00`, `6A 80 00`: "this is home, and I stand straight"),
+  only at the question "Am I home and straight?" and only after his Enter; asked again up to three times until the robot confirms (note 31). Five seconds without a key tell the robot
+  nothing. The camera's path (F28) is as it was and stays off. Never `6A` with a value beyond its bounds.
+  **The safe zone** is a rectangle from the rear centre, never wider than the landing (315 cm ahead, 45 behind, 60 to either side), told to the fence by the dials it had (`6C 0C` to
+  `0F`); no angle is told: his word at home turns the robot's own frame instead. **The safe zone run** (`PatternAction.Walk`) is made of frames the app had (turns by 90°, and by 15° or 5° before a leg whose line the robot's own heading is 7° or more off, drives by
+  distance, "come home", dial 7 for its speed: 0.2 m/s, 0.16 at the far side): a small rectangle while the zone is not confirmed, then the full one, 25 cm inside the sides and 40 cm
+  inside the far side, the far side last. The app says what the day needs ("I need 3.0 by 1.3 metres": 245 cm ahead, 45 behind, the landing's width). **While it walks the fence's two sides are told 60 cm wider; the far side never is.** **"Too close"**: Enter or Backspace while it walks, the
+  word "close" (offline speech; it can only stop the walk and make the zone smaller), or a touch the robot felt: a drive of one quarter turn the other way at once, that side 10 cm in,
+  saved at once (`safe-zone.json` in the settings folder, per robot). Twice on one leg: that pull is given back, it comes home and asks to be turned straight. **At the question** the left
+  and right arrows ask for turns by 5° (`10 00 32`, `10 FF CE`) and the up and down arrows for a drive of one quarter turn (`65 00 01`, `65 FF FF`), once the key is released and nothing
+  is under way; an up or down arrow together with a left or right one asks for a quarter turn (`10 03 84`, `10 FC 7C`: the way to step sideways); nothing else drives there. **Enter has these two meanings only while a flight pattern walks or asks**; otherwise it does nothing on a flight day, as before.
+  **The ring** is told by frames the app had: in a pattern made for 3.9.1, while a drive by distance rolls, three full circles the same way (`10` by +360° three times, or by -360°); the
+  radii 40, 35 and 25 cm joined the list (`67 02 28`, `23`, `19`). A ring below 30 cm is begun 104 cm ahead, facing home, after half a turn on the spot against its way (`10` by ∓180°: it winds the
+  reaction wheels, as flights 12 and 13 began their circles). "Come home" asked while a ring goes round is sent as ever; the firmware leaves the ring where it next faces home and comes home then.
+  The app says "Round N." for note 40 and sends nothing for it. **A knock** (note 39): the app says so, the robot comes
+  home by its fence, and the question waits 30 s for his word; without it the run ends there and goes on at that block once he has stood the robot up.
+  **One run may last up to 45 minutes** (2,700 s): only `TestPattern.Flight14Map`, a pattern in blocks with a safe zone made for 3.9.1; every other limit stays (420 s, 720 s).
+  **Flight 14's pattern** (`docs/firmware/FLIGHT-14.md`, `TestPattern.Flight14Map`; F30's three runs stay in the list, not flown): one start; the safe zone run; the calm; the ring from
+  40 cm down to 15 (45 does not fit a landing 1.30 m wide); drives to a mark; the ring told 0.6 m/s; the long leg; then the same questions again and the best of it. Every block names
+  its question and ends at home with "Am I home and straight?"; a block is left out once its answer is sure or when it does not fit the zone; the run ends at a block's beginning once
+  the calm battery is below 22.7 V; after a fall the block that broke is begun again. Under the rules of every flight pattern and of a run in blocks. Flight 14 is flown with 3.9.1 or later.
+  **The crash session** is a plan of its own, not for that day: `docs/firmware/CRASH-SESSION.md`.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.

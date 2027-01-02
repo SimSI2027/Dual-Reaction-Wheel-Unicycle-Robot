@@ -52,7 +52,7 @@ public sealed partial class SafetyController
     }
 
     /// <summary>The pattern is in its step for the arrow keys.</summary>
-    private bool AligningLocked => _pattern is { } pattern && _patternStep is { } at && pattern.Steps[at].Action == PatternAction.Align;
+    private bool AligningLocked => _pattern is { } pattern && _patternStep is { } at && pattern.Steps[at].Action is PatternAction.Align or PatternAction.AskHome; // (3.9.1: and in the question at home)
 
     private void EnterAlignLocked(int step, long now)
     {

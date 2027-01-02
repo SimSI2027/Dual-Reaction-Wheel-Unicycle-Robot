@@ -222,7 +222,8 @@ public static class UnicycleFirmware
 
     /// <summary>The set to ask a firmware of this version for in place of <paramref name="set"/>: from 3.7.0 on a set that is gone is its nearest that stays (6: 7; 4: 5; 2 and 3: 1).</summary>
     public static int SetFor(int version, int set) =>
-        version >= FirstWithSilk ? (SetsOfSilk.Contains(set) ? set : set is >= 4 and <= 7 ? 8 : 1)
+        version >= FirstWithMap ? (SetsOfMap.Contains(set) ? set : set is >= 4 and <= 7 ? 8 : 1)
+        : version >= FirstWithSilk ? (SetsOfSilk.Contains(set) ? set : set is >= 4 and <= 7 ? 8 : set == 11 ? 10 : 1)
         : version >= FirstWithFence ? (SetsOfFence.Contains(set) ? set : set is >= 4 and <= 7 ? 8 : set == 10 ? 9 : 1)
         : version < FirstWithLean || SetsOfLean.Contains(set) ? set : set switch { 6 => 7, 4 => 5, _ => 1 };
 
@@ -245,6 +246,18 @@ public static class UnicycleFirmware
 
     /// <summary>The sets of the hold a firmware from <see cref="FirstWithSilk"/> on has: the old law without and with the hum, 3.7.0's lean, the fence's ride, silk.</summary>
     public static IReadOnlyList<int> SetsOfSilk { get; } = [0, 1, 8, 9, 10];
+
+    /// <summary>
+    /// Open firmware 3.9.1 (the owner's order F32, 2027-01-01: "THE MAP AND THE RING"): the hold's set 11, on after switch-on. It takes command 6A again (the true
+    /// place and heading, now the owner's word at home: "this is home, and straight"), judges a drive by distance no further than its own end, comes home after a
+    /// knock it felt, and flies the ring: three full circles asked the same way while a drive rolls are rounds on one circle, with a change of direction through its
+    /// middle when the reaction wheels ask for it. No frame is new but the set's own (<c>67 01 0B</c>) and three radii (<c>67 02 28</c>, <c>23</c>, <c>19</c>); set 10
+    /// is 3.9.0's. Flight 14 is flown with nothing older.
+    /// </summary>
+    public const int FirstWithMap = 391;
+
+    /// <summary>The sets of the hold a firmware from <see cref="FirstWithMap"/> on has.</summary>
+    public static IReadOnlyList<int> SetsOfMap { get; } = [0, 1, 8, 9, 10, 11];
 
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 

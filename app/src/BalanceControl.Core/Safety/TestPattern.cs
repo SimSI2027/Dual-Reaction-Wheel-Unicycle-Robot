@@ -85,9 +85,25 @@ public enum PatternAction
     /// <summary>
     /// Open firmware 3.8.0 (the owner's approval F29, 2026-12-31: "RULES AS DIALS, the first ten: one frame, RAM only, bounded"): the frame <c>6C DD VV</c>.
     /// <see cref="PatternStep.Amount"/> is DD * 256 + VV: a rule (0 to 11; the value 0: as built), a side of the landing in steps of 5 cm (12 ahead, 13 behind,
-    /// 14 to the left, 15 to the right), or FF FF: every rule as built. Told standing, between two moves.
+    /// 14 to the left, 15 to the right), or FF FF: every rule as built. Told standing, between two moves. From 3.9.1 on a side with the value 0 is the safe
+    /// zone's own, as it is then (<see cref="SafeZone"/>), <see cref="PatternStep.Wider"/> cm wider.
     /// </summary>
     Dial,
+
+    /// <summary>
+    /// The safe zone run (the owner's order F32 and its change, 2027-01-01: "THE ROBOT MAPS ITS OWN SAFE ZONE"): one leg of it, <see cref="SafeZone.Legs"/> by
+    /// the amount. The robot drives by distance to the leg's end, by its own count of its place; "too close" (a large key, the word "close", a touch it felt)
+    /// stops it, pulls that side of the zone in by 10 cm for good and lets it step inwards. Only frames the app had: drives by distance and turns by 90°.
+    /// The amount -1 ends the walk: a zone that no press changed is confirmed, and it is kept with the robot.
+    /// </summary>
+    Walk,
+
+    /// <summary>
+    /// "Am I home and straight?" (the same order), said aloud at home: the left and right arrows turn it by 5° a press, the up and down arrows drive it one
+    /// quarter turn of the wheel, and Enter takes it as true: the robot is told that where it stands is home, and straight (command 6A with three zeros,
+    /// open firmware 3.9.1). The step's time without a key, and it goes on with nothing told.
+    /// </summary>
+    AskHome,
 }
 
 /// <summary>One step of a test pattern.</summary>
@@ -130,6 +146,37 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
     /// <summary>... and of this one as well: the lower of the two counts (run C's lean front to back: the hard stop and the long lean).</summary>
     public string? AlsoLadder { get; init; }
 
+    /// <summary>Said aloud as the step begins (the safe zone run: "It says which side it is going to next").</summary>
+    public string? Says { get; init; }
+
+    /// <summary>
+    /// Flight 14 (the owner's order F32: "Each block names its question, its number and when the answer is sure, and is skipped once it is"): the question of
+    /// the block this stand begins. Blocks with the same question count together.
+    /// </summary>
+    public string? Question { get; init; }
+
+    /// <summary>... how many flights of it that count make the answer sure; 0: it is flown every time.</summary>
+    public int Sure { get; init; }
+
+    /// <summary>... and how many rounds on end the robot must say (note 40) for a flight of a ring to count; 0: flown whole is enough.</summary>
+    public int Rounds { get; init; }
+
+    /// <summary>A side of the landing told as the safe zone's own (a dial 12 to 15 with the value 0): so many cm wider than the zone, for the walk.</summary>
+    public int Wider { get; init; }
+
+    /// <summary>
+    /// A drive by distance to the side that puts a figure's centre on the zone's middle line ("All blocks are then fitted into the zone that is left"): it is
+    /// shorter by where that line lies to the left of home (+1: the step drives to the right), or longer (-1: it drives to the left). 0: as written.
+    /// </summary>
+    public int Centres { get; init; }
+
+    /// <summary>The quarter turns a drive by distance asks for in this zone.</summary>
+    public int QuartersIn(SafeZone zone) =>
+        Centres == 0 ? Amount : Math.Max(1, (int)Math.Round(((Amount * Devices.Unicycle.UnicycleFrameCodec.MetresPerQuarter * 100) - (Centres * zone.Middle)) / (Devices.Unicycle.UnicycleFrameCodec.MetresPerQuarter * 100)));
+
+    /// <summary>A block that is flown only while the safe zone is not confirmed: the walk's small rectangle.</summary>
+    public bool OnlyUnconfirmed { get; init; }
+
     public string Text => LinkAway > TimeSpan.Zero
         ? string.Create(CultureInfo.CurrentCulture, $"{Moves} (the app drops its link for {LinkAway.TotalSeconds:0} s)")
         : Block is null ? Moves : $"block \"{Block}\": {Moves}";
@@ -160,6 +207,11 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
         PatternAction.Pwm when Amount == 0 => "the drive's PWM of the rest of the flight",
         PatternAction.Pwm => string.Create(CultureInfo.CurrentCulture, $"the drive's PWM at {Amount} kHz"),
         PatternAction.Dial when Amount == 0xFFFF => "every rule as built",
+        PatternAction.Dial when Amount >> 8 >= Devices.Unicycle.UnicycleFrameCodec.DialAhead && (Amount & 0xFF) == 0 =>
+            string.Create(CultureInfo.CurrentCulture, $"the safe zone's {(Amount >> 8) switch { 12 => "far side", 13 => "near side", 14 => "left side", _ => "right side" }}{(Wider > 0 ? $", {Wider} cm wider" : string.Empty)}"),
+        PatternAction.Walk when Amount < 0 => "the walk is over: the zone is kept",
+        PatternAction.Walk => $"walk: {SafeZone.Legs[Amount].Says.TrimEnd('.').ToLowerInvariant()}",
+        PatternAction.AskHome => string.Create(CultureInfo.CurrentCulture, $"\"Am I home and straight?\": arrows, then Enter ({For.TotalSeconds:0} s)"),
         PatternAction.Dial when Amount >> 8 >= Devices.Unicycle.UnicycleFrameCodec.DialAhead =>
             string.Create(CultureInfo.CurrentCulture, $"the landing: {(Amount & 0xFF) * 5} cm {(Amount >> 8) switch { 12 => "ahead", 13 => "behind", 14 => "to the left", _ => "to the right" }}"),
         PatternAction.Dial => string.Create(CultureInfo.CurrentCulture, $"dial {Amount >> 8} at {Amount & 0xFF}"),
@@ -206,8 +258,58 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>The longest run of a pattern in blocks (the owner's approval F25, 2026-12-29: "One run may last up to 12 minutes"). Every other run length is the robot's own list.</summary>
     public static readonly TimeSpan LongRunLimit = TimeSpan.FromSeconds(720);
 
+    /// <summary>
+    /// The longest run of flight 14's one pattern (the owner's approval F32, 2027-01-01: "one run up to 45 minutes"): only a pattern in blocks made for open
+    /// firmware 3.9.1 that walks its safe zone first.
+    /// </summary>
+    public static readonly TimeSpan DayRunLimit = TimeSpan.FromSeconds(2700);
+
     /// <summary>It is made of blocks (flight 10): it may last <see cref="LongRunLimit"/>, and broken off it goes on at its next block.</summary>
     public bool HasBlocks => Steps.Any(s => s.Block is not null);
+
+    /// <summary>It has the safe zone run or the question at home: only open firmware 3.9.1 (the owner's order F32), and its blocks are fitted into the zone.</summary>
+    public bool UsesZone => Steps.Any(s => s.Action is PatternAction.Walk or PatternAction.AskHome);
+
+    /// <summary>The steps of the block that begins at <paramref name="step"/>, to the one before the next block.</summary>
+    public IEnumerable<PatternStep> BlockSteps(int step) => Steps.Skip(step).Take((NextBlock(step) ?? Steps.Count) - step);
+
+    /// <summary>
+    /// What its blocks need of the landing, with the robot's own doubt (<see cref="PathBox"/>): the smallest zone that holds every block which fits into
+    /// <paramref name="within"/> at all, and the blocks that do not ("What does not fit is made smaller or left out").
+    /// </summary>
+    public (SafeZone Zone, IReadOnlyList<string> LeftOut) Needs(SafeZone within)
+    {
+        var (box, out_) = (default(PathBox), new List<string>());
+        for (int? at = Steps[0].Block is null ? NextBlock(0) : 0; at is { } s; at = NextBlock(s))
+        {
+            var needs = PathBox.Of(BlockSteps(s), within);
+            if (needs.Fits(within))
+            {
+                box = box.With(needs);
+            }
+            else if (!out_.Contains(Steps[s].Block!))
+            {
+                out_.Add(Steps[s].Block!);
+            }
+        }
+
+        // Behind home nothing is needed by a block, but the robot stands up, sways and comes home there: that side stays as the landing has it.
+        return (box.Zone.Within(within) with { Behind = within.Behind }, out_);
+    }
+
+    /// <summary>The step with which the block that holds this step begins; null before the first block.</summary>
+    public int? BlockStart(int step)
+    {
+        for (var at = Math.Min(step, Steps.Count - 1); at >= 0; at--)
+        {
+            if (Steps[at].Block is not null)
+            {
+                return at;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>The step with which the block after this step begins; null after the last block, and in a pattern without blocks.</summary>
     public int? NextBlock(int step)
@@ -243,7 +345,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>It has a step that only the open firmware 3.1.0 has: the lab, the hold's set, an arc or its radius (the owner's approval F20).</summary>
     public bool HasLab => Steps.Any(s => s.Action is PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled
-        or PatternAction.Hold or PatternAction.Push or PatternAction.Limit or PatternAction.Pwm or PatternAction.Dial);
+        or PatternAction.Hold or PatternAction.Push or PatternAction.Limit or PatternAction.Pwm or PatternAction.Dial or PatternAction.Walk or PatternAction.AskHome);
 
     /// <summary>
     /// A limit run (the owner's approval F28, 2026-12-30): "the robot's lean stop at 30 degrees front to back and 25 sideways, the app's stop behind it ...
@@ -262,13 +364,19 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     public bool Leans => Steps.Any(s => s.Action is PatternAction.Lab or PatternAction.Arc or PatternAction.Limit);
 
     /// <summary>It drives by distance, or makes half and full turns: only open firmware 2.7.0 (the owner's order F11). Every pattern of flight 4 is flown with nothing older.</summary>
-    public bool NeedsDistance => OfFlight4s || Steps.Any(s => s.Action is PatternAction.Distance or PatternAction.Align || (s.Action is PatternAction.Turn && Math.Abs(s.Amount) > 900));
+    public bool NeedsDistance => OfFlight4s || Steps.Any(s => s.Action is PatternAction.Distance or PatternAction.Align or PatternAction.Walk or PatternAction.AskHome || (s.Action is PatternAction.Turn && Math.Abs(s.Amount) > 900));
 
     /// <summary>One of the patterns of flight 4 or later: flown with open firmware 2.7.0 or later also where its own steps would not need it.</summary>
     public bool OfFlight4s { get; init; }
 
     /// <summary>A flight with this run in it begins and ends with a calibration of the gyro at a wall, and so needs a firmware from 2.9.3 on (flight 6).</summary>
     public bool CalibratesGyro { get; init; }
+
+    /// <summary>
+    /// Volts of the calm battery below which the run ends at the beginning of its next block, as played whole (flight 14, the owner's order F32: "ONE START,
+    /// UNTIL THE BATTERY IS LOW"); 0: the battery ends no run.
+    /// </summary>
+    public double EndsOnBattery { get; init; }
 
     /// <summary>Where on the landing it begins (the owner's order F22): "in the middle", or "back right" where it needs more room on the left; null: not said.</summary>
     public string? Place { get; init; }
@@ -973,7 +1081,8 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         new($"Flight 11: {name}", LongRunLimit, 3, steps) { Approval = FlightApproval, OfFlight4s = true, FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstWithRoom, Place = MiddleBack };
 
     /// <summary>The same figure to the other side: every turn and every arc the other way round.</summary>
-    private static PatternStep[] Mirror(PatternStep[] steps) => [.. steps.Select(s => s.Action is PatternAction.Turn or PatternAction.Arc ? s with { Amount = -s.Amount } : s)];
+    private static PatternStep[] Mirror(PatternStep[] steps) =>
+        [.. steps.Select(s => s.Action is PatternAction.Turn or PatternAction.Arc ? s with { Amount = -s.Amount } : s.Centres != 0 ? s with { Centres = -s.Centres } : s)];
 
     /// <summary>Left and right by itself: 135° each way. No push between two arcs.</summary>
     private static readonly PatternStep[] Slalom11 = [Radius(30), Roll(12, 0.6), Arc(45), Arc(-90), Arc(90), Arc(-45), .. Home10];
@@ -1348,7 +1457,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after them until the battery no longer arms: the free ride, again and again.</summary>
     public static IReadOnlyList<TestPattern> Flight13DayAgain { get; } = [.. Enumerable.Repeat(Flight13FreeRide, 12)];
 
-    // ---- flight 14, silk and long runs: open firmware 3.9.0 (the owner's order F30, 2027-01-01; docs/firmware/FLIGHT-14.md; algorithm/live/flight14.py flies the same
+    // ---- flight 14, silk and long runs: open firmware 3.9.0 (the owner's order F30, 2027-01-01; docs/firmware/history/FLIGHT-14-F30.md; algorithm/live/flight14.py flies the same
     // blocks whole). One start a run, twelve minutes a run, every block with its question; standing between the moves gathers data too. No block is a limit run:
     // nothing here falls on purpose. No frame is new but set 10's own; every block tells the landing, as on flight 13. ----
 
@@ -1414,6 +1523,136 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after them until the battery no longer arms: the ride, again and again.</summary>
     public static IReadOnlyList<TestPattern> Flight14DayAgain { get; } = [.. Enumerable.Repeat(Flight14Ride, 12)];
 
+    // ---- flight 14 anew, the map and the ring: open firmware 3.9.1 (the owner's order F32 and its change, 2027-01-01; docs/firmware/FLIGHT-14.md;
+    // algorithm/live/flight14.py flies the same blocks whole, walk.py the walk). ONE start: the safe zone run, the calm, the ring from large to small, drives to a
+    // mark, the ring told faster, then the best of it again; home and the question between the blocks. Each block has its question, its number and when the
+    // answer is sure, and is left out once it is. One run may last 45 minutes. No block is a limit run: nothing here falls on purpose. The frames: the set's
+    // own (67 01 0B), three radii (67 02 28, 23, 19), and 6A with three zeros when the owner says "home, and straight". ----
+
+    /// <summary>The hold's set of 3.9.1: the map and the ring.</summary>
+    private const int Map11 = 11;
+
+    /// <summary>The fence's four sides as the safe zone has them when the step is sent; for the walk the two sides wider.</summary>
+    private static readonly PatternStep[] Zone14 = [Dial(12, 0), Dial(13, 0), Dial(14, 0), Dial(15, 0)];
+
+    private static readonly PatternStep[] ZoneWider14 = [Dial(12, 0), Dial(13, 0), Dial(14, 0) with { Wider = SafeZone.WalkWider }, Dial(15, 0) with { Wider = SafeZone.WalkWider }];
+
+    /// <summary>"Am I home and straight?": five seconds for a key.</summary>
+    private static readonly PatternStep AskHome = new(PatternAction.AskHome, TimeSpan.FromSeconds(5));
+
+    /// <summary>A block of flight 14: its name is said, it stands 2 s, tells its laws, set 11, the zone's four sides and "every rule as built", does its moves, comes home and asks.</summary>
+    private static PatternStep[] Block14(string name, string question, int sure, int turns, int drives, PatternStep[] moves, int rounds = 0) =>
+    [
+        new(PatternAction.Stand, TimeSpan.FromSeconds(2)) { Block = name, Question = question, Sure = sure, Rounds = rounds }, Laws(turns, drives), new(PatternAction.Hold, Amount: Map11), Radius(0),
+        .. Zone14, AsBuilt, .. moves, Rolled, ComeHome, AskHome,
+    ];
+
+    /// <summary>
+    /// The safe zone run: the legs of <see cref="SafeZone.Legs"/>, each with its turn before it and its side said; turning law 1, the sprint's law at 0.2 m/s,
+    /// the far side at 0.16. The small rectangle is walked only while the zone is not confirmed; the full one at the start of every run, and it ends at home,
+    /// with the zone kept and the question.
+    /// </summary>
+    private static PatternStep[] Walk14(bool small)
+    {
+        var legs = SafeZone.Legs.Select((leg, k) => (leg, k)).Where(x => x.leg.Small == small).ToArray();
+        var slow = legs.FirstOrDefault(x => x.leg.Slow).k;
+        return
+        [
+            new(PatternAction.Stand, TimeSpan.FromSeconds(2))
+            {
+                Block = small ? "the safe zone run, the small rectangle" : "the safe zone run",
+                Question = "Is the zone free, and does the robot's own count hold along its edge?", OnlyUnconfirmed = small,
+            },
+            Laws(1, 3), new(PatternAction.Hold, Amount: Map11), Radius(0), .. ZoneWider14, AsBuilt, Dial(7, SafeZone.WalkSpeed),
+            .. legs.SelectMany(x => (PatternStep[])
+            [
+                .. x.leg.TurnBefore != 0 ? (PatternStep[])[Turn(x.leg.TurnBefore) with { Says = x.leg.Says }] : [],
+                .. x.leg.Slow && x.k == slow ? (PatternStep[])[Dial(7, SafeZone.FarSpeed)] : [],
+                new(PatternAction.Walk, Amount: x.k) { Says = x.leg.TurnBefore == 0 ? x.leg.Says : null },
+                .. x.leg.TurnAfter != 0 ? (PatternStep[])[Turn(x.leg.TurnAfter)] : [],
+                .. x.leg.AskAfter ? (PatternStep[])[AskHome] : [],
+            ]),
+            .. small ? (PatternStep[])[] : [Dial(7, SafeZone.WalkSpeed), ComeHome, new(PatternAction.Walk, Amount: -1), .. Zone14, AskHome],
+        ];
+    }
+
+    private static PatternStep RolledFor(int seconds) => new(PatternAction.Rolled, TimeSpan.FromSeconds(seconds));
+
+    /// <summary>
+    /// The ring (3.9.1, set 11, CT-73), by frames the app had, as algorithm/live/ring.py flies it: one radius to the side it will not turn to, so that the
+    /// circle's centre lies on the middle line (driven at 0.2 m/s: simulated, at the sprint's speed a step of 42 cm overshot by 3 cm and the fence ended it); 52 cm ahead; the radius and the speed told (the sprint's dial: 38 is 0.5 m/s, 45 is 0.6); a drive by distance and
+    /// three full circles the same way while it rolls: the third says "rounds on this circle". From 30 cm on the robot changes direction through the middle by
+    /// itself when its reaction wheels ask for it; a tighter ring goes one way until they are spent and ends by itself. "Come home" ends it after its time.
+    /// The middle line is the zone's: a side that was pulled in moves the ring with it.
+    /// <para>A tight ring (below 30 cm) begins with its wheels wound, as the full circles of flights 12 and 13 did (F28: a half turn on the spot the other way
+    /// winds A + B about 100 units to the far side): one radius to the side it WILL turn to, 104 cm ahead, half round on the spot against its way; it then
+    /// faces home and its circle lies towards home, centred on the middle line. Simulated: 3, 2 and 2 rounds in the middle at 25, 20 and 15 cm, for 1.</para>
+    /// </summary>
+    private static PatternStep[] Ring14(int cm, bool right, int dial = 38, int seconds = 100, int sure = 2)
+    {
+        var tight = cm < 30;
+        PatternStep[] moves = tight
+            ?
+            [
+                Dial(7, 15), Turn(90), Way((int)Math.Round(cm / 5.2)) with { Centres = -1 }, Turn(-90), Way(20), Turn(-180), Radius(cm), Dial(7, dial), Roll(40, 0.1),
+                Arc(360, more: true), Arc(360, more: true), Arc(360, more: true), RolledFor(76),
+            ]
+            :
+            [
+                Dial(7, 15), Turn(-90), Way((int)Math.Round(cm / 5.2)) with { Centres = 1 }, Turn(90), Way(10), Radius(cm), Dial(7, dial), Roll(40, 0.1),
+                Arc(360, more: true), Arc(360, more: true), Arc(360, more: true), RolledFor(seconds),
+            ];
+        var name = Words($"the {(tight ? "tight " : string.Empty)}ring, {cm} centimetres{(dial != 38 ? ", faster" : string.Empty)}, {(tight ? right ? "to the right" : "to the left" : right ? "right first" : "left first")}");
+        var question = tight
+            ? Words($"A ring of {cm} cm to the {(right ? "right" : "left")}: how many rounds before its reaction wheels are spent, and how round?")
+            : Words($"A ring of {cm} cm{(dial != 38 ? " told 0.6 m/s" : string.Empty)}: 5 rounds on end, round within 3 cm, the change of direction through its middle?");
+        return Block14(name, question, sure, 2, 3, right ? Mirror(moves) : moves, rounds: tight ? 1 : 5);
+    }
+
+    /// <summary>Forty seconds of standing: how still is it, and the gyro's zero after the walk.</summary>
+    private static readonly PatternStep[] CalmMap14 = Block14("the calm", "How still does it stand, and where is its gyro's zero?", 1, 1, 3, [Stand(40)]);
+
+    /// <summary>Four drives to a mark, fifteen seconds of standing on each.</summary>
+    private static readonly PatternStep[] MarksMap14 = Block14("to a mark and stand", "Does it stop on its mark and stay there?", 2, 1, 3,
+        [Roll(12, 1.0), Rolled, Stand(15), Roll(-6, 0.8), Rolled, Stand(15), Roll(10, 0.9), Rolled, Stand(15), Roll(-16, 1.2), Rolled, Stand(15)]);
+
+    /// <summary>Two metres out and back, ten seconds of standing at each end.</summary>
+    private static readonly PatternStep[] LegMap14 = Block14("the long leg", "Is the robot's own count right two metres out, and the fence silent?", 2, 1, 3,
+        [Roll(40, 2.6), Rolled, Stand(10), Roll(-40, 2.6), Rolled, Stand(10)]);
+
+    /// <summary>The ring from large to small, first to one side, then the tight ones each way.</summary>
+    private static PatternStep[] Rings14(bool right) =>
+    [
+        .. Ring14(45, right), .. Ring14(40, right), .. Ring14(35, right), .. Ring14(30, right),
+        .. Ring14(25, right), .. Ring14(25, !right), .. Ring14(20, right), .. Ring14(20, !right), .. Ring14(15, right), .. Ring14(15, !right),
+    ];
+
+    /// <summary>"Then the best of it again": flown every time, whatever is sure: the large ring, a tight one each way (he loves the tight circles), the long leg.</summary>
+    private static PatternStep[] Best14(bool right) =>
+        [.. Ring14(40, right, sure: 0), .. Ring14(20, right, sure: 0), .. Ring14(20, !right, sure: 0), .. LegMap14.Select(s => s.Block is null ? s : s with { Sure = 0 })];
+
+    /// <summary>
+    /// Flight 14, the map and the ring: one start. The safe zone run (the small rectangle only until the zone is confirmed), the calm, the ring from 45 cm down
+    /// to 15, drives to a mark, the ring told 0.6 m/s, the long leg; then the same questions again, the other way round, each left out once its answer is sure,
+    /// and the best of it. About 45 minutes if nothing is sure early; the run ends at a block's beginning once the battery is low.
+    /// </summary>
+    public static TestPattern Flight14Map { get; } = new("Flight 14: the map and the ring", DayRunLimit, 1,
+    [
+        Stand(2), .. Walk14(true), .. Walk14(false), .. CalmMap14,
+        .. Rings14(false), .. MarksMap14, .. Ring14(40, false, dial: 45), .. Ring14(30, false, dial: 45), .. LegMap14,
+        .. Rings14(true), .. MarksMap14, .. Ring14(40, true, dial: 45), .. Ring14(30, true, dial: 45), .. LegMap14, .. Best14(false),
+        .. Rings14(false), .. Ring14(40, false, dial: 45), .. Best14(true), .. Best14(false), .. Best14(true), Stand(1),
+    ])
+    {
+        Approval = FlightApproval, OfFlight4s = true, FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstWithMap, Place = MiddleBack, EndsOnBattery = 22.7,
+    };
+
+    /// <summary>What flight 14 flies now (the owner's order F32): its one pattern.</summary>
+    public static IReadOnlyList<TestPattern> Flight14MapDay { get; } = [Flight14Map];
+
+    /// <summary>Flown after it while the battery is good: the same again. What is sure is left out, the walk is the full rectangle only.</summary>
+    public static IReadOnlyList<TestPattern> Flight14MapDayAgain { get; } = [.. Enumerable.Repeat(Flight14Map, 4)];
+
     /// <summary>The shows, one click each: chosen, "Fly the day" flies that one alone.</summary>
     public static IReadOnlyList<TestPattern> Shows { get; } = [ShowPirouette, ShowEight, ShowDance];
 
@@ -1423,11 +1662,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after flight 7's until the battery no longer arms (the owner's order for flight 7, 2026-12-28): the shows, round after round; more rounds than one battery has.</summary>
     public static IReadOnlyList<TestPattern> Flight7DayAgain { get; } = [.. Enumerable.Repeat(Shows, 15).SelectMany(shows => shows)];
 
-    /// <summary>What a flight that runs itself flies: flight 14's three runs.</summary>
-    public static IReadOnlyList<TestPattern> FlightDay => Flight14Day;
+    /// <summary>What a flight that runs itself flies: flight 14's one pattern, the map and the ring (F32; the three runs made for 3.9.0 stay in the list).</summary>
+    public static IReadOnlyList<TestPattern> FlightDay => Flight14MapDay;
 
-    /// <summary>Flown after them while the battery is good.</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight14DayAgain;
+    /// <summary>Flown after it while the battery is good.</summary>
+    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight14MapDayAgain;
 
     /// <summary>
     /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 5's, flight 4's, or flight 3's
@@ -1516,6 +1755,12 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
             return (thirteen, Flight13DayAgain);
         }
 
+        var silk = Flight14Day.SkipWhile(p => p.Name != chosen).ToList();
+        if (silk.Count > 0)
+        {
+            return (silk, Flight14DayAgain); // F30's three runs, not flown: still there by their names
+        }
+
         var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
@@ -1528,11 +1773,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>The volts at rest a run after the list needs, apart from those it takes to arm.</summary>
     public static double AgainAbove(TestPattern pattern) =>
-        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) || pattern == Flight10FreeRide || pattern == Flight11FreeRide || pattern == Flight12FreeRide || pattern == Flight13FreeRide || pattern == Flight14Ride ? 0 : AgainFrom;
+        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) || pattern == Flight10FreeRide || pattern == Flight11FreeRide || pattern == Flight12FreeRide || pattern == Flight13FreeRide || pattern == Flight14Ride || pattern == Flight14Map ? 0 : AgainFrom;
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, .. Flight13Day, .. Flight13Short, .. Flight12Day, .. Flight11Day, .. Flight10Day, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, .. Flight14Day, .. Flight13Day, .. Flight13Short, .. Flight12Day, .. Flight11Day, .. Flight10Day, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

@@ -200,7 +200,7 @@ public sealed partial class SafetyController
         var (falls, news) = (string.Empty, _ladderNews); // flight 12: what the run's last ladder held is said with its end
         _ladderNews = null;
         if (_resume is { } left && ReferenceEquals(left.Pattern, list[_flightAt]) && !neverRan && reason is not ("test pattern done" or "start refused" or "link lost")
-            && left.Pattern.BrokeAt(left.Step - 1) is { } fell)
+            && left.Pattern.BrokeAt(left.Pattern.UsesZone ? left.Step : left.Step - 1) is { } fell) // (flight 14 goes on with the block that broke, the others with the one after it)
         {
             _blockBroke[fell] = _blockBroke.GetValueOrDefault(fell) + 1; // (flight 12: a rung counts for its ladder)
             if (_rung is { } broke && broke.Ladder == fell)

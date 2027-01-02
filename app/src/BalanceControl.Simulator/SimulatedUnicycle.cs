@@ -394,6 +394,15 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 _fast = 0;
                 break;
             case 0x10 when HasLab && _going == 1 && _goLeft > 0 && _stick == 510 && (_laws >> 4) != 0 && (_laws & 15) != 0:
+                _ringAsked = Math.Abs((short)argument) == 3600 && (_ringAsked == 0 || Math.Sign((short)argument) == _ringWay) ? _ringAsked + 1 : 0;
+                _ringWay = Math.Sign((short)argument);
+                if (_version >= UnicycleFirmware.FirstWithMap && _holdSet >= 11 && _ringAsked == 3 && _ringRounds == 0)
+                {
+                    // 3.9.1, set 11: the third full circle the same way says "rounds on this circle". This robot flies so many and ends the drive.
+                    (_refused, _ringRounds, _ringTold, _eightAsked, _arcLeft) = (false, RingRounds, 0, 0, _ringWay * 360.0 * RingRounds);
+                    break;
+                }
+
                 if (_version >= UnicycleFirmware.FirstWithSilk && _holdSet >= 10 && Math.Abs((short)argument) == 3600
                     && (_eightAsked == 0 ? _arcLeft == 0 : _eightAsked < 3 && Math.Sign((short)argument) == (_eightAsked == 1 ? -_eightWay : _eightWay)))
                 {
@@ -440,6 +449,9 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 break;
             case 0x69:
                 LimitLocked(argument);
+                break;
+            case 0x6A when _version >= UnicycleFirmware.FirstWithMap:
+                TruthLocked(argument);
                 break;
             case 0x6A:
                 _refused = _version is < UnicycleFirmware.FirstWithLean or >= UnicycleFirmware.FirstWithFence; // the true place and heading: taken; nothing moves for it here (3.8.0 has no such frame)

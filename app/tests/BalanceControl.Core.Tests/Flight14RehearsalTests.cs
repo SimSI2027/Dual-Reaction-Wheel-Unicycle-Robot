@@ -4,8 +4,9 @@ using BalanceControl.Core.Safety;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 14 on the screen (docs/firmware/FLIGHT-14.md; the owner's order F30, 2027-01-01, "SILK AND LONG RUNS"): open firmware 3.9.0 and its set 10. Run A, the
-/// eight first; run B, silk; run C, the ride. One start a run; no block is a limit run; no frame is new but set 10's own.
+/// F30's flight 14 on the screen (docs/firmware/history/FLIGHT-14-F30.md; the owner's order F30, 2027-01-01, "SILK AND LONG RUNS"): open firmware 3.9.0 and its set 10.
+/// Run A, the eight first; run B, silk; run C, the ride. One start a run; no block is a limit run; no frame is new but set 10's own. It was not flown: F32's
+/// flight 14 (Flight14MapTests) is the day; these three runs stay in the list.
 /// </summary>
 public sealed class Flight14RehearsalTests(ITestOutputHelper output)
 {
@@ -21,10 +22,9 @@ public sealed class Flight14RehearsalTests(ITestOutputHelper output)
     public void The_day_is_the_eight_first_silk_and_the_ride()
     {
         Assert.Equal(390, Version);
-        Assert.Same(TestPattern.Flight14Day, TestPattern.FlightDay);
-        Assert.Equal(["Flight 14: run A, the eight first", "Flight 14: run B, silk", "Flight 14: run C, the ride"], TestPattern.FlightDay.Select(p => p.Name));
+        Assert.Equal(["Flight 14: run A, the eight first", "Flight 14: run B, silk", "Flight 14: run C, the ride"], TestPattern.Flight14Day.Select(p => p.Name));
         Assert.All(TestPattern.Flight14Day, p => Assert.True(p.FirstVersion == Version && p.RunLimit == TestPattern.LongRunLimit && p.HasBlocks));
-        Assert.All(TestPattern.FlightDayAgain, p => Assert.Same(TestPattern.Flight14Ride, p));
+        Assert.All(TestPattern.Flight14Day, p => Assert.Contains(p, TestPattern.Flight));
         Assert.Equal(0, TestPattern.AgainAbove(TestPattern.Flight14Ride));
 
         // Every block tells the landing, 315 cm ahead, 45 behind, 60 to either side, then "every rule as built", and moves no dial. Its set is 10, or 9 where its
@@ -109,6 +109,7 @@ public sealed class Flight14RehearsalTests(ITestOutputHelper output)
         Assert.Equal(9, UnicycleFirmware.SetFor(Version, 9));
         Assert.Equal(8, UnicycleFirmware.SetFor(Version, 5));
         Assert.Equal([0, 1, 8, 9, 10], UnicycleFirmware.SetsOfSilk);
-        Assert.Equal(11, UnicycleFrameCodec.HoldSets);
+        Assert.Equal(12, UnicycleFrameCodec.HoldSets);
+        Assert.Equal(10, UnicycleFirmware.SetFor(Version, 11)); // 3.9.0 has no set 11: asked of it, it would be its set 10
     }
 }

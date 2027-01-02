@@ -176,6 +176,18 @@ public partial class MainWindow
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key is Key.Enter or Key.Back && _safety.IsArmed && e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase && _safety.TakesEnter)
+        {
+            // F32: while the robot walks its safe zone Enter and Backspace mean "too close"; at the question at home Enter means "home, and straight".
+            if (!e.IsRepeat)
+            {
+                _input.PressLargeKey(key == Key.Enter);
+            }
+
+            e.Handled = true; // never also a click on the focused button
+            return;
+        }
+
         if (_safety.IsArmed && _input.DrivePageActive && _shell.Live.HasStart && key == Key.Enter)
         {
             if (!e.IsRepeat)

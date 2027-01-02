@@ -717,6 +717,12 @@ public sealed partial class SafetyController
             return lab;
         }
 
+        // Open firmware 3.9.1: the owner's word at home, "this is home, and straight": the same three frames with zeros (SafetyController.Zone.cs).
+        if (EvaluateWordLocked(link, now, snapshot, desired) is { } word)
+        {
+            return word;
+        }
+
         // Open firmware 3.7.0: the true place and heading from the camera tool, in the slots of a released stick, while the robot stands.
         if (EvaluateTruthLocked(link, now, snapshot, desired) is { } truth)
         {

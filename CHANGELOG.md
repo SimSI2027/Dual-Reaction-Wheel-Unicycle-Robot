@@ -11,6 +11,10 @@ Tried in the simulator only, unless a line says otherwise.
 
 ### Added
 
+- **The robot maps its own safe zone** (open firmware 3.9.1, built, not flown): before a flight the app says how much room the day needs ("I need 3.0 by 1.3 metres") and the robot walks the edge of that space by itself, slowly, the far side last. Enter, Backspace, the word "close" or a touch pull that side in by 10 cm for good; the zone is kept and used every day.
+- **"Am I home and straight?"** between the blocks of a run: the arrow keys turn or move the robot by small steps, and Enter tells it that it stands at home, straight. Only that word lets its fence trust its place again.
+- **The ring** (3.9.1): rounds on one circle of 40 to 15 cm, with a change of direction through the middle when the reaction wheels ask for it; the app says each round.
+- **One run of up to 45 minutes** (flight 14's new plan): one start, every block with its question, left out once its answer is sure; after a fall the block that broke is begun again.
 - **[Algorithms for Everyone](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/everyone/)**: how the robot stands, in one minute and without an equation to learn: a broom, the loop, the one line taken apart, the curve, the observer, and a replay of flight 13. Everything moves and can be touched.
 - **The battery judged calm**: the app warns by the middle of the last 10 seconds' readings at low load, once at 23.0, 22.7 and 22.4 V. Dips under load are written down, not sounded; the screens show both numbers. Flights 11 to 13 replayed: 125, 16 and 158 sounds before, 1, 0 and 1 after.
 - **Long runs in blocks** (open firmware 3.5.0; flown on flight 10): up to twelve minutes from one start, every block said aloud; after a fall the run goes on at its next block once the robot is stood up, and a block that broke off twice is left out.

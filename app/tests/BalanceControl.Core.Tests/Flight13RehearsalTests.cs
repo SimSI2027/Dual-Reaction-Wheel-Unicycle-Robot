@@ -21,7 +21,7 @@ public sealed class Flight13RehearsalTests(ITestOutputHelper output)
     public void The_day_is_the_lean_circles_the_rest_and_the_free_ride()
     {
         Assert.Equal(380, Version);
-        Assert.Same(TestPattern.Flight14Day, TestPattern.FlightDay); // (F30: flight 14's runs are the day now; flight 13's stay in the list)
+        Assert.Same(TestPattern.Flight14MapDay, TestPattern.FlightDay); // (F32: flight 14's one run is the day now; flight 13's stay in the list)
         Assert.Equal(["Flight 13: run A, the drive and the lean", "Flight 13: run B, circles", "Flight 13: run C, the catch, spins and dials", "Flight 13: run D, the free ride"],
             TestPattern.Flight13Day.Select(p => p.Name));
         Assert.All(TestPattern.Flight13Day, p => Assert.True(p.FirstVersion == Version && p.RunLimit == TestPattern.LongRunLimit && p.HasBlocks));

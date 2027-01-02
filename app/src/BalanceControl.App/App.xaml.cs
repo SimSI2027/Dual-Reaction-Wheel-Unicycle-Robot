@@ -169,6 +169,7 @@ public partial class App
                 sp.GetRequiredService<IKeepAwake>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SafetyController>>(),
                 sp.GetRequiredService<BalancePointCheck>(), sp.GetService<IStopMarker>(), sp.GetRequiredService<IGyroScaleStore>());
             safety.UseTruth(sp.GetService<CameraTruth>()); // the camera tool's readings, only when the app was started with --camera (F28)
+            safety.UseZones(sp.GetRequiredService<ISafeZoneStore>()); // the safe zone each robot walked, kept in the settings folder (F32)
 
             // The guide is told about a start and its end; it has no way to ask for one.
             var coach = sp.GetRequiredService<StartupCoach>();
@@ -193,6 +194,7 @@ public partial class App
             System.IO.File.Delete(settingsPath);
         }
 
+        services.AddSingleton<ISafeZoneStore>(sp => new SafeZoneFile(sp.GetRequiredService<ILogger<SafeZoneFile>>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IGyroScaleStore>(sp => new GyroScaleFile(
             sp.GetRequiredService<ILogger<GyroScaleFile>>(), sp.GetRequiredService<TimeProvider>(),
             settingsPath is null ? null : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath)!, "gyro-scale.json")));
@@ -262,6 +264,7 @@ public partial class App
                 sp.GetRequiredService<BalancePointCheck>().Record, sp.GetRequiredService<EventJournal>(), sp.GetRequiredService<TimeProvider>());
             var recorder = sp.GetRequiredService<SessionRecorder>();
             conductor.Marked += (_, mark) => recorder.Mark(mark);
+            conductor.CloseHeard += (_, how) => safety.TooClose(how); // F32: the word "close" while the robot walks its safe zone; it can only stop it there and make the zone smaller
             conductor.VoiceUsed += (_, voice) => recorder.Voice(voice);
             conductor.SoundChecked += (_, result) => recorder.Sound(result);
             safety.CountdownBlocked = conductor.CountdownBlocked; // the sound check can refuse a countdown, nothing else
