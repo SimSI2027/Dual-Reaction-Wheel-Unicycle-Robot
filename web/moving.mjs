@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 // The README's moving picture: the robot leaning into a curve as it flew it. Every pose is a line of a recording made on the robot (roll, pitch, heading
 // and the three wheels, 50 times a second); the place is the robot's own count (heading and drive wheel). Nothing is simulated and no lean is drawn larger.
-//   python web/build.py && node web/moving.mjs       -> docs/assets/flown/lean-light.webp and lean-dark.webp (Chrome or Edge, and Python with Pillow: PYTHON names it)
+// And two from the page "Algorithms for Everyone", drawn by the page itself: the loop, with flight 13's numbers, and the curve with its two pushes.
+//   python web/build.py && node web/moving.mjs [lean] [loop] [curve]       -> docs/assets/flown/lean-, loop- and curve-light.webp and -dark.webp
+// (all three without a name; Chrome or Edge, and Python with Pillow: PYTHON names it)
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -106,6 +108,32 @@ const stage = async (poses, words) => {
   return { top, pictures: poses.length };
 };
 
+/** Runs in "Algorithms for Everyone" once: one of its pictures alone, its own clock stopped, and a function that draws the next twelfth of a second. */
+const poster = async name => {
+  window.requestAnimationFrame = () => 0;                   // the page's own clock stands; this file turns it
+  await new Promise(done => setTimeout(done, 100));
+  const figure = document.getElementById(name), one = figures[name], FPS = 12;
+  document.body.replaceChildren(figure);
+  const style = new CSSStyleSheet();
+  style.replaceSync(`body { margin: 0; overflow: hidden; } figure { position: fixed !important; inset: 0; margin: 0 !important; border-radius: 0 !important; display: flex; flex-direction: column; justify-content: center; }
+    figure > svg { max-height: none !important; } .row, .slide, .card { display: none !important; } .why { min-height: 2.8em !important; } .lean { text-align: center; } #curve .says { text-align: center; min-height: 2.6em; }
+    #curve .lean .value { font-size: 44px; } #curve .lean .sum { display: none; }`);
+  document.adoptedStyleSheets = [style];
+  motion.on = true;
+  const ride = (kind, speed, words) => () => {
+    figure.querySelector(`[data-ride=${kind}]`).click();
+    const input = figure.querySelector('[name=speed]');
+    input.value = speed;
+    input.dispatchEvent(new Event('input'));
+    figure.querySelector('.says').textContent = words;
+  };
+  const SCENES = { curve: [[3.6, ride('motorcycle', 25, 'A motorcycle, 25 km/h on a curve of 40 m.')], [3.6, ride('motorcycle', 50, 'Twice as fast: about four times the lean.')], [3.6, ride('robot', 0.5, 'The same line for the robot: 0.5\u00a0m/s on 25\u00a0cm.')]], loop: [[14.9, () => { one.laps = 1; }]] }[name];
+  const plan = SCENES.flatMap(([seconds, begin]) => Array.from({ length: Math.round(seconds * FPS) }, (_, i) => (i ? null : begin)));
+  if (name === 'curve') { plan[0](); one.step(1); one.step(1); figure.removeAttribute('data-on'); figure.querySelectorAll('[data-symbol]').forEach(b => b.setAttribute('aria-pressed', 'false')); }
+  window.draw = i => { plan[i]?.(); one.step(1 / FPS); };
+  return { pictures: plan.length, step: 1000 / FPS };
+};
+
 const server = createServer((ask, answer) => {
   const path = join(DIST, normalize(decodeURIComponent(new URL(ask.url, 'http://x').pathname)).replace(/[\\/]$/, '/index.html'));
   if (!path.startsWith(normalize(DIST)) || !existsSync(path)) { answer.writeHead(404).end(); return; }
@@ -131,31 +159,31 @@ const page = async expression => {
 const { targetInfos } = await send('Target.getTargets');
 ({ sessionId } = await send('Target.attachToTarget', { targetId: targetInfos.find(t => t.type === 'page').targetId, flatten: true }));
 await send('Page.enable');
-await send('Emulation.setDeviceMetricsOverride', { width: 800, height: 400, deviceScaleFactor: 1, mobile: false });
-const poses = flown();
+const wanted = process.argv.length > 2 ? process.argv.slice(2) : ['lean', 'loop', 'curve'], poses = flown();
 mkdirSync(OUT, { recursive: true });
-for (const theme of ['light', 'dark']) {
+for (const name of wanted) for (const theme of ['light', 'dark']) {
+  await send('Emulation.setDeviceMetricsOverride', name === 'lean' ? { width: 800, height: 400, deviceScaleFactor: 1, mobile: false } : { width: 430, height: 540, deviceScaleFactor: 1.5, mobile: false });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
-  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/algorithm/` });
-  for (let i = 0; i < 150 && await page('document.documentElement?.dataset.curve') !== 'yes'; i++) await new Promise(done => setTimeout(done, 200));
-  const { top, pictures } = await page(`(${stage})(${JSON.stringify(poses)}, ${JSON.stringify(FLOWN.words)})`);
+  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/${name === 'lean' ? 'algorithm' : 'everyone'}/` });
+  for (let i = 0; i < 150 && await page(`document.documentElement?.dataset.${name === 'lean' ? 'curve' : 'ready'}`) !== 'yes'; i++) await new Promise(done => setTimeout(done, 200));
+  const { top, pictures, step = 1000 * (poses[1].t - poses[0].t) } = await page(name === 'lean' ? `(${stage})(${JSON.stringify(poses)}, ${JSON.stringify(FLOWN.words)})` : `(${poster})(${JSON.stringify(name)})`);
   for (let i = 0; i < pictures; i++) {
     await page(`draw(${i})`);
     const { data } = await send('Page.captureScreenshot', { format: 'png' });
-    writeFileSync(join(frames, `${theme}-${String(i).padStart(4, '0')}.png`), Buffer.from(data, 'base64'));
+    writeFileSync(join(frames, `${name}-${theme}-${String(i).padStart(4, '0')}.png`), Buffer.from(data, 'base64'));
   }
-  // The last picture stays for a second and a half, then it begins again.
+  // The curve's last picture stays for a second and a half, then it begins again.
   const made = spawnSync(process.env.PYTHON ?? 'python', ['-c', `
 import sys
 from pathlib import Path
 from PIL import Image
 frames = [Image.open(p).convert("RGB") for p in sorted(Path(sys.argv[1]).glob(sys.argv[2] + "-*.png"))]
 step = int(sys.argv[4])
-frames[0].save(sys.argv[3], save_all=True, append_images=frames[1:], duration=[step] * (len(frames) - 1) + [1500], loop=0, quality=58, method=6, minimize_size=True)
+frames[0].save(sys.argv[3], save_all=True, append_images=frames[1:], duration=[step] * (len(frames) - 1) + [int(sys.argv[5])], loop=0, quality=58, method=6, minimize_size=True)
 print(Path(sys.argv[3]).stat().st_size // 1024)
-`, frames, theme, join(OUT, `lean-${theme}.webp`), String(Math.round(1000 * (poses[1].t - poses[0].t)))], { encoding: 'utf8' });
+`, frames, `${name}-${theme}`, join(OUT, `${name}-${theme}.webp`), String(Math.round(step)), name === 'lean' ? '1500' : String(Math.round(step))], { encoding: 'utf8' });
   if (made.status !== 0) throw new Error(made.stderr);
-  console.log(`lean-${theme}.webp: ${pictures} pictures, ${made.stdout.trim()} KB, the largest lean ${top.toFixed(1)} deg`);
+  console.log(`${name}-${theme}.webp: ${pictures} pictures, ${made.stdout.trim()} KB${top ? `, the largest lean ${top.toFixed(1)} deg` : ''}`);
 }
 browser.kill();
 await new Promise(done => browser.on('exit', done));

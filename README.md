@@ -2,6 +2,8 @@
 
 **A robot that stands on one wheel and leans into its curves.** Its firmware, its app, the proof of its control law and the recordings of every flight are open, here.
 
+**New here? Start with [Algorithms for Everyone](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/everyone/)**: how it stands on one wheel, in one minute, with pictures that move and can be touched.
+
 <a href="https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/flown/lean-dark.webp"><img src="docs/assets/flown/lean-light.webp" width="830" alt="The robot seen from behind as it drives off, leans 7.1 degrees into a tight left curve at 0.46 m/s, comes up again and stops; the numbers count along"></picture>
 </a>
@@ -9,6 +11,15 @@
 **Flown, not simulated**: every pose is a line of the recording the robot made on flight 11 (30 December 2026), and the lean is drawn as large as it was.
 
 [![Push it in your browser](docs/assets/push-it.svg)](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/) &nbsp; [![Drive it in your browser](docs/assets/drive-it.svg)](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)
+
+## How it works, in one minute
+
+<p>
+  <a href="https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/everyone/#t-loop"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/flown/loop-dark.webp"><img src="docs/assets/flown/loop-light.webp" width="410" alt="The loop: sense, estimate, compare, correct, move. A dot runs round the five in slow motion while the robot in the middle tips back a little and catches itself, with the numbers of flight 13"></picture></a>
+  <a href="https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/everyone/#t-curve"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/flown/curve-dark.webp"><img src="docs/assets/flown/curve-light.webp" width="410" alt="The curve: a motorcycle leans 7 degrees at 25 km/h and 26 degrees at 50 on the same curve, the robot 5.8 degrees at 0.5 m/s on 25 cm; weight and the push of the curve meet where the wheel stands"></picture></a>
+</p>
+
+It looks, works out what is going on, compares it with what should be, and answers: 200 times a second. In a curve it leans like a motorcycle. **[Touch both, and take the formula apart](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/everyone/)**
 
 ## How far can it lean?
 
@@ -116,7 +127,8 @@ These are kits sold under several names, and yours may run different firmware: *
 
 ## Where it stands
 
-**On the robot is 3.6.0 since [flight 11](docs/firmware/history/FLIGHT-11-LOG.md) (30 December 2026): 43 minutes on its wheel, all five runs whole, no fall.** Twice it touched a wall, because its sense of "forward" slowly moves; [how it could know where it started](docs/research/RETURN-TO-START.md) is the next question, and more lean the next goal. It plans its speed by the room its wheel needs to catch the body ([F27](docs/firmware/history/F27-LOG.md)) and puts the curves of a drive under a law computed from [a model of the robot](docs/ALGORITHM.md): in the slalom 14 of 16 ended within 4° of their order, 4 of 16 under the rules before. Full circles are still cut short. The unicycle has run the open firmware since 20 December 2026 and has flown eleven flight days with it: standing, drives by distance, quarter to full turns, "come home", curves. Turns on the spot, the way home and every stop are still rules written by hand.
+**On the robot is 3.8.0 since [flight 13](docs/firmware/history/FLIGHT-13-LOG.md) (1 January 2027)**: 34 minutes on its wheel, no fall in ordinary driving, eight tight circles of eight. Two starts fell, and two catches broke in the tests that look for its limit.
+**Built and not flown: 3.9.0**, for [flight 14](docs/firmware/FLIGHT-14.md): it stays where it stands calmly, and flies a figure of eight on and on ([how](docs/firmware/history/F30-LOG.md); simulated so far). **Open questions**: a fence that speaks only when an edge is near, and a sense of "forward" that does not drift ([what could help](docs/research/RETURN-TO-START.md)).
 
 [State of the project](docs/development/LEDGER.md) · [Roadmap](docs/development/roadmap.md) · [Changelog](CHANGELOG.md)
 

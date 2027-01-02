@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Algorithms for Everyone: how a robot stands on one wheel</title>
+<meta name="description" content="How a robot stands on one wheel, in one minute and without a formula to learn: a broom on a hand, a loop that runs 200 times a second, and one short line taken apart. Everything moves and can be touched.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="../mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="everyone.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><img src="../mark.svg" width="36" height="36" alt=""><span>Balance Control</span></a>
+  <nav class="links"><a href="./" aria-current="page">Algorithms for Everyone</a><a href="../">Drive the robot</a><a href="../algorithm/">The algorithm, in full</a><a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot">GitHub</a></nav>
+</header>
+<main>
+  <section class="screen first" aria-labelledby="t-broom">
+    <div class="tells">
+      <p class="over">Algorithms for Everyone <button id="motion" type="button">Pause all movement</button></p>
+      <h1 id="t-broom">It balances the way you balance a broom.</h1>
+      <p>Let go, and the broom falls. Move your hand under it, and it stands.</p>
+      <p>This robot has one wheel and the same problem. The wheel is its hand.</p>
+      <p class="try">Try it: move the hand yourself.</p>
+    </div>
+    <figure id="broom">
+      <svg viewBox="0 66 400 298" role="img" aria-label="A broom on a hand and the robot on its wheel, both leaning by the same angle. The hand and the wheel move under the lean."></svg>
+      <figcaption><p class="says" role="status">The hand moves under it. It stands.</p>
+        <label class="slide"><span>Your hand</span><input type="range" min="-100" max="100" step="0.5" value="0" aria-label="Your hand, left and right"></label>
+        <div class="row"><button data-do="let">Let go</button><button data-do="stand">Show me how</button></div></figcaption>
+    </figure>
+  </section>
+
+  <section class="screen" aria-labelledby="t-loop">
+    <div class="tells">
+      <h2 id="t-loop">It does five things, 200 times a second.</h2>
+      <p>Look. Work out what is going on. Compare it with what should be. Choose an answer. Act.</p>
+      <p>That is an algorithm: a short list of steps, done again and again.</p>
+      <p class="small">You see one real moment in slow motion, from <strong>flight 13</strong> on 1 January 2027: the robot tips back a little, and catches itself. Every number is from the recording; how fast it tips is worked out from two readings. Leans are drawn eight times larger.</p>
+    </div>
+    <figure id="loop">
+      <p class="pill real">Flown</p>
+      <svg viewBox="0 0 420 392" role="img" aria-label="Five stations in a ring: sense, estimate, compare, correct, move. A dot runs round them, and the robot in the middle moves."></svg>
+      <figcaption><p class="asks"></p><p class="value"></p><p class="why"></p>
+        <div class="row"><button data-do="next">Next step</button></div></figcaption>
+    </figure>
+  </section>
+
+  <section class="screen" aria-labelledby="t-formula">
+    <div class="tells">
+      <h2 id="t-formula">All of it fits in one line.</h2>
+      <p>It looks like mathematics. It is a sentence: <em>do what the plan needs, and push against whatever is off.</em></p>
+      <p class="try">Touch each part.</p>
+    </div>
+    <figure id="formula" class="tall">
+      <div class="line" role="group" aria-label="u equals u ref, minus K times, x hat minus x ref">
+        <button data-symbol="u" aria-label="u"><i>u</i></button><span>=</span><button data-symbol="uref" aria-label="u ref"><i>u</i><sub>ref</sub></button><button data-symbol="minus" aria-label="minus">−</button><button data-symbol="K" aria-label="K"><i>K</i></button><span>(</span><button data-symbol="xhat" aria-label="x hat"><i>x̂</i></button><button data-symbol="diff" aria-label="the difference">−</button><button data-symbol="xref" aria-label="x ref"><i>x</i><sub>ref</sub></button><span>)</span>
+      </div>
+      <div class="card" aria-live="polite"><p class="asks"></p><p class="means"></p><p class="where"></p></div>
+      <svg viewBox="0 52 380 276" role="img" aria-label="The robot from its side, a broken line where it should be, the angle between, and the push of its wheel"></svg>
+      <figcaption><p class="small">Now with numbers. Lean it, and read the sum:</p>
+        <label class="slide"><span>It leans</span><input type="range" min="-6" max="6" step="0.5" value="2" aria-label="How far it leans, in degrees"><output></output></label>
+        <p class="sum"></p><p class="says"></p>
+        <p class="small">Leans drawn four times larger. The robot does the same sum for how fast it tips and how fast it rolls, and adds them up.</p></figcaption>
+    </figure>
+  </section>
+
+  <section class="screen" aria-labelledby="t-strength">
+    <div class="tells">
+      <h2 id="t-strength">The art is in one number.</h2>
+      <p><i>K</i> says how strongly to answer. Too weak, and it falls. Too strong, and it shakes. In between, it stands.</p>
+      <p>Nobody has to guess it. It is worked out from the robot’s weight, size and motor.</p>
+    </div>
+    <figure id="strength">
+      <p class="pill">Simulated</p>
+      <svg viewBox="0 44 380 284" role="img" aria-label="The robot balancing with the chosen strength"></svg>
+      <figcaption><p class="says" role="status"></p>
+        <div class="row"><button data-strength="-3">Too weak</button><button data-strength="0">Right</button><button data-strength="2">Too strong</button><button data-do="push">Push it</button></div>
+        <label class="slide"><span>How strong</span><input type="range" min="-4" max="3" step="0.25" value="0" aria-label="How strongly it answers"><output></output></label>
+        <p class="small">A small model in your browser, with the real robot’s numbers. Small leans drawn four times larger.</p></figcaption>
+    </figure>
+  </section>
+
+  <section class="screen" aria-labelledby="t-curve">
+    <div class="tells">
+      <h2 id="t-curve">In a curve, it leans like a motorcycle.</h2>
+      <p>The curve pushes outward. Your weight pulls down. Lean just right, and the two meet along your body: you neither fall in nor tip out.</p>
+      <p class="try">Go twice as fast, and you need about four times the lean.</p>
+      <p>At half a metre a second, on a curve of 25 cm, the same line gives this robot 5.8°.</p>
+      <p class="small">The real robot needs a little less: its weight sits above the wheel, so when it leans, its weight runs on a smaller circle. In five circles measured on flight 13 it leaned 0.3 to 1.2° less than this line says.</p>
+    </div>
+    <figure id="curve" class="tall">
+      <div class="line" role="group" aria-label="tan phi equals v squared, divided by g times R">
+        <button data-symbol="phi" aria-label="tan phi">tan <i>φ</i></button><span>=</span><button data-symbol="v" aria-label="v squared"><i>v</i>²</button><span>÷</span><span>(</span><button data-symbol="g" aria-label="g"><i>g</i></button><button data-symbol="R" aria-label="R"><i>R</i></button><span>)</span>
+      </div>
+      <div class="card" aria-live="polite"><p class="asks"></p><p class="means"></p></div>
+      <svg viewBox="0 70 420 272" role="img" aria-label="From behind: weight and the push of the curve meet along the leaning body. From above: the circle it rides."></svg>
+      <figcaption><p class="lean">Lean <span class="value"></span> <span class="sum"></span></p><p class="says" role="status"></p>
+        <label class="slide"><span>Speed</span><input type="range" name="speed"><output data-of="speed"></output></label>
+        <label class="slide"><span>Curve</span><input type="range" name="radius"><output data-of="radius"></output></label>
+        <div class="row"><button data-do="twice">Twice as fast</button><button data-ride="motorcycle">A motorcycle</button><button data-ride="robot">The robot</button></div></figcaption>
+    </figure>
+  </section>
+
+  <section class="screen" aria-labelledby="t-observer">
+    <div class="tells">
+      <h2 id="t-observer">It feels what no sensor shows.</h2>
+      <p>You cannot see a headwind. You feel it: you expected to roll on, and you slow down.</p>
+      <p>The robot does the same. It knows what should happen next. If something else happens, something must be pushing, and it guesses what.</p>
+    </div>
+    <figure id="observer">
+      <p class="pill">Simulated</p>
+      <svg viewBox="0 0 420 366" role="img" aria-label="Wind pushes the robot sideways. Below: the real wind as a broken line, and the robot's guess that finds it."></svg>
+      <figcaption><p class="says" role="status"></p>
+        <p class="small key"><span class="k-truth">the wind, which nobody tells it</span> <span class="k-guess">its guess</span></p>
+        <label class="slide"><span>Wind</span><input type="range" min="-4" max="4" step="1" value="0" aria-label="Wind, from the right or from the left"><output></output></label>
+        <p class="small">A small model in your browser. The robot’s own observer finds a weight hung on its side in this way. Leans drawn four times larger.</p></figcaption>
+    </figure>
+  </section>
+
+  <section class="screen" aria-labelledby="t-flown">
+    <div class="tells">
+      <h2 id="t-flown">And this is what it really did.</h2>
+      <p>No animation: each pose is a reading of the real robot, 25 or 50 a second. Flight 13, 1 January 2027, and the leans are as large as they were.</p>
+      <dl class="facts">
+        <div><dt>34 min</dt><dd>on one wheel that day, without a fall in ordinary driving</dd></div>
+        <div><dt>15.4°</dt><dd>its largest lean in a circle that came round</dd></div>
+        <div><dt>8 of 8</dt><dd>tight circles came round, flown one at a time</dd></div>
+      </dl>
+      <p class="small">Not everything worked. Two starts ended on the floor, and so did two tests that were meant to find its limit. Its own fence, which keeps it off the walls, stopped it 31 times without need. The next program is built and has run only in simulation so far.</p>
+    </div>
+    <figure id="flown">
+      <div class="scene picture"><canvas aria-label="The robot in 3D, as recorded. Drag to look round it."></canvas><p class="pill real">Flown, not simulated</p><svg class="map" role="img" aria-label="Its way from above"></svg><p class="hint">Drag to look round it.</p></div>
+      <figcaption>
+        <div class="row"><button data-clip="circle">A tight circle</button><button data-clip="drive">There and back</button><button data-clip="stand">Standing</button></div>
+        <div class="seek"><button data-play>Pause</button><input type="range" min="0" step="0.02" value="0" aria-label="Where in the recording"><output data-clock></output></div>
+        <dl class="now"><div class="roll"><dt>Sideways</dt><dd data-lean></dd></div><div class="pitch"><dt>Front to back</dt><dd data-front></dd></div><div><dt>Speed</dt><dd data-speed></dd></div></dl>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="more" aria-labelledby="t-more">
+    <h2 id="t-more">Want more?</h2>
+    <ul>
+      <li><a href="../algorithm/">Push it, and look inside</a> The robot’s own program in your browser, with every part explained.</li>
+      <li><a href="../">Drive it</a> With the arrow keys, or your thumb.</li>
+      <li><a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/ALGORITHM.md">Read the whole derivation</a> From the first equation to the last flight.</li>
+      <li><a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/VERIFY.md">Check it yourself</a> One command says pass or fail, line by line. The recordings are there too.</li>
+    </ul>
+  </section>
+</main>
+<footer><p>MIT licence. The robot is drawn with <a href="../three/LICENSE">three.js</a>, MIT licence, © three.js authors. This page sends nothing to a robot, loads nothing from elsewhere and keeps nothing about you.</p></footer>
+<noscript><p>The words on this page work without JavaScript; the moving pictures need it.</p></noscript>
+</body>
+</html>

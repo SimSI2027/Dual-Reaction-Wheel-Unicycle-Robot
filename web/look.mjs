@@ -19,7 +19,7 @@ let [, , address, pictures, part] = process.argv;
 if (pictures === '-') pictures = undefined;
 if (!part || part === 'app' || part === 'demo') {
   // The parts do not depend on each other, each with a browser of its own: up to five side by side on a PC, one after the other on a build server, which has no graphics card.
-  const parts = ['demo:versions', 'app:pages', 'app:desk', 'demo:room', 'demo:two', 'demo:algorithm', 'app:phone', 'app:fly', 'app:gyro', 'app:tools', 'app:shows'].filter(name => !part || name.startsWith(part)), pressed = new Set();
+  const parts = ['demo:versions', 'app:pages', 'app:desk', 'demo:room', 'demo:two', 'demo:algorithm', 'demo:everyone', 'app:phone', 'app:fly', 'app:gyro', 'app:tools', 'app:shows'].filter(name => !part || name.startsWith(part)), pressed = new Set();
   const one = name => new Promise(done => {
     const began = Date.now();
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), address || '-', pictures ?? '-', name], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -713,7 +713,111 @@ try {
   ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
   for (const domain of ['Page', 'Runtime', 'Log', 'Network']) await send(`${domain}.enable`);
   if (process.env.LOOK_SLOW) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.LOOK_SLOW) });   // as on a build server
-  if (part === 'demo:algorithm') {
+  if (part === 'demo:everyone') {
+    // F31: "Algorithms for Everyone". Every picture is touched as a visitor would, and every number on the page is held to where it comes from.
+    const open = async (width, height, mobile, colours, still = false) => {
+      await screen(width, height, mobile);
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: colours }, { name: 'prefers-reduced-motion', value: still ? 'reduce' : 'no-preference' }] });
+      await send('Page.navigate', { url: `${address}everyone/` });
+      check(await until('document.documentElement?.dataset.ready === "yes"', 60), `"Algorithms for Everyone" is ready, ${width} wide, ${colours}${still ? ', reduced motion' : ''}`);
+    };
+    const NAMES = ['broom', 'loop', 'formula', 'strength', 'curve', 'observer', 'flown'];
+    const press = selector => page(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    const read = selector => page(`document.querySelector(${JSON.stringify(selector)}).textContent`);
+    const slide = (selector, value) => page(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.value = ${JSON.stringify(String(value))}; e.dispatchEvent(new Event('input')); })()`);
+    const show = name => page(`document.getElementById('${name}').closest('section').scrollIntoView()`);
+    const json = name => JSON.parse(readFileSync(join(DIST, name)));
+    const shots = async look => { for (const name of NAMES) { await show(name); await wait(1.2); await picture(`everyone-${name}-${look}`); } await page('document.querySelector(".more").scrollIntoView()'); await picture(`everyone-more-${look}`); };
+    await open(1280, 900, false, 'dark');
+    check(await page('document.querySelector("nav a").textContent === "Algorithms for Everyone"'), 'it is the first link');
+    await wait(2);
+    check((await read('#broom .says')).startsWith('The hand moves under it'), 'the broom stands while the hand moves');
+    await press('#broom [data-do=let]');
+    check(await until('/^It fell/.test(document.querySelector("#broom .says").textContent)', 15) && await until('/It stands/.test(document.querySelector("#broom .says").textContent)', 15), 'let go, it falls, and is picked up again');
+    await page('document.querySelector("#broom input").focus()');
+    for (let i = 0; i < 4; i++) { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 }); }
+    check(await until('/^(You hold it|It fell after)/.test(document.querySelector("#broom .says").textContent)', 5), 'the arrow keys move the hand');
+
+    await show('loop');
+    const flown = json('flight13.json'), said = [];
+    await page('figures.loop.laps = 3');
+    for (let i = 0; i < 5; i++) { said.push(await read('#loop .value')); await press('#loop [data-do=next]'); }
+    const at = second => flown.loop.t.findIndex(t => Math.abs(t - second) < 0.011), lean = Math.abs(flown.loop.pitch[at(0.3)]), pwm = flown.loop.pwm[at(0.3)];
+    check(said[0].includes(lean < 0.05 ? 'upright' : `${lean.toFixed(1)}°`) && said[3].includes(`${pwm < 0 ? 'forward' : 'back'} with ${Math.round(Math.abs(pwm) / 72)} %`), `the loop says what flight 13 recorded: "${said.join('" "')}"`);
+
+    await show('formula');
+    const { params, gains } = json('algorithm/robot.json'), K = Math.round(-gains.pitch[0]);
+    await slide('#formula input', 2);
+    const sum = await read('#formula .sum');
+    check(sum.includes(`× (2.0 − 0) = −${(2 * K).toLocaleString('en')}`), `the sum is right, with the robot's own K of ${K}: ${sum}`);
+    for (const name of ['u', 'uref', 'minus', 'K', 'xhat', 'diff', 'xref']) {
+      await page(`document.querySelector('#formula [data-symbol=${name}]').focus()`);
+      check(await page(`document.getElementById('formula').dataset.on === '${name}' && [...document.querySelectorAll('#formula .card p')].every(p => p.textContent.length > 10)`), `${name} says its name, its meaning and its place: "${await read('#formula .asks')}"`);
+      if (name === 'K') check((await read('#formula .where')).includes(`${K} steps`), 'and K is the one of the firmware’s law');
+    }
+
+    await show('strength');
+    await press('[data-strength="-3"]');
+    check(await until('figures.strength.toy.fell', 10), 'too weak, and it falls');
+    await press('[data-strength="2"]');
+    check(await until('/Too strong/.test(document.querySelector("#strength .says").textContent)', 15), 'too strong, and it shakes');
+    await press('[data-strength="0"]');
+    check(await until('document.querySelector("#strength .says").textContent === "It stands."', 15), 'right, and it stands');
+    await press('#strength [data-do=push]');
+    await wait(3);
+    check(await page('!figures.strength.toy.fell'), 'also after a push');
+
+    await show('curve');
+    check(await read('#curve .value') === '26.2°', 'it begins with a motorcycle');
+    await press('[data-ride=robot]');
+    await slide('#curve [name=speed]', 0.5); await slide('#curve [name=radius]', 25);
+    check(await read('#curve .value') === '5.8°' && (Math.atan(0.25 / (9.81 * 0.25)) * 180 / Math.PI).toFixed(1) === '5.8', `0.5 m/s on 25 cm: ${await read('#curve .value')}`);
+    await press('[data-do=twice]');
+    check(/from 1\.5° to 5\.8°/.test(await read('#curve .says')), await read('#curve .says'));
+    await press('[data-ride=motorcycle]');
+    check(await read('#curve .value') === '26.2°', `a motorcycle at 50 km/h on 40 m: ${await read('#curve .value')}`);
+    await picture('everyone-motorcycle');
+
+    await show('observer');
+    await slide('#observer input', 3);
+    check(await until('Math.abs(figures.observer.model.guess - 3) < 0.3', 20), 'the guess finds the wind');
+
+    await show('flown');
+    await wait(1);
+    for (const clip of ['drive', 'stand', 'circle']) {
+      await press(`[data-clip=${clip}]`);
+      check(await until(`figures.flown.name === '${clip}' && figures.flown.now > 0.5`, 20), `the recording "${clip}" plays`);
+    }
+    const most = Math.max(...flown.circle.roll);
+    check(most.toFixed(1) === '15.4' && await read('.facts div:nth-child(2) dt') === '15.4°', `the largest lean is the recording's: ${most}°`);
+    await press('#motion');
+    const paused = await page('figures.flown.now');
+    await wait(1);
+    check(await page('figures.flown.now') === paused && await read('#motion') === 'Let it move', 'one button stops all movement');
+    for (const colours of ['dark', 'light']) { await open(1280, 900, false, colours); await shots(`wide-${colours}`); }
+    for (const colours of ['light', 'dark']) {
+      await open(390, 844, true, colours);
+      check(await page('document.documentElement.scrollWidth <= innerWidth'), 'on a phone nothing is wider than the page');
+      const small = await page('[...document.querySelectorAll("main button, main input")].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.height < 44 || r.right > innerWidth + 1 || r.left < 0); }).map(e => e.textContent || e.name || e.type)');
+      check(small.length === 0, `every button and slider is large enough and on the page ${small.join(', ')}`);
+      await shots(`phone-${colours}`);
+    }
+    await open(1280, 900, false, 'dark', true);
+    const laps = await page('figures.loop.laps');
+    await show('loop');
+    await wait(1.5);
+    check(await page('!motion.on') && await page('figures.loop.laps') === laps && await page('figures.flown.playing === false'), 'with reduced motion nothing moves by itself');
+    await press('#loop [data-do=next]');
+    check(await page('figures.loop.laps') > laps, 'and the loop goes on step by step');
+    const before = errors.length;
+    const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `HTMLCanvasElement.prototype.getContext = (get => function (kind, ...rest) { return /webgl/i.test(kind) ? null : get.call(this, kind, ...rest); })(HTMLCanvasElement.prototype.getContext);` });
+    await open(1280, 900, false, 'light');
+    await show('flown');
+    await wait(1.5);
+    check(/^No WebGL/.test(await read('#flown .hint')) && await page('figures.flown.now > 0.5') && errors.length === before, 'without WebGL the recording is drawn flat, and there is no error');
+    await picture('everyone-flat');
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  } else if (part === 'demo:algorithm') {
     const open = async (width, height, mobile, colours) => {
       await screen(width, height, mobile);
       await theme(colours);

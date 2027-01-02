@@ -152,6 +152,27 @@ def algorithm() -> None:
     subprocess.run([*zig, *map(str, (*sources, *objects)), "-o", str(here / "robot.wasm"), "-lm", "-Wl,--strip-all"], check=True)
 
 
+# Flight 13 (1 January 2027, firmware 3.8.0) for the pages "everyone" and "algorithm": stretches of its recordings, every reading as it came. (file, from s, to s)
+CLIPS = {"circle": ("2027-01-01-b/runs/2027-01-01-b-05.csv.gz", 25.4, 45.0), "drive": ("2027-01-01-a/runs/2027-01-01-a-05.csv.gz", 75.0, 88.6),
+         "stand": ("2027-01-01-a/runs/2027-01-01-a-00.csv.gz", 103.0, 123.0), "loop": ("2027-01-01-a/runs/2027-01-01-a-00.csv.gz", 108.0, 109.05)}
+
+
+def clips() -> dict:
+    """Leans are counted from where the robot balanced in that run: the middle of its readings while its motors were on and its drive wheel was still."""
+    out = {}
+    for name, (file, began, ended) in CLIPS.items():
+        with gzip.open(PACK / file, "rt", encoding="utf-8") as text:
+            rows = [{k: float(v or 0) for k, v in r.items()} for r in csv.DictReader(text)]
+        still = [r for r in rows if r["pwm_c"] and abs(r["drive"]) < 2 and abs(r["pitch"]) < 10]
+        zero = {k: statistics.median(r[k] for r in still) for k in ("roll", "pitch")}
+        part = [r for r in rows if began <= r["t"] <= ended]
+        yaw = unwrapped([r["yaw"] for r in part])
+        out[name] = {"run": Path(file).name.removesuffix(".csv.gz"), "from": began, "t": [round(r["t"] - began, 3) for r in part], "roll": [round(r["roll"] - zero["roll"], 2) for r in part],
+                     "pitch": [round(r["pitch"] - zero["pitch"], 2) for r in part], "yaw": [round(y - yaw[0], 1) for y in yaw],
+                     **{k: [r[v] for r in part] for k, v in {"a": "fly_a", "b": "fly_b", "drive": "drive", "pwm": "pwm_c"}.items()}}
+    return out
+
+
 FLOWN: dict = {}                                                     # flown since firmware/scripts/versions.py was last written (only a clean-room session writes there): goes out once it is in there
 
 
@@ -329,7 +350,7 @@ def main() -> None:
         path.write_text(re.sub(r"from 'three'", "from '../../three.module.js'", text), encoding="utf-8")
     shutil.copyfile(ROOT / "model" / "export" / "robot.glb", DIST / "robot.glb")
     (DIST / "flown").mkdir()
-    for picture in sorted((ROOT / "docs" / "assets" / "flown").glob("*.webp")):      # the flown curve as a moving picture (web/moving.mjs)
+    for picture in sorted((ROOT / "docs" / "assets" / "flown").glob("lean-*.webp")):      # the flown curve as a moving picture (web/moving.mjs)
         shutil.copyfile(picture, DIST / "flown" / picture.name)
     (DIST / "runs").mkdir()
     runs = [run(spec) for spec in RUNS]
@@ -339,6 +360,7 @@ def main() -> None:
     scripts = sorted((ROOT / "app" / "src" / "BalanceControl.Core" / "Conductor" / "Scripts").glob("*.json"))
     (DIST / "app" / "tests.json").write_text(json.dumps([json.loads(p.read_text(encoding="utf-8")) for p in scripts]), encoding="utf-8")
     shutil.copyfile(ROOT / "protocol" / "flight-patterns.json", DIST / "app" / "flight-patterns.json")
+    (DIST / "flight13.json").write_text(json.dumps(clips(), separators=(",", ":")), encoding="utf-8")
     (DIST / "plant.json").write_text(json.dumps(plant()), encoding="utf-8")
     all_of_them = firmwares()
     (DIST / "versions.json").write_text(json.dumps(all_of_them), encoding="utf-8")
