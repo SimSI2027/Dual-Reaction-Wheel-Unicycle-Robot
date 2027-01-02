@@ -108,7 +108,9 @@ def one(task) -> list[dict]:
         zone = {"ahead": 245, "behind": 45, "left": 60, "right": 60}      # flight 14 (F32): what its blocks need of the landing (the app's PathBox); the walk may pull a side in
 
         def run(s: float) -> None:
-            logs.append(f.run(round(s / bench.DT)))  # noqa: B023
+            got = f.run(round(s / bench.DT))
+            if len(got):                 # (a robot that is over flies no more ticks; an empty log broke the day of robots that were stopped inside a ring's entry)
+                logs.append(got)  # noqa: B023
 
         def until(flag: int, most: float) -> None:
             run(0.4)
@@ -130,6 +132,8 @@ def one(task) -> list[dict]:
         k, flown, marks, sent = 0, 0.0, [], []
 
         def spy(code: int, arg: int) -> None:
+            if f.over:                   # (nothing is told to a robot that lies: its program takes no frame, and the day of a robot stopped in its walk broke here)
+                return
             sent.append(sum(len(q) for q in logs))  # noqa: B023
             Flight.order(f, code, arg)
 
@@ -266,7 +270,8 @@ def one(task) -> list[dict]:
                         last = logs[-1][-1]
                         if f.over or (not int(last[C["flags"]]) & DRIVES and abs(float(last[C["v"]])) < 1.0):
                             break
-                    part = np.concatenate([q for q in logs[begun:] if len(q)])
+                    tail = [q for q in logs[begun:] if len(q)]
+                    part = np.concatenate(tail) if tail else logs[-1][:0]
                     said = part[part[:, C["note"]].astype(int) == 40]
                     row["rings"].append((cm, way, dial, len(said), bool((part[:, C["note"]].astype(int) == fence.NOTE_FENCE).any()), bool(f.over)))
                 elif kind == "order":
@@ -306,6 +311,9 @@ def one(task) -> list[dict]:
                     break
                 stood_up()
                 laws = None
+                if name == "the safe zone run":      # the app tells the zone's four sides at every block's beginning: a walk that broke leaves no wider sides behind
+                    import walk
+                    walk.tell(f, zone, 0)
             flown = sum(len(x) for x in logs) * bench.DT
         if not f.over:
             f.send(KEY_STOP)

@@ -107,7 +107,9 @@ def fly(f, logs: list, zone: dict, later: bool, show: int = 0, world: str = "", 
     def run(s: float, watch: str | None = None) -> bool:
         """so long, in steps of 50 ms; True if the body touched a cardboard (or the wall behind) on the way"""
         for _ in range(max(1, round(s / 0.05))):
-            logs.append(f.run(10))
+            got = f.run(10)
+            if len(got):                 # (a robot that is over flies no more ticks: an empty log broke the whole day of the robots 7300 and 7400)
+                logs.append(got)
             x, y = true()
             row["far"], row["side"] = max(row["far"], x), max(row["side"], abs(y))
             if watch is not None and state["touch"] is None and (abs(y) + HALF >= CARDBOARD or x - HALF <= -WALL):

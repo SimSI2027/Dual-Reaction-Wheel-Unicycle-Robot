@@ -172,6 +172,14 @@ its drive swings to and fro from the twelfth minute on, in drives of every kind,
 for the reaction wheels (SF-3) ends the ring. **It is not set 11's**: on the long leg and the drives to a mark alone that robot's drive swings 48 times
 under set 11, 36 under set 10 and 31 under set 9, where two of its neighbours swing 0 to 8 times. Not mended in F32.
 
+**160 robots in all** (`--first 7000`, `7100`, `7200`, `7300`, `7400`; 107 hours of flight): the fence spoke 414 times in 139 of the 160 runs, **121 of
+them falsely (three in four runs)**; **17 robots at the cardboard, by 7 cm at most: 13 in the safe zone run**, where a touch is the walk's signal, and 4 in
+rings of 35 and 30 cm; none over the far side; **11 falls and 28 more stops by the robot, 39 in all: the lean stop 9 times
+in 9 runs** (8 in rings, 1 in a drive to a mark); **the stop for a drive at its limit 26 times in 12 runs** (8 in drives to a mark, 7 on the long leg, 9 in
+rings, 2 in the slow walk; two of them ended past 30° and count as falls); the stop for the reaction wheels 4 times, the swinging robot's. The weak
+drives and their stop are as old as the sprint at 0.5 m/s; nothing of them is F32's. (The day's script broke on the fourth
+and fifth set, where a robot was stopped inside its walk or a ring's entry: mended, and the first three sets print what they printed.)
+
 ## 6. The app and flight 14
 
 [Decision 90](../../development/decisions.md), row 40 of [APP-CHANGES](../APP-CHANGES.md), `Flight14MapTests`. `TestPattern.Flight14Map` is "Fly the day":
@@ -231,7 +239,9 @@ cardboard at a slant, and its driver's licence was not read.
    fence refuses it); 5 or more in three of four. The entry is the lever: a ring begun from a quarter arc instead of a step and a turn. **And the
    ring's place**: the step to the side is counted in quarter turns of 5.2 cm and runs 3 to 4 cm on, so the disc of 86 cm (with what it may be off) lies
    up to 6 cm off the middle of a fence that has about 96 cm for it. The firmware could set a ring's centre on the middle of the landing it was told
-   when it is asked within 6 cm of it: not built (the sources were frozen), and to be judged in whole days, where a shorter step did harm.
+   when it is asked within 10 cm of it. **Tried in simulation in F32's last hour, not built**: from a fresh start the fence refused none of 64 rings (5
+   before); in whole days of 96 robots it spoke 144 times for 236 (falsely 60 for 69) and 11 robots for 13 were at the cardboard, **but 11 fell for 5**
+   (a ring of 30 cm taken up to 10 cm to the side begins a third of its radius off its circle). The next session takes it up with that mended.
    **Judge on other robots** (`--first 7100`): the first 32 flattered the large ring (27 of 32 against 19).
 2. **The ring's speed**: 0.38 m/s where 0.5 and 0.6 are told. What holds it back is the law's own slowing of an arc (its lean and the faster wheel), and the
    price to the right. Flight 14 measures the price; then the plan can be made to use it.
