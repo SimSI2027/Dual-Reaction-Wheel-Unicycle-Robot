@@ -187,7 +187,7 @@ jobs:
   firmware-campaign:
     name: Firmware on the emulated chip, small campaigns
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -202,7 +202,7 @@ jobs:
         timeout-minutes: 15
       - name: Updates with the power cut
         run: python3 firmware/tests/target/test_power.py --cuts 20
-        timeout-minutes: 10
+        timeout-minutes: 25 # 3.9.1's file has 730 blocks: 20 cuts take four minutes and one whole update five, and the night of F32 it ran out of its 10 with nothing wrong
       - name: Random bytes to firmware and bootloader
         run: python3 firmware/tests/target/fuzz.py --jobs 1
         timeout-minutes: 10
