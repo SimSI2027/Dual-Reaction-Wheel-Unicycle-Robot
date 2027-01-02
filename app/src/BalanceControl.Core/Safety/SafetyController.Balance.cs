@@ -117,7 +117,8 @@ public sealed partial class SafetyController
     private bool _letGoOwed; // a wide start went out: "let go" is said once the robot is seen to have taken it
     private string? _startGate;
     private bool _restartNeeded;
-    private bool _batteryLowSaid; // once a run
+    private int _batterySaid;  // how many of the battery's warnings were said on this battery
+    private long _dipsWritten;
     private long? _linkDownAt;
     private bool _firstReading;
     private int _repeats;
@@ -518,6 +519,35 @@ public sealed partial class SafetyController
         return go;
     }
 
+    /// <summary>In a run: a dip under load is written down, a calm voltage that fell by a step is said, once for each step (<see cref="BatteryWatch"/>).</summary>
+    private void WatchBatteryLocked(BalanceRules rules, TelemetrySnapshot snapshot)
+    {
+        if (snapshot.BatteryState is not { } battery)
+        {
+            return;
+        }
+
+        if (battery.Dips > _dipsWritten && battery.LastDip is { } dip)
+        {
+            _journal.Add(EventCategory.Safety, EventSeverity.Info, "Battery: a dip under load", string.Create(CultureInfo.InvariantCulture,
+                $"{dip.Lowest:0.00} V for {dip.Lasted.TotalSeconds:0.0} s; calm it reads {dip.Calm:0.00} V"));
+        }
+
+        _dipsWritten = battery.Dips;
+        _batterySaid = Math.Min(_batterySaid, battery.Step); // another battery, or a charged one
+        if (battery.Step == _batterySaid)
+        {
+            return;
+        }
+
+        var first = _batterySaid == 0;
+        _batterySaid = battery.Step;
+        _journal.Add(EventCategory.Safety, EventSeverity.Warning, battery.AlmostEmpty ? "Battery almost empty" : "Battery low", string.Create(CultureInfo.InvariantCulture,
+            $"{battery.Calm:0.00} V calm, {battery.UnderLoad:0.00} V under load: the run goes on; the robot stops itself at {rules.CutoffBattery:0.0} V for 5 s"));
+        SayLocked(battery.AlmostEmpty ? "Battery almost empty. End the run: the robot switches off soon."
+            : first ? "Battery low." : string.Create(CultureInfo.InvariantCulture, $"Battery low, {battery.Calm:0.0} volts."));
+    }
+
     /// <summary>Spoken by the app's voice, as a countdown's cue is; logged as what it is.</summary>
     private void SayLocked(string say)
     {
@@ -576,7 +606,8 @@ public sealed partial class SafetyController
         _turnNote = null;
         _firmwareNote = null;
         _startRefused = false;
-        _batteryLowSaid = false;
+        _dipsWritten = _telemetry.Snapshot().BatteryState?.Dips ?? 0;
+        _pullSaid = null;
         BeginForwardLocked();
         _reasonBeforeRun = _firmware?.Reason ?? 0;
         _zerosBeforeRun = _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
@@ -879,17 +910,11 @@ public sealed partial class SafetyController
         _lateSince = null;
 
         // The owner's order F8 (2026-12-24): the app does not end a run for the battery. Flight 1 lost a run to one reading of 22.78 V under load.
-        // The robot's own stop (22.2 V for 5 s) protects the cells and stays. The app says "battery low", once a run, and flies the rest of it.
+        // The robot's own stop (22.2 V for 5 s) protects the cells and stays. The app says "battery low" and flies the rest of it: since F31 by the battery's calm voltage, once, and again every 0.3 V further down.
         // Armed and not started it still disarms below the voltage the firmware takes a start from: that start would be refused.
         if (_running)
         {
-            if (!_batteryLowSaid && snapshot.Battery is { } low && low < rules.RunMinBattery)
-            {
-                _batteryLowSaid = true;
-                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Battery low", string.Create(CultureInfo.InvariantCulture,
-                    $"{snapshot.BatteryRaw} V, below {rules.RunMinBattery:0.0}: the run goes on; the robot stops itself at {rules.CutoffBattery:0.0} V for 5 s"));
-                SayLocked("Battery low.");
-            }
+            WatchBatteryLocked(rules, snapshot);
         }
         else if (snapshot.Battery is not { } battery || battery < rules.RunMinBattery)
         {

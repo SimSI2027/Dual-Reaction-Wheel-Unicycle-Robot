@@ -8,7 +8,7 @@ namespace BalanceControl.Core.Safety;
 /// <summary>
 /// To one side (the owner's order F22, 2026-12-28; open firmware 3.1.2 on). The robot pulls to the left as it rolls, and a weight on its left side may mend it.
 /// <list type="bullet">
-/// <item>After each drive the robot tells its pull (note 24); the app shows and says it, and after the sprint with the weight it says which was less.</item>
+/// <item>After each drive the robot tells its pull (note 24); the app shows it and writes it down, says it when it is news (F31), and after the sprint with the weight it says which was less.</item>
 /// <item>The weight moves the balance point sideways, by up to 4° from the stored zero. The firmware finds it; the app's own limits for the lean go by the
 /// same point, as the readings show it. Its size is not changed: 8°, 14° where a pattern leans.</item>
 /// </list>
@@ -25,12 +25,25 @@ public sealed partial class SafetyController
     private long? _balanceSeen;
     private readonly Dictionary<TestPattern, (double Sum, int Drives)> _pulls = [];
     private string? _pullText;     // the last drive's
+    private double? _pullSaid;     // the last one said aloud in this run
+
+    /// <summary>A pull that differs by less than this from the last one said is no news: flight 11 said "pull left" 103 times, between 5.7 and 13.0.</summary>
+    private const double PullNews = 2.0;
 
     private void PullToldLocked(FastNoteFrame note)
     {
         var pull = note.A / 10.0;
         _pullText = FastNoteFrame.PullWords(pull);
-        SayLocked($"{_pullText}.");
+        if (_pullSaid is { } said && Math.Abs(pull - said) < PullNews && _pattern != TestPattern.Flight9Sprint && _pattern != TestPattern.Flight9SprintWeight) // (those two weigh every drive)
+        {
+            _journal.Add(EventCategory.State, EventSeverity.Info, "The pull", _pullText);
+        }
+        else
+        {
+            _pullSaid = pull;
+            SayLocked($"{_pullText}.");
+        }
+
         if (_pattern is { } pattern && _patternStep is not null)
         {
             var (sum, drives) = _pulls.GetValueOrDefault(pattern);

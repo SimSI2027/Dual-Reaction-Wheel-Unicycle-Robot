@@ -196,6 +196,16 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
         Assert.Equal(0x3F, box.Whole); // all six slots, counted with 24 bytes a record
     }
 
+    [Fact]
+    public void In_any_other_run_a_pull_that_stays_the_same_is_said_once_and_written_down_after_every_drive()
+    {
+        using var day = Day([TestPattern.Flight9ToAndFro], UnicycleFirmware.FirstThatAnswers);
+        day.Begin();
+        FlyOne(day, TestPattern.Flight9ToAndFro.Name);
+        Assert.Single(day.Said, s => s.StartsWith("Pull left", StringComparison.Ordinal));
+        Assert.True(day.Journal.Snapshot().Count(e => e.Message == "The pull") > 2);
+    }
+
     [Theory]
     [InlineData(52, true)]
     [InlineData(95, false)]

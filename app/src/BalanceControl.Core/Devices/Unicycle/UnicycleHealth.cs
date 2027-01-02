@@ -22,6 +22,7 @@ internal sealed class UnicycleHealth(BalanceRules rules, DeviceSafetyRules safet
     private long? _lastFast;
     private bool _newLink;
     private double? _battery;
+    private BatteryState? _state;
     private double? _lean;
     private int _a;
     private int _b;
@@ -85,6 +86,8 @@ internal sealed class UnicycleHealth(BalanceRules rules, DeviceSafetyRules safet
 
     public void OnBattery(double volts) => _battery = volts;
 
+    public void OnBatteryState(BatteryState? state) => _state = state;
+
     public IReadOnlyList<HealthFinding> Evaluate(long now)
     {
         var c = CultureInfo.CurrentCulture;
@@ -125,12 +128,13 @@ internal sealed class UnicycleHealth(BalanceRules rules, DeviceSafetyRules safet
                 ["Keep your hands away until both reaction wheels stand still.", "Switch it off before you touch it."]) with { CanAcknowledge = true });
         }
 
-        if (_battery is > 0 and { } volts && volts < safety.MinBattery)
+        // By its calm voltage (F31): a dip of 0.3 s under load is no low battery. The voice says it, step by step; the warning sound comes with the last step only.
+        if (_battery is > 0 && _state?.Calm is { } volts && (volts < safety.MinBattery || _state.AlmostEmpty))
         {
-            var urgent = volts < rules.RunMinBattery;
+            var urgent = volts < rules.RunMinBattery || _state.AlmostEmpty;
             findings.Add(Finding(HealthIssue.BatteryLow, urgent ? HealthLevel.Critical : HealthLevel.Warning, string.Create(c, $"Battery low ({volts:0.0} V)"),
                 string.Create(c, $"The app does not start it below {safety.MinBattery:0.0} V. The firmware cuts the motors below {rules.CutoffBattery:0.0} V, and then it falls."),
-                [urgent ? "Stop it now, then charge the battery." : "Charge the battery before the next run."]) with { CanAcknowledge = !urgent });
+                [urgent ? "Stop it now, then charge the battery." : "Charge the battery before the next run."]) with { CanAcknowledge = !urgent, Silent = !_state.AlmostEmpty });
         }
 
         return findings;

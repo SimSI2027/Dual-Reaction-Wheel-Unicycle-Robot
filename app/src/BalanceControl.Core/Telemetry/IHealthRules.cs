@@ -16,6 +16,11 @@ public interface IHealthRules
 
     void OnBattery(double volts);
 
+    /// <summary>The battery by its calm voltage, before each <see cref="Evaluate"/>; null: not known.</summary>
+    void OnBatteryState(BatteryState? state)
+    {
+    }
+
     IReadOnlyList<HealthFinding> Evaluate(long now);
 
     /// <summary>What the connected robot's firmware reported about itself; null until it did.</summary>

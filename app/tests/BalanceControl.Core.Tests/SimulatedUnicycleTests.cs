@@ -573,8 +573,8 @@ public sealed class SimulatedUnicycleTests
         world.Safety.CountdownCue += (_, cue) => said.Add(cue.Text);
         world.Run();
         world.Hold(DriveIntent.None, 1000);
-        world.Robot.SetBattery(22.6);
-        world.Hold(DriveIntent.None, 1500);
+        world.Robot.SetBattery(22.8);
+        world.Hold(DriveIntent.None, 11_000); // F31: by the calm voltage, the middle of 10 s
         Assert.True(world.Safety.Status.IsRunning);
         Assert.True(world.Robot.State.Started);
         Assert.Single(said, "Battery low.");

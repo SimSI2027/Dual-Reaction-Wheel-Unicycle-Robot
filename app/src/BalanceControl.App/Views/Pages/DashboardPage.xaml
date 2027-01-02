@@ -227,6 +227,7 @@
                             <TextBlock Style="{StaticResource Text.Metric}" Text="{Binding Live.BatteryText}" />
                             <TextBlock Style="{StaticResource Text.Unit}" Text="{Binding Live.Profile.Labels.BatteryUnit}" />
                         </StackPanel>
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.BatteryLoadText, StringFormat='Calm; {0}'}" ToolTip="Calm: the middle of the last 10 seconds' readings at low load; the warnings go by it. Under load: the lowest reading of the last 10 seconds." Visibility="{Binding Live.BatteryLoadText, Converter={StaticResource VisibleWhen}}" />
                         <ProgressBar Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Meter}" Value="{Binding Live.BatteryPercent}" AutomationProperties.Name="Estimated charge" />
                         <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Caption}" Text="{Binding Live.BatteryPercentText}" ToolTip="Estimated from a typical LiPo discharge curve." />
                         <TextBlock Margin="{StaticResource Gap.Above.S}" c:Semantic.Tone="{Binding Live.BatteryTone}" Style="{StaticResource Text.Toned}" Text="{Binding Live.BatteryNote}" />

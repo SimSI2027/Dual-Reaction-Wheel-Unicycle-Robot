@@ -140,6 +140,10 @@ public sealed record TelemetrySnapshot
     public BalanceZeros? ZerosInUse => Zeros ?? (Profile.Balance is { } rules ? new BalanceZeros(rules.ZeroRoll, rules.ZeroPitch) : null);
 
     public double? Battery { get; init; }
+
+    /// <summary>The battery by its calm voltage; null for a robot without <see cref="BalanceRules"/>. The checks before a start go by <see cref="Battery"/>.</summary>
+    public BatteryState? BatteryState { get; init; }
+
     public string? BatteryRaw { get; init; }
     public TuningSnapshot? Tuning { get; init; }
     public IReadOnlyDictionary<string, string> Tags { get; init; } = new Dictionary<string, string>();
@@ -211,6 +215,8 @@ public sealed class TelemetryMonitor
     private RobotNotes _told = NothingTold;
     private long? _lastHeard;
     private FastDataFrame? _lastFrame;
+    private BatteryWatch? _battery;
+    private double? _volts;
 
     internal static readonly RobotNotes NothingTold = new(0, null, 0, null, 0, null);
 
@@ -257,7 +263,15 @@ public sealed class TelemetryMonitor
     {
         lock (_gate)
         {
-            _profile = profile ?? _profile;
+            var next = profile ?? _profile;
+            if (_battery is null || !ReferenceEquals(next, _profile))
+            {
+                _battery = next.Balance is { } rules ? new BatteryWatch(rules, _time) : null;
+            }
+
+            _battery?.OnLinkReset();
+            _volts = null;
+            _profile = next;
             _decoder = _profile.CreateDecoder(); // half a line from the old link must not join the new one
             _start = _time.GetTimestamp();
             _lastFast = null;
@@ -365,6 +379,11 @@ public sealed class TelemetryMonitor
                 _wheel = fast.Wheel;
                 _pitch = fast.Pitch;
                 _wheelB = fast.WheelB;
+                if (_volts is { } reading)
+                {
+                    _battery?.OnLine(now, reading, fast.Wheel, fast.WheelB ?? 0, fast.Gyro); // (this robot's third number is its drive wheel)
+                }
+
                 _history[_head] = new TelemetrySample(
                     _time.GetElapsedTime(_start, now).TotalSeconds, fast.Roll, fast.Gyro, fast.Wheel, fast.Pitch, fast.WheelB);
                 _head = (_head + 1) % _history.Length;
@@ -373,6 +392,7 @@ public sealed class TelemetryMonitor
             case SlowPacket slow:
                 _slowCount++;
                 _tags[slow.Tag] = slow.Raw;
+                _volts = slow.Tag == _profile.BatteryTag ? slow.Value : _volts; // a status line brings it before its wheels
                 break;
             case MalformedPacket bad:
                 _malformedCount++;
@@ -526,6 +546,7 @@ public sealed class TelemetryMonitor
                 WheelB = _wheelB,
                 Battery = battery,
                 BatteryRaw = raw,
+                BatteryState = _battery?.State,
                 Tuning = TuningSnapshot.From(_profile.TuningTags, _tags),
                 Tags = new Dictionary<string, string>(_tags, StringComparer.Ordinal),
                 Age = age,

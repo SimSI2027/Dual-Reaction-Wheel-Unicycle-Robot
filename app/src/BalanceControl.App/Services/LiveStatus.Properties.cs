@@ -135,7 +135,11 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial string LevelPitchText { get; set; } = "—";
 
+    /// <summary>The calm voltage where the app judges one, else the last reading.</summary>
     [ObservableProperty] public partial string BatteryText { get; set; } = "—";
+
+    /// <summary>"22.31 V under load", the lowest of the last 10 s; null where no calm voltage is judged.</summary>
+    [ObservableProperty] public partial string? BatteryLoadText { get; set; }
 
     [ObservableProperty] public partial string BatteryPercentText { get; set; } = "Unknown";
 

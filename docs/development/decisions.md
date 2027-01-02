@@ -1280,3 +1280,11 @@ The order and what came of it: [F30's log](../firmware/history/F30-LOG.md); the 
 - **The loader feeds the watchdog in its reads** (the attack: at 8 MHz the check of a 140 KB image would outlast it). Changed after the first power-cut tests, which were run again.
 - **Not done, and said so**: 20 laps of the eight, no false fence in twelve minutes, a doubt that shrinks while it stands, 15° where 15 is told, a tick of 2.5 ms.
 
+## 88. The battery is judged calm, and what is no news is not said (2027-01-01, F31; the owner away: "Don't ask: decide and write it down")
+
+- **Calm** is the middle of the readings of the last 10 s in which the drive wheel turned less than 5 counts a tick and the two reaction wheels together changed by less than 10 from one status line to the next; at least three of them. Measured on flights 11 to 13, such a reading is 0.01 to 0.02 V under the battery at rest, one under load up to 2.4 V. Other limits (3 to 10, 6 to 20, 1 to 5 readings) give the same count of warnings.
+- **Three warnings at most on one battery**: below 23.0 V (the run's limit as it was), 22.7 V, and 22.4 V, 0.2 V before the robot's own stop. The last says "Battery almost empty. End the run: the robot switches off soon." and rings the tone. Raw readings below 22.2 V for 2 s without a break count as the last at once: the robot stops after 5 s, and the longest such dip flown was 0.34 s.
+- **A lost link or a new run does not warn again**; a battery that reads 23.6 V calm is another one, or was charged, and begins anew.
+- **Unchanged**: arming from 23.1 V, disarming below 23.0 V while armed and not started, the robot's stop at 22.2 V for 5 s: all by the raw reading.
+- **The sounds, replayed**: flight 11: 119 tones and 6 times "Battery low." before, 1 warning after; flight 12: 13 and 3, 0 after; flight 13: 144 and 14, 1 after.
+- **The pull was the other sound that repeated**: 103, 59 and 118 times on those flights. It is said as the first of a run and when it changed by 2 units/s² or more. "The fence." stays: each one tells of something the robot did.

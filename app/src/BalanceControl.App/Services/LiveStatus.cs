@@ -34,7 +34,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
     private readonly DispatcherTimer _timer;
     private int _tick;
     private TuningSnapshot? _shownTuning;
-    private HealthIssue? _alarmed;
+    private HashSet<HealthIssue> _alarmed = [];
     private int _guideShown = -1;
     private readonly WheelMonitor _wheels;
     private readonly AxesMonitor _axes = new(TimeProvider.System);
@@ -232,11 +232,14 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
 
         var min = s.Profile.Rules.MinBattery;
         BatteryKnown = s.Battery is not null;
-        BatteryText = s.Battery is { } volts ? string.Create(culture, $"{volts:0.00}") : s.BatteryRaw ?? "—";
-        BatteryPercent = s.BatteryPercent ?? 0;
-        BatteryPercentText = s.BatteryPercent is { } pct ? string.Create(culture, $"About {pct} %") : "Unknown";
-        BatteryLow = s.Battery is > 0 and { } v && v < min;
-        (BatteryTone, BatteryNote) = s.Battery switch
+        var battery = s.BatteryState?.Calm ?? s.Battery; // F31: a dip under load is not the battery
+        BatteryText = battery is { } volts ? string.Create(culture, $"{volts:0.00}") : s.BatteryRaw ?? "—";
+        BatteryLoadText = s.BatteryState is { Calm: not null, UnderLoad: { } load } ? string.Create(culture, $"{load:0.00} V under load") : null;
+        var percent = battery is { } full ? s.Profile.BatteryPercent(full) : (int?)null;
+        BatteryPercent = percent ?? 0;
+        BatteryPercentText = percent is { } pct ? string.Create(culture, $"About {pct} %") : "Unknown";
+        BatteryLow = battery is > 0 and { } v && v < min;
+        (BatteryTone, BatteryNote) = battery switch
         {
             // Not live: the number on screen is the last one received, not the battery now.
             not null when !s.IsLive => (Tone.Neutral, "Last reading. Telemetry has stopped."),
@@ -320,8 +323,8 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         }
 
         // The one finding that needs hands within seconds also gets a sound, once per episode.
-        var urgent = report.Top is { Level: HealthLevel.Critical } critical ? critical.Issue : (HealthIssue?)null;
-        if (urgent is not null && urgent != _alarmed)
+        var urgent = report.Findings.Where(f => f is { Level: HealthLevel.Critical, Acknowledged: false, Silent: false }).Select(f => f.Issue).ToHashSet();
+        if (!urgent.IsSubsetOf(_alarmed))
         {
             _sound.PlayWarning();
         }

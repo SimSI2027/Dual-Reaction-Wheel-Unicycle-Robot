@@ -32,6 +32,7 @@
         <StackPanel Margin="{StaticResource Gap.Right.XL}">
             <TextBlock Style="{StaticResource Text.Caption}" Text="Battery, V" />
             <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.BatteryText}" />
+            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.BatteryLoadText}" Visibility="{Binding Live.BatteryLoadText, Converter={StaticResource VisibleWhen}}" />
         </StackPanel>
         <StackPanel Visibility="{Binding Live.IsRunning, Converter={StaticResource VisibleWhen}}">
             <TextBlock Style="{StaticResource Text.Caption}" Text="Run" />

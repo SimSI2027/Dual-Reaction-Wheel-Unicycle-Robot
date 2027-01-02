@@ -63,6 +63,9 @@ public sealed record HealthFinding(HealthIssue Issue, HealthLevel Level, string 
 
     public bool Acknowledged { get; init; }
 
+    /// <summary>Critical, and yet without the warning sound: somebody else says it.</summary>
+    public bool Silent { get; init; }
+
     /// <summary>The fix ends with a fresh start: offer the start guide.</summary>
     public bool OffersStartGuide { get; init; }
 }
@@ -219,10 +222,11 @@ public sealed class BalanceHealthMonitor : IDisposable
     public BalanceHealthReport Evaluate()
     {
         BalanceHealthReport report;
-        var firmware = _telemetry.Firmware;
+        var snapshot = _telemetry.Snapshot();
         lock (_gate)
         {
-            _rules?.OnFirmware(firmware);
+            _rules?.OnFirmware(snapshot.Firmware);
+            _rules?.OnBatteryState(snapshot.BatteryState);
             report = EvaluateLocked(_time.GetTimestamp());
         }
 
