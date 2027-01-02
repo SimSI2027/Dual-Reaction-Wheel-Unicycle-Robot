@@ -46,6 +46,7 @@ calm: read these as "works at all", not as numbers to hold the robot to.
 | The owner's word ("home and straight", Enter) | about 28 times a run; after a step to the side 7 |
 | Pushes out of the calm, in 800 s of calm | 11.9 over all; after the safe zone run 2.3, after a drive to a mark 1.6, after a tight ring 15 to 20 |
 | Jagged standing; a wheel above 50 | 0.7 %; 9.9 % of the standing time |
+| **The same day on 32 other robots** (the numbers were chosen on the first 32) | the fence 70 times (23 falsely); 5 of 32 at the cardboard by 2 cm at most (three in the safe zone run, two in rings to the right); no fall; 5 stops by the robot, four of them one robot whose drive swings to and fro (under sets 9 and 10 too) until its stop for the reaction wheels ends a ring |
 
 **The safe zone run** (`python algorithm/live/walk.py 16 --askew 0|4|8 [--later]`, 32 robots each):
 

@@ -445,8 +445,10 @@ def main() -> int:
     ap.add_argument("--seconds", type=float, default=720.0)
     ap.add_argument("--show", type=int, default=0)
     ap.add_argument("--only", default="", help="only the blocks whose names hold one of these, on end")
+    ap.add_argument("--first", type=int, default=7000, help="the first robot's number: others than those the numbers were chosen on (7000 to 7015) judge them fairly")
     args = ap.parse_args()
-    measure(args.world.split(","), [int(x) for x in args.sets.split(",")], args.robots, args.runs, args.askew, args.day, args.seconds, show=args.show, only=[o for o in args.only.split(",") if o])
+    measure(args.world.split(","), [int(x) for x in args.sets.split(",")], args.robots, args.runs, args.askew, args.day, args.seconds, first=args.first, show=args.show,
+            only=[o for o in args.only.split(",") if o])
     return 0
 
 

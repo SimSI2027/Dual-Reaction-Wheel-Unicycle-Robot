@@ -157,6 +157,15 @@ robots from lying cold, set down up to 4° askew, a sensor that warms, a scale u
 | Jagged standing; a wheel above 50 | 0.7 %; 9.9 % of the standing time (the wound tight rings: 7.6 % before them) |
 | Minutes flown | 41 in the middle |
 
+**Judged on 32 other robots** (the same line with `--first 7100`; every number of 3.9.1 was chosen on the robots 7000 to 7015, so these judge it fairly):
+the fence spoke 70 times in 28 runs, **23 of them falsely**; **5 of 32 at the cardboard, by 2 cm at most** (three in the safe zone run, two in rings of 35
+and 30 cm to the right), none over the far side; **no fall; 5 stops by the robot**; the owner stood it up twice; his word 919 times. Rings of 40 / 35 / 30
+cm: 76 / 68 / 67 flown, 5 rounds or more in 51 / 36 / 26; told 0.6 m/s 57 / 60, 5 or more in 44 / 29; tight rings as above (a round in the middle). Pushes
+out of the calm 13.9 in 800 s. **Four of the five stops are one robot** (the most play in its belt of its sixteen but one, and the slowest drive but one):
+its drive swings to and fro from the twelfth minute on, in drives of every kind, and in a ring the heading's wheels are spent on it until the robot's stop
+for the reaction wheels (SF-3) ends the ring. **It is not set 11's**: on the long leg and the drives to a mark alone that robot's drive swings 48 times
+under set 11, 36 under set 10 and 31 under set 9, where two of its neighbours swing 0 to 8 times. Not mended in F32.
+
 ## 6. The app and flight 14
 
 [Decision 90](../../development/decisions.md), row 40 of [APP-CHANGES](../APP-CHANGES.md), `Flight14MapTests`. `TestPattern.Flight14Map` is "Fly the day":
@@ -218,7 +227,7 @@ cardboard at a slant, and its driver's licence was not read.
    price to the right. Flight 14 measures the price; then the plan can be made to use it.
 3. **Tight rings: 1 to 3 rounds.** Physics as F30 found it (a tight round costs 60 to 84 units to the left, far more to the right, and the wheels have
    135); the wound start is the only lever found.
-4. **False fences**: 16 in 32 long runs, at the rings of 40 cm (a disc of 80 cm on a landing of 120 leaves 20 cm for the doubt).
+4. **False fences**: 16 in 32 long runs (23 on 32 other robots), at the rings of 40 cm (a disc of 80 cm on a landing of 120 leaves 20 cm for the doubt).
 5. **Pushes out of the calm after a tight ring** (15 to 20 in 800 s) and **a wheel above 50 for 9.9 % of the standing**: the wound rings leave the wheels
    fast. Standing a few seconds longer before the next block would let them down.
 6. **An unfelt knock** (30 of 32 outside by up to 24 cm with no word): only his word, or eyes, see it.
@@ -228,3 +237,5 @@ cardboard at a slant, and its driver's licence was not read.
 10. **NEXT-FIRMWARE's items 3 and 4** (the eight balanced by the lean of its lobes; 15° where 15 is told): not taken up. The endless eight is in 3.9.1 as
    3.9.0 had it and is not flown on flight 14.
 11. **The two pages' robot** still flies the old law; the ring and the walk are on no page.
+12. **A robot with much play and a slow drive swings its drive to and fro** (one of 64 simulated; sets 9, 10 and 11 alike, so it is older than F32): in a
+    ring that spends the heading's wheels, and the robot's own stop ends the ring. The flown robot's drives at 0.5 m/s (flight 13) showed no such swing.
