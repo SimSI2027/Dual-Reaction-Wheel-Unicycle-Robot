@@ -13,7 +13,7 @@ distance sensors ([eyes](../../research/eyes.md)). The rules: [CT-71 to CT-73](.
 |---|---|
 | 1. The map (as changed: the robot maps its own safe zone) | **Built** (app; frames it had). Teaching by steering round the edge with the keyboard ("only a fallback") is **not built** |
 | 2. The fence: the two readings, the knock, the stuck thermometer | **Built** (CT-71). An unfelt knock is not mended |
-| 3. The ring | **Built** (CT-73). 40 cm is the large ring (45 does not fit). "5 rounds on end within 3 cm in 9 of 10": 27 of 32 from a fresh start; **not reached in the long run**. 0.5 and 0.6 m/s **not reached** (0.38) |
+| 3. The ring | **Built** (CT-73). 40 cm is the large ring (45 does not fit). "5 rounds on end within 3 cm in 9 of 10": 27 of 32 from a fresh start, 19 of 32 on other robots: **not reached**, nor in the long run. 0.5 and 0.6 m/s **not reached** (0.38) |
 | 4. Flight 14, one start | **Built** and simulated whole: 40 minutes, 32 robots |
 | 5. The crash session | **A plan only**: no pattern in the app, nothing simulated under set 11 |
 | 6. Eyes | **Studied**: buy two VL53L5CX, not TF-Luna |
@@ -228,7 +228,11 @@ cardboard at a slant, and its driver's licence was not read.
 ## 10. What F32 left, ranked
 
 1. **Rounds on end in the long run**: one ring of 40 cm in seven flies no round (its entry after a step to the side costs about 100 units of A + B, or the
-   fence refuses it); 5 or more in three of four. The entry is the lever: a ring begun from a quarter arc instead of a step and a turn.
+   fence refuses it); 5 or more in three of four. The entry is the lever: a ring begun from a quarter arc instead of a step and a turn. **And the
+   ring's place**: the step to the side is counted in quarter turns of 5.2 cm and runs 3 to 4 cm on, so the disc of 86 cm (with what it may be off) lies
+   up to 6 cm off the middle of a fence that has about 96 cm for it. The firmware could set a ring's centre on the middle of the landing it was told
+   when it is asked within 6 cm of it: not built (the sources were frozen), and to be judged in whole days, where a shorter step did harm.
+   **Judge on other robots** (`--first 7100`): the first 32 flattered the large ring (27 of 32 against 19).
 2. **The ring's speed**: 0.38 m/s where 0.5 and 0.6 are told. What holds it back is the law's own slowing of an arc (its lean and the faster wheel), and the
    price to the right. Flight 14 measures the price; then the plan can be made to use it.
 3. **Tight rings: 1 to 3 rounds.** Physics as F30 found it (a tight round costs 60 to 84 units to the left, far more to the right, and the wheels have

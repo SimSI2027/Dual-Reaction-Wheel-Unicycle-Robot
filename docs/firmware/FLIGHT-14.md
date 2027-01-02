@@ -73,7 +73,7 @@ walked last, after the sides have shown that its count holds. **Nothing is neare
 | 20 cm | 2 (the least 1) | none | 0.9 cm; 1.5 | 0.36 m/s | the same |
 | 15 cm | 2 (the least 1) | none | 1.0 cm; 1.9 | 0.29 m/s | the same |
 
-**Not reached, and said so**: "5 rounds on end within 3 cm in 9 of 10" holds for 27 of 32 robots at 40 cm from a fresh start, and for about three rings of
+**Not reached, and said so**: "5 rounds on end within 3 cm in 9 of 10" holds for 27 of 32 robots at 40 cm from a fresh start (for 19 of 32 other robots: 46 of 64), and for about three rings of
 four in the long run. The ring does not roll at the 0.5 or 0.6 m/s it is told: the law slows an arc to what its lean and the reaction wheels allow, 0.38 m/s
 at 40 cm; told 0.6 it flies as told 0.5. **What it looks like**: about two rounds to the left, through the middle in an S, most of a round to the right, through the
 middle again: 8 or 9 changes of direction in two minutes at 40 cm. A round to the right costs the reaction wheels about twice a round to the left (simulated:

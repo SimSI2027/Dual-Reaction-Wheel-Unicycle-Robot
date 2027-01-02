@@ -869,7 +869,7 @@ anything on the robot: 30 of 32 simulated robots are then outside by up to 24 cm
 **4. The ring.** Rounds on one circle: each tick the wheel's place is held against the circle and the course steered along it (the textbook's pursuit of a
 path). A round to the left and one to the right cost the reaction wheels differently (flown on flight 13: about a third more to the right), so no fixed
 figure stays in balance: the ring watches its purse of A + B, learns what a round costs each way, and changes direction through its middle, by an S of two
-half circles, when the next half round would overdraw it. Simulated at 40 cm from a fresh start: 5 rounds on end within 3 cm in 27 of 32 robots, a round
+half circles, when the next half round would overdraw it. Simulated at 40 cm from a fresh start: 5 rounds on end within 3 cm in 27 of 32 robots (in 19 of 32 others, which the numbers were not chosen on), a round
 within 1.5 cm, at 0.38 m/s (told 0.5: the law slows an arc to what its lean and its wheels allow). Below 30 cm there is no room for the S; such a ring is
 begun with the wheels wound the other way by half a turn on the spot, and flies 3, 2 and 2 rounds at 25, 20 and 15 cm before it leaves by itself, upright.
 
