@@ -125,7 +125,7 @@ These are kits sold under several names, and yours may run different firmware: *
 ## Where it stands
 
 **On the robot is 3.8.0 since [flight 13](docs/firmware/history/FLIGHT-13-LOG.md) (1 January 2027)**: 34 minutes on its wheel, no fall in ordinary driving, eight tight circles of eight. Two starts fell, and two catches broke in the tests that look for its limit.
-**Built and not flown: 3.9.0**, for [flight 14](docs/firmware/FLIGHT-14.md): it stays where it stands calmly, and flies a figure of eight on and on ([how](docs/firmware/history/F30-LOG.md); simulated so far). **Open questions**: a fence that speaks only when an edge is near, and a sense of "forward" that does not drift ([what could help](docs/research/RETURN-TO-START.md)).
+**Built and not flown: 3.9.1**, for [flight 14](docs/firmware/FLIGHT-14.md): it walks the edge of its own safe zone before it flies, asks "Am I home and straight?" between blocks, and flies rounds on a ring, changing direction through the middle ([how](docs/firmware/history/F32-LOG.md); simulated so far). It is built on 3.9.0, which stays where it stands calmly ([F30](docs/firmware/history/F30-LOG.md)). **Open questions**: a fence that speaks only when an edge is near, and a sense of "forward" that does not drift ([what could help](docs/research/RETURN-TO-START.md)).
 
 [State of the project](docs/development/LEDGER.md) · [Roadmap](docs/development/roadmap.md) · [Changelog](CHANGELOG.md)
 

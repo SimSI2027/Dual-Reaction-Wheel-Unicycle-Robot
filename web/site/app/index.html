@@ -67,7 +67,7 @@
   <a href="#settings" data-page="settings" class="last"><svg><use href="#i-settings"/></svg><span>Settings</span></a>
 </nav>
 
-<p class="truth" id="truth"><strong>Real:</strong> <span id="truth-real">the open firmware <span data-running>3.3.0</span>, its own code, deciding every motor command.</span> <strong>Simulated:</strong> <span id="truth-sim">the robot's body (a model fitted to the real one's flights), the room and the hands. <span data-fw>3.9.0</span> has not flown on the real robot yet: it is built for flight 13.</span></p>
+<p class="truth" id="truth"><strong>Real:</strong> <span id="truth-real">the open firmware <span data-running>3.3.0</span>, its own code, deciding every motor command.</span> <strong>Simulated:</strong> <span id="truth-sim">the robot's body (a model fitted to the real one's flights), the room and the hands. <span data-fw>3.9.1</span> has not flown on the real robot yet: it is built for flight 14.</span></p>
 
 <main id="main" tabindex="-1">
 
@@ -338,13 +338,13 @@
     <p class="caption" id="fw-note" role="status"></p>
   </div>
   <div class="card">
-    <p class="subtitle">Open firmware <span data-fw>3.9.0</span> <span class="pill neutral">Built for flight 14; on the real robot: 3.8.0</span></p>
+    <p class="subtitle">Open firmware <span data-fw>3.9.1</span> <span class="pill neutral">Built for flight 14; on the real robot: 3.8.0</span></p>
     <p>Its C files, unchanged, compiled to WebAssembly: the same code that is built for the robot's STM32F103. It takes a step every 5 ms, reads the model's sensors and encoders, and gets the same frames the app sends over Bluetooth.</p>
     <dl class="facts-list">
-      <dt>The chip's build</dt><dd>177,192 bytes</dd>
-      <dt>SHA-256</dt><dd class="mono wrap">c97ec0baeb42af3f91922434dfa1ab5eb379cc082ad0e79e9f9ff5b9a59b4be4</dd>
-      <dt>New in it</dt><dd>Built on 1 January 2027 and not flown yet, so all of this is simulated: it stays where it stands calmly instead of pushing itself back onto its mark, ends steep circles on their target, and flies a figure of eight on and on, a little more lean each lap. On this page it flies the old law: this page's robot is an older model and no judge of the new one. <a href="../algorithm/">The algorithm's page</a> has the new one. <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/ALGORITHM.md#9-in-the-firmware-320-to-360">What each version before it brought</a>.</dd>
-      <dt>On the real robot</dt><dd><span data-fw>3.9.0</span> is not on the robot yet: flight 14 writes it. On the robot is 3.8.0, since flight 13, 1 January 2027: 34 minutes on its wheel, no fall in ordinary driving, eight tight circles of eight, leaning up to 15.5°. Two starts fell, and two catches broke in the tests that look for its limit. Its fence, which stops it before an edge, spoke 31 times without need.</dd>
+      <dt>The chip's build</dt><dd>186,688 bytes</dd>
+      <dt>SHA-256</dt><dd class="mono wrap">ddc547eefbe5704dfdd9ac946dbd03cf49bf1de17f53e41c9af9e76005b214ed</dd>
+      <dt>New in it</dt><dd>Built on 2 January 2027 and not flown yet, so all of this is simulated: before it flies it walks the edge of its own safe zone, slowly; at home it asks "Am I home and straight?" and takes its owner's word for it; a knock it feels brings it home to ask; and it flies rounds on a ring, changing direction through the middle when its reaction wheels ask for it. From 3.9.0, on which it is built and which never flew alone: it stays where it stands calmly instead of pushing itself back onto its mark. On this page it flies the old law: this page's robot is an older model and no judge of the new one. <a href="../algorithm/">The algorithm's page</a> has the new one. <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/ALGORITHM.md#9-in-the-firmware-320-to-360">What each version before it brought</a>.</dd>
+      <dt>On the real robot</dt><dd><span data-fw>3.9.1</span> is not on the robot yet: flight 14 writes it. On the robot is 3.8.0, since flight 13, 1 January 2027: 34 minutes on its wheel, no fall in ordinary driving, eight tight circles of eight, leaning up to 15.5°. Two starts fell, and two catches broke in the tests that look for its limit. Its fence, which stops it before an edge, spoke 31 times without need.</dd>
     </dl>
   </div>
   <div class="card">
