@@ -15,9 +15,27 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.9.1: the knock, the owner's word, the ring, and set 11 (F32)
+
+**Built, not flown** ([F32's log](history/F32-LOG.md), [flight 14's plan](FLIGHT-14.md), [CT-71 to CT-73](../firmware-spec/03-control.md)). Everything here is SIMULATED, in
+whole runs of forty minutes where it says so.
+
+- **Set 11** is the set after switch-on; `67 01 0A` is 3.9.0 tick for tick (`algorithm/live/same.py`). No stop differs from 3.9.0's.
+- **Two readings of the real chip** (`core/attitude.c`, note 38): the most the accelerometer felt in a run, and how long the thermometer's raw reading stood still.
+- **A knock, and a thermometer that stands** (`fence_step` in `core/control.c`, CT-71): three samples of four beyond 1.73 g in free flight put the fence's doubt to its far
+  end; the robot comes home by the fence's own rule, stays and says so (note 39). A still block with the motors off or the owner's word forgives it.
+- **A drive by distance is judged no further on than its own end and 10 cm** (`fence_over`): it ends by itself, and where is known.
+- **The true place from the owner's keys** (`control_truth`, CT-72): command `6A` again; home moves, the body stands as it stood; a whole fix takes the fence's doubt back to
+  the 4° of his hands; a fix that a bound cut does not, and says so (note 31, negative).
+- **The ring** (`ring_steers` and its helpers in `core/control_turn.c`, CT-73): three full circles the same way while a drive rolls. Each tick the wheel's place is held against
+  the circle and the course steered along it; the purse of A + B (with the faster wheel counted) says when to change direction through the middle, by an S of two half
+  circles of half the radius, begun only within 10 cm of the rim. Below 30 cm there is no room for the S: the ring goes one way and leaves where it faces along the line it
+  came on, its first round flown whole if half a round more fits. "Come home" waits for the place that faces home too, so that no ring is left facing a side. The app
+  begins a ring below 30 cm facing home, after half a turn on the spot against its way, which winds the reaction wheels for it.
+
 ## 3.9.0: silk, and set 10 (F30)
 
-**Built, not flown** ([F30's log](history/F30-LOG.md), [flight 14's plan](FLIGHT-14.md), [CT-67 to CT-70](../firmware-spec/03-control.md), [the algorithm's chapter](../ALGORITHM.md#390-the-doubt-by-its-cause-silk-circles-on-target-the-endless-eight-set-10-f30-not-flown)).
+**Built, not flown** ([F30's log](history/F30-LOG.md), [F30's plan for flight 14](history/FLIGHT-14-F30.md), [CT-67 to CT-70](../firmware-spec/03-control.md), [the algorithm's chapter](../ALGORITHM.md#390-the-doubt-by-its-cause-silk-circles-on-target-the-endless-eight-set-10-f30-not-flown)).
 Everything here is SIMULATED, in whole runs of twelve minutes where it says so.
 
 - **One slot of 220 KB** (bootloader 1.1): 85 KB are free, and what the tick runs through is built for speed again.

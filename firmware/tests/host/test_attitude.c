@@ -486,6 +486,44 @@ static void test_gaps(void)
 }
 
 /* core/fw_math.h against the PC's library. */
+/* CT-71 (3.9.1, set 11): a knock and a thermometer that stands. Felt in free flight, three samples of four beyond 1.7 g are a knock: the zero is lost
+   until the owner's fix or a rest; in the hands, under another set or for one sample it is none. A thermometer that gives the same reading 2,000 times
+   in a row is stuck: the zero is trusted less, and it is said. Note 38 carries the largest acceleration since the last one, in 0.01 g. */
+static void test_knock(void)
+{
+    const motion_t still = {0, 0, 0, 0, 0, 0, 0}, jolt = {0, 0, 0, 0, 0, 15.0, 0};
+    int16_t peak, stood;
+    fresh(&SIM);
+    for (int i = 0; i < 400; i++) { attitude_temperature((int16_t)(-3900 + i % 3)); rest(0, 0, DT); }
+    attitude_forward_eleven(true, true);
+    for (int i = 0; i < 200; i++) { attitude_temperature((int16_t)(-3900 + i % 3)); step(&still, true); }
+    CHECK_EQ(attitude_zero_lost(), 0); CHECK(!attitude_knocked());
+    attitude_felt(false, &peak, &stood); CHECK(peak >= 95 && peak <= 105); CHECK(stood <= 1);
+    step(&jolt, true); step(&still, true); step(&still, true); step(&still, true);       /* one sample: none */
+    CHECK_EQ(attitude_zero_lost(), 0);
+    attitude_felt(false, &peak, &stood); CHECK(peak >= 175 && peak <= 190);            /* 1 g up and 1.53 g forward: 1.83 g */
+    attitude_felt(false, &peak, &stood); CHECK(peak == 0);                                /* told once */
+    attitude_forward_eleven(true, false);                                                /* in the hands: none */
+    for (int i = 0; i < 4; i++) { step(&jolt, true); }
+    CHECK_EQ(attitude_zero_lost(), 0);
+    attitude_forward_eleven(true, true);
+    step(&jolt, true); step(&jolt, true); step(&still, true); step(&jolt, true);         /* three of four, in free flight */
+    CHECK_EQ(attitude_zero_lost(), 1); CHECK(attitude_knocked()); CHECK(attitude_zero_unsure() >= 999.0f);
+    attitude_forward_eleven(false, true);                                                /* another set has no such rule */
+    CHECK_EQ(attitude_zero_lost(), 0);
+    attitude_forward_eleven(true, true);
+    CHECK_EQ(attitude_zero_lost(), 1);
+    attitude_zero_forgiven();                                                            /* the owner's fix */
+    CHECK_EQ(attitude_zero_lost(), 0); CHECK(!attitude_knocked()); CHECK(attitude_zero_unsure() < 1.0f);
+    for (int i = 0; i < 1999; i++) { attitude_temperature(-3900); }                      /* the thermometer stands */
+    CHECK_EQ(attitude_zero_lost(), 0);
+    attitude_temperature(-3900); attitude_temperature(-3900);
+    CHECK_EQ(attitude_zero_lost(), 2); CHECK(attitude_zero_unsure() >= 0.25f);
+    attitude_felt(false, &peak, &stood); CHECK(stood >= 2000);
+    attitude_temperature(-3899);                                                         /* it moves again */
+    CHECK_EQ(attitude_zero_lost(), 0);
+}
+
 static void test_math(void)
 {
     double worst_angle = 0.0, worst_asin = 0.0;
@@ -525,5 +563,6 @@ int main(void)
     test_driving();
     test_samples();
     test_gaps();
+    test_knock();
     return t_done("attitude");
 }

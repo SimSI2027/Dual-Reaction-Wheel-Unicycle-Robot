@@ -801,7 +801,7 @@ run. 18 ways to leave the landing, 32 robots each on two floors, sets 8 and 9: n
 
 ### 3.9.0: the doubt by its cause, silk, circles on target, the endless eight (set 10, F30; not flown)
 
-Built in F30 ([log](firmware/history/F30-LOG.md), [flight 14's plan](firmware/FLIGHT-14.md); the rules: [CT-64 under set 10, CT-67 to CT-70](firmware-spec/03-control.md)). **Set 10 is
+Built in F30 ([log](firmware/history/F30-LOG.md), [F30's plan for flight 14](firmware/history/FLIGHT-14-F30.md); the rules: [CT-64 under set 10, CT-67 to CT-70](firmware-spec/03-control.md)). **Set 10 is
 the set after switch-on; set 9 is 3.8.0's tick for tick** (`python algorithm/live/same.py`). No stop differs. Everything below is **SIMULATED** with the
 firmware's own C code; "whole runs" are twelve minutes on end, one run after the other from lying cold, with a sensor that warms, a scale up to 0.3 % off
 and the robot set down up to 4° askew (`algorithm/live/whole.py`), because F29's blocks from a fresh start had missed what flight 13 then showed.
@@ -844,6 +844,34 @@ and the circles' own scatter are larger than what the tail can mend within the 6
 most); the fence still speaks without need in a twelve minute run (under one time a run). **And a price of silk**, measured on the linked program on an
 emulated chip (`firmware/tests/target/test_rules.py`): lifted, with a drive that can just not reach SF-5's speed, the motors go off after 0.9 to 3.6 s where
 set 9 needs 0.9 to 2.6 (a wheel that no longer drives back to its mark runs in vain less hard); with a whole drive after 0.1 to 2.5 s under either set.
+
+### 3.9.1: its own safe zone, the owner's word, a knock, the ring (set 11, F32; not flown)
+
+Built in F32 on 3.9.0, which never flew alone ([log](firmware/history/F32-LOG.md), [flight 14's plan](firmware/FLIGHT-14.md); the rules:
+[CT-71 to CT-73](firmware-spec/03-control.md)). **Set 11 is the set after switch-on; set 10 is 3.9.0's tick for tick** (`python algorithm/live/same.py`). No
+stop differs. Nothing in it changes how the robot balances: the law of chapters 4 to 8 is 3.9.0's. What is new is where it dares to go. All of it is
+**SIMULATED**, in whole days of forty minutes on end.
+
+**1. Only its owner knows where it is.** The heading is a sum of the gyro's rate, and nothing on the robot sees a wall: the fence's doubt of the heading
+can only grow (chapter 3.9.0, point 1). Under set 11 the owner's word takes it back: at home the app asks "Am I home and straight?", and his Enter tells
+the robot its true place and heading (command `6A`, three frames of zeros; at most 20 cm and 15° a fix). Home moves, the body stands as it stood, and the
+doubt is again the 4° of his hands. The same forty minutes with and without that word, 32 robots: the fence speaks 73 times or 1,914 times; a ring of 40 cm
+flies 5 rounds on end in 62 of 80 or in none.
+
+**2. The safe zone.** Before it flies, the robot walks the edge of the space the day needs (2.45 m ahead of the start, by the landing's width), slowly, by
+its own count, the far side last. Its owner watches: a key, the word "close" or a touch pull that side in by 10 cm, for good. Set down 8° askew it finds the
+cardboard beside it on the way out and is never nearer than 96 cm to the far side.
+
+**3. A knock.** Three samples of four beyond 1.73 g in free flight: the gyro's zero may have jumped, so the doubt goes to its far end, the robot comes home
+and asks. The threshold is a guess until flight 14 brings the first flown peak (two new readings say what the chip feels). A knock below it is not seen by
+anything on the robot: 30 of 32 simulated robots are then outside by up to 24 cm until his next word.
+
+**4. The ring.** Rounds on one circle: each tick the wheel's place is held against the circle and the course steered along it (the textbook's pursuit of a
+path). A round to the left and one to the right cost the reaction wheels differently (flown on flight 13: about a third more to the right), so no fixed
+figure stays in balance: the ring watches its purse of A + B, learns what a round costs each way, and changes direction through its middle, by an S of two
+half circles, when the next half round would overdraw it. Simulated at 40 cm from a fresh start: 5 rounds on end within 3 cm in 27 of 32 robots, a round
+within 1.5 cm, at 0.38 m/s (told 0.5: the law slows an arc to what its lean and its wheels allow). Below 30 cm there is no room for the S; such a ring is
+begun with the wheels wound the other way by half a turn on the spot, and flies 3, 2 and 2 rounds at 25, 20 and 15 cm before it leaves by itself, upright.
 
 ### The catch map
 

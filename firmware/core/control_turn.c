@@ -704,7 +704,7 @@ static struct {
     float held_turned, held_left; /* deg it had turned by then, and had still to go (left positive) */
     uint8_t moment;             /* for the black box, once */
     uint8_t note;
-    float note_a;
+    float note_a, note_b;       /* (note_b: 3.9.1, the ring's notes only) */
     uint8_t arc_cm;             /* 3.1.0, command 67 02 RR: cm an arc's circle is to have; 0: as the turning law has it (60, 30, 15) */
     bool arc_whole;             /* ... the last arc of this radius went round as far as it was asked, half a turn or more */
     bool arc_cut;               /* this arc was ended early: its wheels were spent */
@@ -826,7 +826,7 @@ void turn_box(control_box_t *box)
     box->to_go_deg = (int16_t)fw_round(clampf(t.to_go, 127.0f));
     box->steering_x100 = (int16_t)fw_round(100.0f * (variant_drive() != 0u ? t.pull : t.rolling_turns));
     if (t.moment != 0u) { box->moment = t.moment; box->moment_sub = t.moment != BB_KIND_ARC ? variant_turn() : t.arc < 0.0f ? 1u : 0u; }
-    if (t.note != 0u) { box->note = t.note; box->note_a = (int16_t)fw_round(clampf(t.note_a, 32000.0f)); }
+    if (t.note != 0u) { box->note = t.note; box->note_a = (int16_t)fw_round(clampf(t.note_a, 32000.0f)); if (t.note == NOTE_RING || t.note == NOTE_RING_ROUND) { box->note_b = (int16_t)fw_round(clampf(t.note_b, 32000.0f)); } }
     t.moment = t.note = 0;
 }
 
@@ -969,7 +969,8 @@ static struct {
     float wheel, leant;         /* in this lap: the fastest reaction wheel, the sum of the lean */
     uint16_t ticks, waited;
 } eight;
-bool turn_eight(void) { return eight.on; }
+static bool ring_on(void);
+bool turn_eight(void) { return eight.on || ring_on(); } /* (3.9.1, set 11: the ring counts as the eight does: a figure with no end of its own) */
 uint8_t turn_eight_laps(void) { return eight.on ? eight.laps : 0u; }
 /* deg the circle under way is told to lean; 0: as its radius asks. `most`: what the run allows. */
 float turn_eight_lean(float most)
@@ -988,16 +989,19 @@ float turn_eight_speed(void)
 }
 static void eight_ends(void) { eight.on = eight.endless = false; }
 static void eight_forget(void) { memset(&eight, 0, sizeof eight); }
+static bool ring_disc(float *x, float *y, float *reach);
 /* The eight's place, for the fence (control.c): its crossing, counts from home, and how far from it the figure reaches. False: no eight. */
 bool turn_eight_disc(float *x, float *y, float *reach)
 {
+    if (ring_disc(x, y, reach)) { return true; } /* 3.9.1, set 11: the ring: its centre, its radius and what it may be off it */
     if (!eight.on && !eight.stops) { return false; }
     *x = eight.at[0]; *y = eight.at[1];
     *reach = 2.1f * turn_arc_radius() + EIGHT_TAIL + fabsf(eight.tail) + 450.0f;
     return true;
 }
 /* true once: the endless eight has ended by itself, and the drive it was part of ends with it (control.c) */
-bool turn_eight_over(void) { const bool over = eight.over; eight.over = false; return over; }
+static bool ring_over(void);
+bool turn_eight_over(void) { const bool over = eight.over || ring_over(); eight.over = false; return over; }
 void turn_eight_seen(float out[6]) { out[0] = eight.tail; out[1] = eight.middle; out[2] = eight.lean; out[3] = (float)eight.laps; out[4] = (float)eight.crossings; out[5] = eight.no ? 1.0f : 0.0f; } /* (for the tests) */
 /* The figure begins: its crossing is where the wheel is. */
 static void eight_begins(const view_t *v, float way)
@@ -1075,7 +1079,310 @@ static float eight_steers(const view_t *v, float way, float round)
     }
     return round;
 }
-void turn_owes_none(void) { t.owed = 0.0f; t.owes = false; t.carried = 0.0f; t.queued = 0u; eight_ends(); }
+/* 3.9.1, set 11 (CT-73): THE RING. The owner, F32: "one path without a stop: rounds on a large circle, then a change of direction through its middle (an S of two
+   half circles), rounds the other way, and so on. ... The purse decides how many rounds each way ... It learns the real price round by round and keeps the circle
+   round and in its place."
+   No new frame tells it. Full circles asked the same way add up to one arc, as ever; under set 11 the THIRD of them, asked while a drive by distance rolls, means:
+   the ring, on and on, beginning that way round. "Come home", a direction, command 11, a stop, the drive's end and the fence end it as they end any arc, and so
+   does an arc that its wheels cut short.
+   ITS PLACE. Where the third circle is asked the wheel rolls straight on for RING_LEAD, so that it has its speed and the app knows where the figure lies: the
+   circle touches the drive's line there, its centre one radius to the side it turns to. The centre stays where it is, in the counts of the way home.
+   ROUND. Every tick the wheel's place is held against the circle under way: the course is to point along the circle, and inwards by RING_IN for each count
+   the wheel is outside it (outwards inside it); what the course is off that, it turns at RING_TURNS a second, RING_STEER at most, beside the rate the circle
+   itself asks for at the speed the wheel has. So what a lean that comes late, a tyre that scrubs or a push costs in way is steered back, and the figure does
+   not walk (the eight of 3.9.0 homed on one point a lap; rounds by the queue alone walked 24 cm a lap).
+   THE PURSE. Going round one way takes A + B one way, the other way gives back (flown, flight 13, at 0.4 m/s: 0.20 units a degree to the left, 0.28 to the
+   right; simulated, 45 cm at 0.4 m/s: 0.22 and 0.47, where a whole round to the right is more than the purse holds). So the purse decides in every tick,
+   not round by round: the robot keeps what a degree costs each way (read over the stretch it has gone round that way, from 90 deg on; half of the new reading
+   at the stretch's end; RING_PRICE until a way has one), and changes direction as soon as A + B, on the side this way takes it to, is within what the S
+   takes of RING_ROOM. What the S takes is learnt too: its first half goes the same way round, twice as fast, and the body's own turning is held in the
+   wheels meanwhile (simulated: 56 units from a stretch to the left, more than 110 from one to the right); the most A + B went beyond where the S began is
+   kept for each way (the larger of the new reading and the mean with the old one), and RING_S_COSTS times the price of its 180 deg and RING_S_HOLDS until
+   then. After RING_EACH rounds one way it changes too. A whole round is told (note 40).
+   THE S. From where that is decided, anywhere on the ring: half a circle of half the radius, the same way round, to the centre; there half a circle of half
+   the radius the other way round, out to the ring on the far side; then round the other way. The second half is begun RING_S_LEADS s early, since the lean
+   takes its time to come over.
+   ITS SPEED. RING_SPEED, or what the dial DIAL_SPRINT tells (to 50 counts a tick: 0.66 m/s), but no faster than a lean of RING_LEAN and a rate of RING_RATE
+   allow on the circle under way; in the round before an S and in the S, on half the radius. It changes by what an arc's speed may (the dial DIAL_ARC_UP).
+   When it ends by itself (RING_ROUNDS are flown, its wheels cut it short) the drive it is part of ends there too, as the eight's does. */
+#define RING_LEAD       4510.0f   /* counts (30 cm) */
+#define RING_SPEED      38.0f     /* counts a tick (0.5 m/s) */
+#define RING_LEAN       11.0f     /* deg */
+#ifndef RING_RATE
+#define RING_RATE       110.0f    /* deg/s: the S's half circles are flown no faster (simulated, rings of 35 cm: 25 of 32 robots flew 5 rounds on end within 3 cm, 17 with 160; of 30 cm 14 and 6) */
+#endif
+#ifndef RING_IN
+#define RING_IN         0.005f    /* deg the course points inwards for each count outside the circle: 7.5 deg for 10 cm */
+#endif
+#define RING_IN_MOST    35.0f     /* deg */
+#ifndef RING_TURNS
+#define RING_TURNS      1.0f      /* 1/s */
+#endif
+#define RING_STEER      70.0f     /* deg/s */
+#ifndef RING_ROOM
+#define RING_ROOM       135.0f    /* units of A + B: two wheels at 68 (the rules cut an arc at 84, and earlier where it leans: 220 less 11 for each degree) */
+#endif
+#define RING_PRICE      0.15f     /* units a degree */
+#define RING_PRICED     180.0f     /* deg of a stretch before its price is read */
+#define RING_S_COSTS    1.5f      /* times the price of 180 deg: what an S takes, until one was flown ... */
+#define RING_S_HOLDS    20.0f     /* ... and units more */
+#define RING_ROOM_TIGHT 155.0f    /* units of A + B: ... and a ring with no S goes round until two wheels are at 78 */
+#define RING_TIGHT_SPARE 5.0f     /* units of A + B: a ring with no S leaves where it faces along its line if half a round more came this near to where the law cuts its arc */
+#define RING_OUT_TURNS  0.45f     /* of the angle an arc that is cut still has: so much it does turn before the drive has braked (simulated: cut 55 deg before it faced along its line, it stood 30 deg short of that, 10 cm outside its circle) */
+#define RING_S_FROM     30u       /* cm: a ring of this radius or more changes its direction through its middle */
+#define RING_EACH       12u       /* rounds one way at most */
+#define RING_ROUNDS     250u
+#define RING_REACH      450.0f    /* counts (3 cm): so far off its circle the fence counts on it */
+#define RING_PRICE_MOST 0.6f      /* units of A + B a degree: a price is never taken as more */
+#ifndef RING_SPEED_CALMS
+#define RING_SPEED_CALMS 0.01f    /* a tick: half a second */
+#endif
+#ifndef RING_LEANS_IN
+#define RING_LEANS_IN   0.35f     /* s */
+#define RING_ON         1500.0f   /* counts (10 cm): a change of direction begins only within this of the circle's rim (with 6 cm the wheels of 9 of 32 rings of 30 cm were spent while they waited for it, for 2) */
+#endif
+#ifndef RING_S_LEADS
+#define RING_S_LEADS    0.6f      /* s: the S's second half is begun so early (simulated: begun 0.3 s early the wheel was 22 cm off that half, with 0.6 s 4) */
+#endif
+#ifndef RING_OUT_LEADS
+#define RING_OUT_LEADS  0.4f      /* s: ... and the ring after it so early (begun at the S's end it went 10 cm inside the ring: the lean of the half circle takes its time to halve) */
+#endif
+static struct {
+    bool leaves;                /* "come home" was asked: it leaves where it next faces along its line towards home */
+    bool on, over, stops, begun, last; /* over: it ended by itself, and the drive has not been told yet; stops: ... and it still brakes; begun: the first round goes; last: an S follows this round */
+    uint8_t part;               /* a ring with no S: which half of its round it is in, counted from where it faces along the line it came on */
+    uint8_t phase, each, rounds, tells; /* phase: 0 rounds, 1 the S's first half, 2 its second; each: rounds this way; tells: the second note of a round is owed */
+    bool priced[2];
+    float stretch, stretch_purse; /* deg gone round this way since the S, and A + B where that began */
+    float s_takes[2], s_from, s_most; bool s_known[2]; uint8_t s_kind; /* what the S after a stretch to the left and to the right takes; in the S under way: A + B where it began and the most beyond it, counted that stretch's way */
+    float way;                  /* of the rounds: +1 to the left */
+    float at[2], from[2], dir[2]; /* the centre; where it was asked and the drive's line there (counts and a unit vector, as the place counts) */
+    float out[2];               /* the unit vector from the centre to where the S began */
+    float angle, around;        /* deg: where the wheel was round the circle under way a tick ago; how far it has gone round in this round */
+    float purse, price[2];      /* A + B at the round's beginning; units a degree going round to the left and to the right takes (signed) */
+    float faces;                /* deg: the line it came on, as the place counts its angles */
+    uint8_t home;               /* the part of a round in which it faces home along that line: 1 (its half) if it came on away from home, 0 (a round's end) if it came towards it */
+    float apart;                /* a ring with no S: |A - B| where it last faced along its line */
+    float off, leant;           /* in this round: counts the wheel was off the circle at most, the sum of the lean */
+    uint16_t ticks;
+    float speed;                /* counts a tick: the drive wheel's speed, smoothed */
+    float s_at;                 /* A + B as the S began */
+    float told_a, told_b, now;  /* (now: counts off the circle under way, for the tests) */
+} ring;
+bool turn_ring(void) { return ring.on; }
+bool turn_ring_stops(void) { return ring.stops && !ring.on; }
+void turn_ring_leaves(void) { if (ring.on) { ring.leaves = true; } }
+static float ring_wrapped(float deg) { return deg - 360.0f * (float)fw_round(deg * (1.0f / 360.0f)); }
+static void ring_ends(void) { ring.on = false; }
+static float ring_per_count(void) { return (ring.phase != 0u ? 2.0f : 1.0f) * (t.arc_cm != 0u ? ARC_CM_PER_COUNT / (float)t.arc_cm : ARC_PER_COUNT[variant_turn()]); }
+/* counts a tick the ring is to roll at; 0: no ring */
+float turn_ring_speed(void)
+{
+    if (!ring.on) { return 0.0f; }
+    /* (its square root once for a radius, not in every tick: the ring's tick took 3.10 ms of 3.1, measured on the emulated chip) */
+    static float kept_for, kept;
+    const float per_count = ring_per_count() * (ring.phase == 0u && ring.last ? 2.0f : 1.0f), told = 0.0174533f * RING_LEAN;
+    if (per_count != kept_for) { kept_for = per_count; kept = fminf(sqrtf(told * (1.0f + 0.3333f * told * told) / (ARC_LEAN * per_count * 200.0f)), RING_RATE / (per_count * 200.0f)); }
+    return fminf(fminf(50.0f, dialled(DIAL_SPRINT, RING_SPEED)), kept);
+}
+void turn_ring_seen(float out[8]) { out[0] = ring.now; out[1] = ring.stretch; out[2] = (float)ring.phase; out[3] = ring.way; out[4] = (float)ring.rounds; out[5] = ring.price[0]; out[6] = ring.price[1]; out[7] = ring.on ? 1.0f : 0.0f; } /* (for the tests) */
+/* The third full circle the same way was asked: the ring begins, that way round. */
+static void ring_asked(float way)
+{
+    memset(&ring, 0, sizeof ring);
+    ring.on = true;
+    ring.way = way;
+    ring.from[0] = 1.0e9f; /* (its place is taken in the next tick: a command has no view) */
+    t.half_at = 0.0f; t.straight = 0.0f; t.straight_due = -1.0f;
+}
+/* Where the wheel is about a centre: how far, counts, and at which angle, deg. The ring's rounds and its steering ask this of the same centre in the same tick:
+   it is computed once (an arctangent and a square root less in every tick of a ring; the same numbers, bit for bit). */
+static struct { float px, py, cx, cy, far, deg; bool have; } ring_polar_kept;
+static void ring_polar(const view_t *v, const float centre[2], float *far, float *deg)
+{
+    if (!ring_polar_kept.have || ring_polar_kept.px != v->place_x || ring_polar_kept.py != v->place_y || ring_polar_kept.cx != centre[0] || ring_polar_kept.cy != centre[1]) {
+        const float dx = v->place_x - centre[0], dy = v->place_y - centre[1];
+        ring_polar_kept.px = v->place_x; ring_polar_kept.py = v->place_y; ring_polar_kept.cx = centre[0]; ring_polar_kept.cy = centre[1];
+        ring_polar_kept.far = sqrtf(dx * dx + dy * dy);
+        ring_polar_kept.deg = 57.29578f * fw_atan2(dy, dx);
+        ring_polar_kept.have = true;
+    }
+    *far = ring_polar_kept.far; *deg = ring_polar_kept.deg;
+}
+static float ring_round_at(const view_t *v, const float centre[2]) { float far, deg; ring_polar(v, centre, &far, &deg); return deg; }
+/* Every tick of its arc, before the arc's own rule: where the figure is, and what comes next. */
+static void ring_turns(const view_t *v)
+{
+    if (t.arc_cut) { ring_ends(); ring.over = ring.stops = true; t.owed = 0.0f; t.owes = false; return; } /* its wheels cut it short: the figure ends, and the drive with it; a figure with no end owes nothing */
+    const float radius = turn_arc_radius();
+    if (ring.from[0] > 1.0e8f) {
+        float sine, cosine;
+        fw_sincos(t.course - v->place_faces, &sine, &cosine);
+        ring.from[0] = v->place_x; ring.from[1] = v->place_y; ring.dir[0] = cosine; ring.dir[1] = sine;
+        ring.faces = t.course - v->place_faces;
+        ring.home = cosine * v->place_x + sine * v->place_y > 0.0f ? 1u : 0u;
+        ring.at[0] = ring.from[0] + RING_LEAD * cosine - ring.way * radius * sine;
+        ring.at[1] = ring.from[1] + RING_LEAD * sine + ring.way * radius * cosine;
+    }
+    if (ring.tells != 0u && t.note == 0u) { ring.tells = 0u; t.note = NOTE_RING_ROUND; t.note_a = ring.told_a; t.note_b = ring.told_b; }
+    if (!ring.begun) {
+        /* (it begins to lean RING_LEANS_IN s before the circle touches its line: the lean takes that long to come) */
+        /* (by the wheel's speed as it is, not only as it is smoothed: a drive that still sped up came 5 cm late to its circle at 0.47 m/s, turned in hard and
+           spiralled to the centre; whole runs, simulated) */
+        if ((v->place_x - ring.from[0]) * ring.dir[0] + (v->place_y - ring.from[1]) * ring.dir[1] < RING_LEAD - RING_LEANS_IN * 200.0f * fmaxf(fabsf(v->drive_calm), fabsf(v->drive))) { t.arc = ring.way * 3600.0f; return; }
+        ring.begun = true;
+        ring.part = 1u; /* (where it begins it faces along its line: a ring with no S whose purse has no half round ends here) */
+        ring.apart = fabsf(v->opposed);
+        ring.angle = ring_round_at(v, ring.at);
+        ring.purse = ring.stretch_purse = v->common + t.arc_rate / KZ;
+    }
+    const float rest = v->common + t.arc_rate / KZ; /* the purse at rest: A + B as it would be if the body stood (what it turns at is held in the wheels: its rate / KZ) */
+    const float turns = ring.phase == 2u ? -ring.way : ring.way;
+    float centre[2] = {ring.at[0], ring.at[1]};
+    if (ring.phase != 0u) { const float to = ring.phase == 1u ? 0.5f : -0.5f; centre[0] += to * radius * ring.out[0]; centre[1] += to * radius * ring.out[1]; }
+    const float angle = ring_round_at(v, centre);
+    if (ring.phase == 0u) {
+        float far, at_deg;
+        ring_polar(v, ring.at, &far, &at_deg);
+        const float dx = v->place_x - ring.at[0], dy = v->place_y - ring.at[1], off = fabsf(far - radius);
+        const float gone = turns * ring_wrapped(angle - ring.angle);
+        const uint8_t kind = ring.way > 0.0f ? 0u : 1u;
+        ring.around += gone;
+        ring.stretch += gone;
+        ring.angle = angle;
+        if (off > ring.off) { ring.off = off; }
+        ring.leant += fabsf(v->lean);
+        if (ring.ticks < 60000u) { ring.ticks++; }
+        if (ring.around >= 360.0f) { /* a round is over: told */
+            const float took = rest - ring.purse;
+            ring.purse = rest;
+            ring.around -= 360.0f;
+            if (ring.rounds < 250u) { ring.rounds++; }
+            ring.each++;
+            t.note = NOTE_RING; t.note_a = ring.way * (float)ring.rounds; t.note_b = 10.0f * took;
+            ring.tells = 1u; ring.told_a = 0.06652f * ring.off; ring.told_b = 10.0f * ring.leant / (float)ring.ticks;
+            ring.off = ring.leant = 0.0f; ring.ticks = 0u;
+            if (ring.rounds >= RING_ROUNDS) { /* its rounds are flown: it ends here, as an arc that was cut */
+                t.arc = ring.way * (fabsf(t.arc_rate) * ARC_OUT + 1.0f); t.arc_cut = true;
+                ring_ends(); ring.over = ring.stops = true;
+                return;
+            }
+        }
+        /* the purse: what a degree this way costs, and whether the S's first half still fits */
+        const float costs = clampf(ring.stretch >= RING_PRICED ? (rest - ring.stretch_purse) / ring.stretch : ring.priced[kind] ? ring.price[kind] : -ring.way * RING_PRICE, RING_PRICE_MOST);
+        /* A + B, counted the way this stretch's turning takes it; and (3.9.1, whole runs) what A - B has of the faster wheel beyond what RING_ROOM leaves it.
+           The law cuts an arc when the faster wheel is at ARC_WHEEL less ARC_SPENT, and that wheel is half of A + B and half of A - B: holding its lean in the
+           circle wound A - B to 100 and more in some simulated robots, the law cut the ring at 50 to 90 units of A + B, in the middle of a round, ten times in a
+           run of 40 minutes, and the robot braked straight on from where it faced. The ring's own purse counts both, and changes its direction or leaves first. */
+        const float held = fmaxf(0.0f, fabsf(v->opposed) - (2.0f * (ARC_WHEEL - ARC_SPENT) - RING_ROOM));
+        const float side = -ring.way * v->common + held;
+        /* What the S takes beyond that: its first half turns on the same way at half the radius, so the body turns faster, and that is held in the wheels; and what
+           half a circle costs on the rubber, and a rest. Once an S was flown from this way, what that one took. */
+        const float faster = fmaxf(0.0f, fminf(RING_RATE, 2.0f * fabsf(t.arc_rate)) - fabsf(t.arc_rate)) / KZ;
+        /* (A ring tighter than RING_S_FROM has no S: half circles of 12 cm and less are tighter than the body follows at the slowest an arc rolls, 0.29 m/s.
+           Simulated, rings of 25 cm: the wheel came out of the S up to 14 cm off, and the wheels of 13 of 32 robots were spent. Such a ring goes round one way
+           until its purse is spent, and ends there by itself, upright; the app asks for the next one the other way.) */
+        const bool tight = t.arc_cm != 0u && t.arc_cm < RING_S_FROM;
+        /* Where it faces along the line it came on: ahead at a round's end, back (towards home) at its half. By where the wheel is round the centre, not by the
+           round it counts: after a change of direction its rounds begin elsewhere on the circle. The turn out of the arc is begun so much earlier as it takes. */
+        const float out = fabsf(t.arc_rate) * ARC_OUT + 1.0f;
+        float gone_round = ring_wrapped(turns * (angle - ring.faces) + 90.0f); /* deg gone since it last faced ahead */
+        if (gone_round < 0.0f) { gone_round += 360.0f; }
+        const uint8_t part = (uint8_t)((gone_round + RING_OUT_TURNS * out) * (1.0f / 180.0f)) & 1u;
+        const bool faces = part != ring.part;
+        ring.part = part;
+        if (ring.leaves && faces && part == ring.home) {
+            /* 3.9.1, whole runs: "come home" asked while it goes round ended the ring where it was, and the robot braked straight on as it faced, 40 to 70 cm,
+               from a rim that is 20 cm from the landing's side. Asked to come home, the ring goes on to where it faces home, leaves there, and the way home
+               begins once it stands (control.c). */
+            t.arc = ring.way * out; t.arc_cut = true;
+            t.owed = 0.0f; t.owes = false; t.queued = 0u; /* (a figure with no end owes nothing, and nothing waits behind it) */
+            ring_ends(); ring.over = ring.stops = true;
+            return;
+        }
+        const float takes = tight ? RING_ROOM - RING_ROOM_TIGHT : fminf(RING_ROOM, ring.s_known[kind] ? ring.s_takes[kind] : faster + RING_S_COSTS * 180.0f * fabsf(costs) + RING_S_HOLDS);
+        if (tight) {
+            /* 3.9.1, whole runs (simulated, 32 robots, 40 minutes each): a ring with no S was ended by the law that cuts an arc whose wheels are spent (where it leans
+               11 deg, at 99 units of A + B: long before RING_ROOM_TIGHT), wherever it was in its round; it then brakes straight on as it faces, 40 to 70 cm, and where it
+               faced a side it stood up to 16 cm beyond it, at the cardboard (5 of 32 robots). It leaves by itself, and only where it faces along the line it came
+               on, ahead at a round's end and back at its half, which is where the landing is long: facing home (where the fence's doubt of the sides is
+               small) if a whole round more would take its purse to the law's cut, facing away from home if half a round would. (Left facing away whenever
+               half a round no longer fitted, 13 of 16 rings of 25 cm stood 40 to 70 cm further ahead, and the fence, which doubts the sides more out there,
+               fetched them home.) Its first round is flown whole if half a round more fits: half a round is no circle. Which of the two faces home is by
+               how it came on (ring.home): the app begins such a ring facing home, after half a turn on the spot against its way, which winds the wheels
+               for it (simulated: 3, 2 and 2 rounds in the middle at 25, 20 and 15 cm, for 1). The turn out of the arc is begun so much earlier as it takes. */
+            /* (the law's cut: the faster wheel, counted in `side`; and what must still stand the lean up. What A - B grew by since it last faced along its line it
+               is taken to grow by again.) */
+            const float grows = fmaxf(0.0f, fabsf(v->opposed) - ring.apart) * (part != 0u ? 2.0f : 1.0f);
+            const float most = fminf(RING_ROOM_TIGHT, 2.0f * ANS_ARC_FULL - LEAN_ARC_STANDS * (fabsf(v->lean) + 1.0f)) - (faces ? grows : 0.0f);
+            const float mine = -ring.way * v->common + fmaxf(0.0f, fabsf(v->opposed) - (2.0f * (ARC_WHEEL - ARC_SPENT) - RING_ROOM_TIGHT)); /* (as `side`, for its own room) */
+            if (faces) { ring.apart = fabsf(v->opposed); }
+            const bool first = ring.rounds == 0u && ring.around < 270.0f; /* (its first round is flown whole if it can be: half a round is no circle) */
+            if ((faces && (mine + (part == ring.home && !first ? 360.0f : 180.0f) * fabsf(costs) + RING_TIGHT_SPARE > most || (part == 0u && ring.around > 180.0f && ring.each + 1u >= RING_EACH))) || mine > RING_ROOM_TIGHT) {
+                if (part == 0u && ring.around > 270.0f && faces) { /* (the round that ends as it turns out is a round flown) */
+                    if (ring.rounds < 250u) { ring.rounds++; }
+                    t.note = NOTE_RING; t.note_a = ring.way * (float)ring.rounds; t.note_b = 10.0f * (rest - ring.purse);
+                }
+                t.arc = ring.way * out; t.arc_cut = true;
+                t.owed = 0.0f; t.owes = false; t.queued = 0u;
+                ring_ends(); ring.over = ring.stops = true;
+                return;
+            }
+        }
+        /* (3.9.1, whole runs: only from the rim. The S is two half circles from the rim through the centre; begun 20 cm inside the circle, after a bad entry, it
+           came out 30 cm beside the ring, at the cardboard: 3 rings of about 330, simulated.) */
+        if ((ring.each >= RING_EACH || side + takes > RING_ROOM) && off < RING_ON) { /* the S: half a circle of half the radius to the centre */
+            ring.s_kind = kind; ring.s_from = -ring.way; ring.s_most = 0.0f; ring.s_at = v->common;
+            if (ring.stretch >= RING_PRICED) { ring.price[kind] = ring.priced[kind] ? 0.5f * (ring.price[kind] + costs) : costs; ring.priced[kind] = true; }
+            ring.out[0] = dx / far; ring.out[1] = dy / far;
+            ring.phase = 1u;
+        }
+        ring.last = !tight && (ring.each + 1u >= RING_EACH || side + (360.0f - ring.around) * fabsf(costs) + takes > RING_ROOM); /* an S comes within this round: it is flown as slowly as the S */
+    } else {
+        /* deg still to go to this half's end, which lies on the far side of its centre from where it began (the first half), and on the far side of the ring's (the second) */
+        float left = turns * ring_wrapped(57.29578f * fw_atan2(-ring.out[1], -ring.out[0]) - angle);
+        if (left < -90.0f) { left += 360.0f; }
+        { const float beyond = ring.s_from * (v->common - ring.s_at); if (beyond > ring.s_most) { ring.s_most = beyond; } } /* (s_from: the sign of the way the stretch took A + B) */
+        if (ring.phase == 1u && left < fabsf(t.arc_rate) * RING_S_LEADS) { ring.phase = 2u; }
+        else if (ring.phase == 2u && left < fmaxf(2.0f, fabsf(t.arc_rate) * RING_OUT_LEADS)) { /* out on the ring again: rounds the other way */
+            ring.s_takes[ring.s_kind] = ring.s_known[ring.s_kind] ? fmaxf(ring.s_most, 0.5f * (ring.s_takes[ring.s_kind] + ring.s_most)) : ring.s_most;
+            ring.s_known[ring.s_kind] = true;
+            ring.phase = 0u;
+            ring.way = -ring.way;
+            ring.each = 0u;
+            ring.around = ring.stretch = 0.0f;
+            ring.angle = ring_round_at(v, ring.at);
+            ring.purse = ring.stretch_purse = rest;
+            ring.off = ring.leant = 0.0f; ring.ticks = 0u;
+        }
+    }
+    t.arc = (ring.phase == 2u ? -ring.way : ring.way) * 3600.0f; /* (it has no end of its own: the arc's rule never stands it up) */
+}
+/* The rate it goes round at, deg/s the way of its arc: the circle's own at this speed (`round`), and what brings the wheel back onto the circle. */
+static float ring_steers(const view_t *v, float way, float round)
+{
+    if (!ring.begun) { return 0.0f; }
+    const float radius = turn_arc_radius() * (ring.phase != 0u ? 0.5f : 1.0f);
+    float centre[2] = {ring.at[0], ring.at[1]};
+    if (ring.phase != 0u) { const float to = ring.phase == 1u ? 0.5f : -0.5f; centre[0] += 2.0f * to * radius * ring.out[0]; centre[1] += 2.0f * to * radius * ring.out[1]; }
+    float far, deg;
+    ring_polar(v, centre, &far, &deg);
+    const float off = far - radius;
+    ring.now = off;
+    const float along = deg + way * (90.0f + clampf(RING_IN * off, RING_IN_MOST));
+    return fmaxf(0.0f, round + way * clampf(RING_TURNS * ring_wrapped(along - (t.course - v->place_faces)), RING_STEER));
+}
+static bool ring_on(void) { return ring.on; }
+static bool ring_over(void) { const bool over = ring.over; ring.over = false; return over; }
+/* The ring's place, for the fence (control.c): its centre, counts from home, and how far from it the figure reaches. False: no ring. */
+static bool ring_disc(float *x, float *y, float *reach)
+{
+    if ((!ring.on && !ring.stops) || ring.from[0] > 1.0e8f) { return false; }
+    *x = ring.at[0]; *y = ring.at[1];
+    *reach = turn_arc_radius() + RING_REACH;
+    return true;
+}
+void turn_owes_none(void) { t.owed = 0.0f; t.owes = false; t.carried = 0.0f; t.queued = 0u; eight_ends(); ring_ends(); }
 
 void turn_drop(void)
 {
@@ -1096,6 +1403,12 @@ bool control_turn_by(int16_t tenths)
     if (set_ten() && t.arc != 0.0f && !t.by_angle && !t.by_key && (tenths == 3600 || tenths == -3600)
         && (eight.endless || (t.queued == 1u && t.queue[0] == -tenths && t.arc * (float)tenths > 0.0f && fabsf(fabsf(t.arc_asked) - 360.0f) < 1.0f))) {
         if (!eight.endless) { eight_forget(); eight.endless = true; eight.lean = EIGHT_LEAN_LEAST; eight.most = EIGHT_LEAN_MOST; }
+        return true;
+    }
+    /* 3.9.1, set 11 (CT-73): a third full circle the same way, asked while the arc of the first two is under way: the ring. (Any more of them change nothing.) */
+    if (set_eleven() && t.arc != 0.0f && !t.by_angle && !t.by_key && t.queued == 0u && (tenths == 3600 || tenths == -3600) && t.arc * (float)tenths > 0.0f
+        && (ring_on() || fabsf(fabsf(t.arc_asked) - 720.0f) < 1.0f)) {
+        if (!ring_on()) { ring_asked(tenths > 0 ? 1.0f : -1.0f); }
         return true;
     }
     if (set_nine() && t.arc != 0.0f && !t.by_angle && !t.by_key && (t.queued != 0u || t.arc * (float)tenths < 0.0f)) {
@@ -1323,6 +1636,9 @@ static float bleed(const view_t *v)
 static void requests(const view_t *v)
 {
     if (eight.stops && (fabsf(v->drive_calm) < 2.0f || t.arc != 0.0f || t.by_angle)) { eight.stops = false; }
+    /* 3.9.1, the ring likewise: once it stands its disc is no figure any more. (As first built the disc of a ring that had ended stayed until the next ring, and the
+       fence held it against a doubt that had grown since: whole runs, simulated, "the fence" at home once a second, thirty times in a block.) */
+    if (ring.stops && !ring.on && ((fabsf(v->drive_calm) < 2.0f && t.arc == 0.0f) || (t.arc != 0.0f && !t.arc_cut) || t.by_angle)) { ring.stops = false; } /* (its own turn out of the circle is an arc that was cut: that is still the ring, stopping) */
     if (eight.on) { /* 3.9.0, set 10: what a lap of the endless eight is judged by */
         const float fastest = 0.5f * (fabsf(v->common) + fabsf(v->opposed));
         eight.wheel = fmaxf(eight.wheel, fastest);
@@ -1369,6 +1685,7 @@ static void requests(const view_t *v)
             while (t.queued != 0u) { t.owed += 0.1f * (float)t.queue[--t.queued]; }
         }
     }
+    if (ring.on && (t.arc == 0.0f || !v->arcs_may || (t.by_angle && !t.own) || t.by_key)) { t.arc = 0.0f; t.arc_goes = false; ring_ends(); } /* (3.9.1: the ring's arc is ended: by the way home, a direction, the drive's end. A figure with no end owes nothing) */
     if (t.ask && (!t.by_angle || t.own) && !t.by_key && variant_turn() != 0u && variant_drive() != 0u && (t.arc != 0.0f || v->arcs_may)) { /* 3.1.0: an arc */
         t.ask = false;
 #ifndef ARC_MADE_UP
@@ -2290,6 +2607,7 @@ float turn_step(const view_t *v)
                    the curve, and at the end the curve stands it up again; the reaction wheels begin it and damp it. (Steered by the circle's rate alone,
                    with the lean pushed in by A - B, a full circle took 112 of A - B to lean in, and at its end the body leant 6 deg with nothing to hold
                    it: 4 of 16 simulated robots fell there.) Below ARC_FROM the lean says too little of a rate: there the circle's own. */
+                if (ring.on) { ring_turns(v); } /* 3.9.1, set 11: the ring: where it is in its figure, and which way its arc goes now */
                 const float way = t.arc > 0.0f ? 1.0f : -1.0f, left = fabsf(t.arc);
                 const float room = fminf(1.0f, fmaxf(0.0f, (ARC_WHEEL - fastest) / ARC_EASES));
                 /* It goes round once it rolls fast: a slow wheel that leans rolls round too little by itself, the reaction wheels turn the rest against the
@@ -2302,7 +2620,11 @@ float turn_step(const view_t *v)
                 const bool flows = eight.on && t.queued != 0u;
                 float round = fminf(fast * fminf(ARC_RATE_MOST, per_count * 200.0f * fabsf(rolls)) * (v->common * way < 0.0f ? room : 1.0f),
                                          flows ? 1000.0f : ARC_RATE_LEAST + left / arc_out(v));
-                if (set_nine()) { round = round9(v, way, flows ? 1000.0f : left, rolls, fast, per_count, room, round); }
+                if (ring.on) { /* (by the wheel's speed smoothed: a body that rocks front to back must not steer its circle to and fro) */
+                    ring.speed = ring.begun ? ring.speed + RING_SPEED_CALMS * (fabsf(rolls) - ring.speed) : fabsf(rolls);
+                    round = ring_steers(v, way, fast * fminf(ARC_RATE_MOST, ring_per_count() * 200.0f * ring.speed) * (v->common * way < 0.0f ? room : 1.0f));
+                }
+                else if (set_nine()) { round = round9(v, way, flows ? 1000.0f : left, rolls, fast, per_count, room, round); }
                 if (eight.on) { round = eight_steers(v, way, round); }
                 t.arc_rate = towards(t.arc_rate, way * round, ARC_GAINS * DT);
                 /* Its wheels are spent: the arc ends here, within the angle its rate needs to come to nothing, and the drive goes straight on. (A turn

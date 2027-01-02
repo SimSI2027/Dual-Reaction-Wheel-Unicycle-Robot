@@ -23,6 +23,11 @@ void attitude_curves(bool on) { (void)on; }
 void attitude_forward(bool on) { (void)on; }
 void attitude_forward_ten(bool on) { (void)on; }
 float attitude_zero_unsure(void) { return 0.006f; }
+void attitude_forward_eleven(bool on, bool free) { (void)on; (void)free; }
+uint8_t attitude_zero_lost(void) { return 0; }
+bool attitude_knocked(void) { return false; }
+void attitude_zero_forgiven(void) { }
+void attitude_felt(bool start, int16_t *peak, int16_t *still) { (void)start; *peak = 123; *still = 45; }
 static bool scale_known; /* CT-33: the gyro's scale was calibrated and told */
 bool attitude_scale_known(void) { return scale_known; }
 void attitude_zero_told(int16_t *rate, int16_t *warmth) { *rate = 12; *warmth = 3050; }
@@ -915,12 +920,12 @@ static void f29_stops(void)
 static void f20_sets_lab_arc_sprint(void)
 {
     upright(); settings_init(); control_init();
-    CHECK_EQ(control_hold(), 10);                /* 3.9.0: set 10 (3.8.0: set 9; (3.7.0: set 8, the lean; (3.6.0: set 7; 3.4.0 and 3.5.0: set 5; until 3.3.0: set 1)) */
+    CHECK_EQ(control_hold(), 11);                /* 3.9.1: set 11 (3.9.0: set 10; (3.8.0: set 9; (3.7.0: set 8, the lean; (3.6.0: set 7; 3.4.0 and 3.5.0: set 5; until 3.3.0: set 1)) */
     CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());
     fresh();
     CHECK_EQ(control_hold(), 1);
     CHECK(!control_hold_choose(HOLD_SETS));
-    CHECK_EQ(HOLD_SETS, 11);                     /* 3.9.0: and silk and long runs (10). 3.8.0: the old law without and with the hum (0, 1), the lean as 3.7.0 had it (8), the lean by the speed that is left (9) */
+    CHECK_EQ(HOLD_SETS, 12);                     /* 3.9.1: and the map and the ring (11). 3.9.0: and silk and long runs (10). 3.8.0: the old law without and with the hum (0, 1), the lean as 3.7.0 had it (8), the lean by the speed that is left (9) */
     for (uint8_t gone = 2; gone <= 7; gone++) { CHECK(!control_hold_choose(gone)); } /* 2, 3, 4 and 6 went with 3.7.0, 5 and 7 with 3.8.0: for room */
     CHECK_EQ(control_hold(), 1);
     CHECK(control_hold_choose(9)); CHECK_EQ(control_hold(), 9); CHECK(control_answers()); CHECK(control_rides()); CHECK(control_laws()); CHECK(control_seven());

@@ -22,6 +22,11 @@ void attitude_curves(bool on) { (void)on; }
 void attitude_forward(bool on) { (void)on; }
 void attitude_forward_ten(bool on) { (void)on; }
 float attitude_zero_unsure(void) { return 0.006f; }
+void attitude_forward_eleven(bool on, bool free) { (void)on; (void)free; }
+uint8_t attitude_zero_lost(void) { return 0; }
+bool attitude_knocked(void) { return false; }
+void attitude_zero_forgiven(void) { }
+void attitude_felt(bool start, int16_t *peak, int16_t *still) { (void)start; *peak = 123; *still = 45; }
 bool attitude_scale_known(void) { return false; }
 void attitude_zero_told(int16_t *rate, int16_t *warmth) { *rate = 0; *warmth = 0; }
 int8_t attitude_scale(int right) { (void)right; return 0; }

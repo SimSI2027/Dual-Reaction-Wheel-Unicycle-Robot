@@ -542,6 +542,61 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
   with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
   At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
+- **CT-73 The ring.** *(3.9.1, F32, set 11; the owner's order: "one path without a stop: rounds on a large circle, then a change of direction through its
+  middle (an S of two half circles), rounds the other way, and so on. ... The purse decides how many rounds each way ... It learns the real price round by
+  round and keeps the circle round and in its place".)* No new frame: under set 11 the third full circle asked the same way while a drive by distance rolls
+  ([PR-39](02-protocol.md)) means the ring, beginning that way round. **Its place**: from where the third circle is asked the wheel rolls 30 cm straight on;
+  the circle touches the drive's line there, its centre one radius to the side it turns to, and stays there in the counts of the way home. It begins to
+  lean 0.35 s before that place, by the wheel's speed as it is and as it is smoothed, whichever is more (by the smoothed speed alone a drive that still
+  sped up came 5 cm late to its circle at 0.47 m/s, turned in hard and spiralled to the centre). **Round**: every
+  tick the wheel's place is held against the circle; the course points along it and inwards by 0.005° for each count the wheel is outside (35° at most), and
+  what the course is off that is turned out at 1 a second, 70 °/s at most, beside the rate the circle asks for at the wheel's speed. **The purse**: the robot
+  keeps what a degree costs of A + B each way round (read over each stretch from 180° on; 0.15 units a degree until a way has a reading, never more than
+  0.6), and changes direction as soon as A + B, on the side this way takes it to, is within what the change takes of 135 units; after 12 rounds one way it
+  changes too. **The faster wheel counts**: the law cuts an arc when the faster wheel is at 84, and that wheel is half of A + B and half of A − B; what
+  A − B has beyond the 33 units that 135 leave it is counted into the purse (holding its lean wound A − B to 100 and more in some simulated robots, and
+  the law then cut the ring in the middle of a round, ten times in a run of 40 minutes). **The S**: half a circle of half the radius the same way round to the centre, half a circle the other way out to the far side, then round the
+  other way; what an S takes is learnt as well. **An S begins only within 10 cm of the rim** (begun 20 cm inside the circle, after a bad entry, it came out
+  30 cm beside the ring, at the cardboard: 3 rings of about 330 in whole simulated runs). A ring below 30 cm has no room for the S's half circles (their rate would pass 110 °/s): it goes round one
+  way and **leaves by itself, only where it faces along the line it came on**: facing home if a whole round more would take its purse
+  (155 units, the faster wheel counted, and what must still stand its lean up) to where the law cuts an arc; facing away from home if half a round
+  would; after 12 rounds at a round's end. Its first round is flown whole if half a round more fits. Which of the two places faces home is by how it
+  came on: towards home or away from it. (**The app begins such a ring facing home**, after half a turn on the spot against its way, 104 cm ahead: that
+  winds the reaction wheels for it, as flights 12 and 13 began their full circles. Simulated: 3, 2 and 2 rounds in the middle at 25, 20 and 15 cm,
+  for 1 each.) Where it faces is read from where the wheel is round the centre; the turn out of the circle is begun 0.45 of its own angle
+  early (an arc that is cut still turns that much before the drive has braked), and the drive brakes at once, not after that turn. (Cut wherever it was,
+  it braked straight on as it faced, 40 to 70 cm, and stood up to 16 cm beyond the landing's side: 5 of 32 simulated robots in 40 minutes.)
+  **"Come home" asked while a ring goes round** does not end it where it is: the ring goes on to where it next faces home (by how it came on), leaves there as above, and
+  the way home begins once the robot stands (15 s at most, then the ring is ended where it is). **Its speed**: 38 counts a tick (0.5 m/s) or what the dial of the sprint tells, but no faster than a lean of
+  11° and a rate of 110 °/s allow on the circle under way, and never more than 3 counts below what the wheel can still catch the body from (CT-56's room).
+  **The fence** judges the ring as a whole disc (its centre, its radius and 3 cm) with the doubt the heading had as it was placed, also while it turns
+  out of its circle and brakes: what the gyro is off by while it goes round turns the figure about its own centre and moves it nowhere. A direction,
+  command `11`, every stop, the link's hold, the fence and an arc its wheels cut short end it where it is; 250 rounds end it; the drive it is part of ends with it. **Once it stands the ring is no figure any more**: its disc is not
+  held against the fence again, and a ring the fence refuses as it is placed (while the wheel still rolls straight on to its circle) is dropped at once
+  (as first built a disc stayed until the next ring, and the fence, its doubt grown since, spoke at home once a second). Notes 40 and 41 tell each round. *(Simulated,
+  `algorithm/live/ring.py`, two worlds, 16 robots each: section 3 of [F32-LOG](../firmware/history/F32-LOG.md) has the rounds on end and the roundness by
+  radius. The speed the simulated wheel reaches on the ring is 0.37 m/s, not the 0.5 told: the plan's own room (CT-56) holds it.)*
+- **CT-72 The true place, from the owner's keys.** *(3.9.1, F32, set 11; the owner's approval: "command 6A again (true place and heading, bounded,
+  blended in, RAM only), now also from the arrow keys".)* A whole fix ([PR-39](02-protocol.md)) says where the robot truly is, seen from home. What it
+  differs by from what the robot counted goes in over half a second, 20 cm and 15° a fix at most and 3 m and 3,600° a run (as first built 90 cm and 120°: a run
+  of 45 minutes with a fix after every block used them up, simulated, and the fixes after that took nothing): **home itself moves**, with what
+  is kept from it (the plan, a drive's line, the fence's landing), and home's direction turns; the robot stands as it stood (3.7.0 turned the body after
+  it: here the owner has just set it straight with his keys). **A whole fix is the owner's word that he looked**: the fence's doubt of the heading begins
+  again at the 4° his hands are trusted with (what the run had added for the gyro's zero and for its turns is taken back), and a knock is forgiven (CT-71).
+  **Only a fix taken whole does that**: one that a bound cut by more than 1 cm or 0.5° leaves the robot off what he said, so the doubt stays, note 31 says so
+  (a negative), and the fix is told again.
+  Refused under every other set, before the hands let go, on the way home, in a drive by distance and while the fence acts. *(Simulated,
+  `algorithm/live/truth.py`.)*
+- **CT-71 A knock, a thermometer that stands, and a drive's own end.** *(3.9.1, F32, set 11; the owner's order: "Build NEXT-FIRMWARE's two readings and
+  its rule for a knock and a stuck thermometer, with the attacker's faults mended: until a flown peak is known, a felt knock makes it come home and ask,
+  not end the day".)* **Two readings** say what the real chip feels (note 38): the most the accelerometer felt, and how long the thermometer's raw reading
+  stood still. **A knock**: in free flight (from a second after the hands let go) three samples of the last four beyond 1.73 g: the gyro's zero may have
+  moved by nobody knows what, so the fence's doubt goes to its far end at once (only some 10 cm about home are inside), the robot comes home by the fence's
+  own rule and stays, and note 39 says so once (owed until a tick has no other note: the start's own notes come first). It is forgiven by a still block taken with the motors off (which finds the zero again) or by a whole fix at
+  home (CT-72), never by a new start alone; a lower set is refused while it stands. **A thermometer that stands** (the same raw reading for 2,000 samples,
+  10 s; a live one flickers): the zero is as unsure as a cold sensor's (0.25 °/s into the doubt's sum), note 39 with 2; it bites slowly and a fix takes it
+  back. Nothing is counted in the hands. **A drive by distance** is judged no further on than its own end and 10 cm (it ends by itself, and where is
+  known), so the fence no longer ends a drive that would have stopped inside. No stop of 04-safety is changed. *(Simulated: F32-LOG, section 2.)*
 - **CT-70 An arc's end by the lean it has; the room in a limit run's arc.** *(3.9.0, F30, set 10; the owner's order: "the plan holds the command at 6,050
   where a limit run allows 7,200 ... Use the room. Circles from 12 degrees on turn 20 to 50 too far: end them on target".)* An arc's rate of turning comes off
   over the time its lean needs to come up at 12 °/s, and never in less than the 0.6 s it had: a body at 15° goes on turning while it stands up, and the end

@@ -21,6 +21,8 @@ it inside), how many robots were outside the true landing at any time and by how
 from __future__ import annotations
 
 import argparse
+import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -55,12 +57,15 @@ OLD_DAY = {
     "ten circles on end": (1, 3, [("way", 16), ("radius", 20), ("roll", 40, 2.6), *[("arc", 360, 0.2)] * 9, ("arc", 360), ("rolled", 240)]),
 }
 DAYS = {"old": (OLD_DAY, [list(OLD_DAY)] * 3)}
+WORD = os.environ.get("LIVE_WORD") == "1"  # flight 14 (F32): the owner says "home, and straight" at the question when it is (command 6A); off: he never presses a key
 
 
 def day(name: str):
     if name not in DAYS:
         import flight14
+        import flight14m
         DAYS["14"] = (flight14.BLOCKS, flight14.RUNS)
+        DAYS["14m"] = (flight14m.BLOCKS, flight14m.RUNS)
     return DAYS[name]
 
 
@@ -76,7 +81,7 @@ def one(task) -> list[dict]:
     library, world, number, hold, which, runs, askew, seconds, only = task
     blocks, order = day(which)
     if only:
-        order = [[n for n in blocks if any(o in n for o in only)]]
+        order = [[n for o in only for n in blocks if o in n]]      # in the order asked for
     me = robot_of(number, askew, runs)
     f = Flight(library, world, number)
     f.lib.live_warm.argtypes = [bench.ctypes.c_double] * 5
@@ -98,7 +103,9 @@ def one(task) -> list[dict]:
         f.lib.live_hold(0)
         logs = [f.run(600)]
         believed0, true0 = f.lib.sim_heading(), float(logs[0][-1, C["yaw"]])
-        row = {"world": world, "hold": hold, "run": r, "number": number, "fences": 0, "false": 0, "over": -9.0, "fell": 0, "blocks": 0, "stops": 0, "askew": me["askew"][r], "why": [], "eights": 0, "flown": []}
+        row = {"world": world, "hold": hold, "run": r, "number": number, "fences": 0, "false": 0, "over": -9.0, "fell": 0, "restarts": 0, "restarted": [], "blocks": 0, "stops": 0, "askew": me["askew"][r], "why": [], "eights": 0, "flown": [],
+               "rings": [], "left_out": 0, "words": 0, "knocks": 0, "walk": None, "asks": [], "sidesteps": 0}
+        zone = {"ahead": 245, "behind": 45, "left": 60, "right": 60}      # flight 14 (F32): what its blocks need of the landing (the app's PathBox); the walk may pull a side in
 
         def run(s: float) -> None:
             logs.append(f.run(round(s / bench.DT)))  # noqa: B023
@@ -128,10 +135,74 @@ def one(task) -> list[dict]:
 
         f.order = spy
         laws = None
-        while flown < seconds and not (which == "14" and k >= len(order[r % len(order)])):   # flight 14's runs are lists flown once, as the app flies them
+        def asked() -> None:
+            """"Am I home and straight?" (flight 14, F32). The owner's word, if `word` is on. He has no mark on the floor and judges by eye: he taps the left and
+            right arrows (5 deg each) until it faces within 2.5 deg of the landing's own direction, the up and down arrows (a quarter turn of the wheel each) while it
+            stands more than 5 cm ahead of or behind home (and first, if it stands more than 8 cm to the side, a quarter turn, steps and a quarter turn back), and presses Enter ("true": 6A with 0, 0, 0) if it then stands within 10 cm of home: so his word is itself off
+            by up to 10 cm and 2.5 deg. Otherwise, and with `word` off, nothing is told."""
+            nonlocal laws
+            if not WORD or f.over:
+                return
+
+            def yaw() -> float:
+                return (float(logs[-1][-1, C["yaw"]]) + 180.0) % 360.0 - 180.0  # noqa: B023
+
+            came = (round(100 * float(logs[-1][-1, C["x"]])), round(100 * float(logs[-1][-1, C["y"]])), round(yaw()))  # noqa: B023
+            for _ in range(12):                  # straight first: what he sees best, and a step to the side of a body that stands askew goes askew
+                if abs(yaw()) <= 2.5:
+                    break
+                f.order(TURN, S(-50 if yaw() > 0 else 50)); until(TURNS, 40)
+            side = float(logs[-1][-1, C["y"]])  # noqa: B023
+            if abs(side) > 0.08:                 # more than a hand's width to the side: a quarter turn (an up or down arrow with a left or right one), steps, a quarter turn back
+                way = 1 if side < 0 else -1
+                f.order(TURN, S(900 * way)); until(TURNS, 75)
+                f.order(GO, S(min(12, round(abs(side) / 0.052)))); until(DRIVES, 12)
+                f.order(TURN, S(-900 * way)); until(TURNS, 75)
+                row["sidesteps"] += 1  # noqa: B023
+            for _ in range(4):
+                ahead = float(logs[-1][-1, C["x"]])  # noqa: B023
+                if abs(ahead) <= 0.05:
+                    break
+                f.order(GO, S(-1 if ahead > 0 else 1)); until(DRIVES, 6)
+            for _ in range(3):                   # ... and straight once more, if his steps turned it
+                if abs(yaw()) <= 2.5:
+                    break
+                f.order(TURN, S(-50 if yaw() > 0 else 50)); until(TURNS, 40)
+            last = logs[-1][-1]  # noqa: B023
+            row["asks"].append((round(sum(len(q) for q in logs) * bench.DT), round(100 * float(last[C["x"]])), round(100 * float(last[C["y"]])), round(float(last[C["yaw"]]))))  # noqa: B023
+            if f.over:
+                return
+            if math.hypot(float(last[C["x"]]), float(last[C["y"]])) > 0.10 or abs(yaw()) > 5.0:
+                # The keys did not bring it home and straight (its fence refused a step, or it is turned too far): he does not say that it is. He stops it
+                # (Space), carries it to the rear centre and stands it up; the run goes on at the next block. (Until F32's last night he said "home and
+                # straight" to a robot that stood within 10 cm however it faced: one that came out of a ring 23 deg askew and 30 cm beside home was told so block
+                # after block, 15 deg a word, until it believed itself straight while it faced 80 deg to the side.)
+                row["restarts"] += 1  # noqa: B023
+                row["restarted"].append((name, *came, round(100 * float(last[C["x"]])), round(100 * float(last[C["y"]])), round(yaw())))  # noqa: B023
+                f.send(KEY_STOP); run(1.0)
+                f.over = False
+                stood_up()
+                laws = None
+                return
+            if True:
+                for _ in range(3):               # the app tells a fix that a bound cut again (note 31, negative), three times in all
+                    sent = len(logs)  # noqa: B023
+                    for part in range(3):
+                        f.order(0x6A, part << 14); run(0.1)
+                    run(1.5)
+                    took = np.concatenate(logs[sent:])  # noqa: B023
+                    took = took[took[:, C["note"]].astype(int) == 31]
+                    if not len(took) or took[-1, C["na"]] >= 0:
+                        break
+                row["words"] += 1  # noqa: B023
+
+        while flown < seconds and not (which in ("14", "14m") and k >= len(order[r % len(order)])):   # flight 14's runs are lists flown once, as the app flies them
             name = order[r % len(order)][k % len(order[r % len(order)])]
             k += 1
             turns, drives, steps = blocks[name]
+            if which == "14m" and steps and steps[0][0] == "ring" and steps[0][1] + 16 > (zone["left"] + zone["right"]) / 2:
+                row["left_out"] += 1        # the app holds the ring's whole disc, with its doubt, against the zone: what does not fit is not flown
+                continue
             if laws != (turns, drives):
                 f.order(LAW, turns << 4 | drives); run(0.3)
                 laws = (turns, drives)
@@ -142,7 +213,7 @@ def one(task) -> list[dict]:
                 if kind == "way":
                     f.order(GO, S(step[1])); until(DRIVES, 20)
                 elif kind == "turn":
-                    f.order(TURN, S(10 * step[1])); until(TURNS, 20)
+                    f.order(TURN, S(10 * step[1])); until(TURNS, 75)
                 elif kind == "radius":
                     f.order(LAB, 0x0200 | step[1]); run(0.4)
                 elif kind == "limit":
@@ -162,6 +233,42 @@ def one(task) -> list[dict]:
                         last = logs[-1][-1]
                         if f.over or (not int(last[C["flags"]]) & TURNS and abs(float(last[C["v"]])) < 1.0):
                             break
+                elif kind == "walk":
+                    # the safe zone run (walk.py), then the fence is told the zone as it is now, its sides no longer wider
+                    import walk
+                    walk.tell(f, zone)                       # while it walks the two sides are told wider (the far side never)
+                    row["walk"] = walk.fly(f, logs, zone, later=step[1])
+                    walk.tell(f, zone, 0)
+                elif kind == "ring":
+                    # the ring (CT-73) as the app asks for it: one radius to the side it will not turn to (less or more by where the zone's middle lies), 52 cm
+                    # ahead, the radius and the sprint's speed told, a drive by distance and three full circles the same way
+                    cm, way, dial, most = step[1:5]
+                    middle = (zone["left"] - zone["right"]) / 2
+                    f.order(DIAL, 7 << 8 | 15); run(0.4)      # the step to the side at 0.2 m/s: at the sprint's speed a step of 41.6 cm overshot to 45, and the fence (60 less 5, less the 10 a drive may run on) ended it there
+                    # A ring with no S (below 30 cm) begins with its wheels wound: one radius to the side it WILL turn to, 52 cm further ahead, and half round
+                    # on the spot against its way; it then faces home and its circle lies towards home, its centre on the middle line (ring.py).
+                    wound = cm < 30
+                    step = -1 if wound else 1
+                    f.order(TURN, S(-900 * way * step)); until(TURNS, 75)
+                    f.order(GO, S(max(1, round((cm - way * step * middle) / 5.2)))); until(DRIVES, 20)
+                    f.order(TURN, S(900 * way * step)); until(TURNS, 75)
+                    f.order(GO, S(20 if wound else 10)); until(DRIVES, 20)
+                    if wound:
+                        f.order(TURN, S(-1800 * way)); until(TURNS, 75)
+                    f.order(LAB, 0x0200 | cm); run(0.4)
+                    f.order(DIAL, 7 << 8 | dial); run(0.4)
+                    begun = len(logs)
+                    f.order(GO, S(40)); run(0.1)
+                    for _ in range(3):
+                        f.order(TURN, S(3600 * way)); run(0.1)
+                    for _ in range(round(most / 0.1)):
+                        run(0.1)
+                        last = logs[-1][-1]
+                        if f.over or (not int(last[C["flags"]]) & DRIVES and abs(float(last[C["v"]])) < 1.0):
+                            break
+                    part = np.concatenate([q for q in logs[begun:] if len(q)])
+                    said = part[part[:, C["note"]].astype(int) == 40]
+                    row["rings"].append((cm, way, dial, len(said), bool((part[:, C["note"]].astype(int) == fence.NOTE_FENCE).any()), bool(f.over)))
                 elif kind == "order":
                     f.order(step[1], step[2]); run(step[3])
                 elif kind == "roll":
@@ -171,13 +278,23 @@ def one(task) -> list[dict]:
                     if len(step) > 2:
                         run(step[2])
                     else:
-                        until(TURNS, 20)
+                        until(TURNS, 75)
                 elif kind == "rolled":
                     until(DRIVES, step[1])
                 elif kind == "stand":
                     run(step[1])
                 elif kind == "home":
-                    f.order(HOME, 0); until(DRIVES, 30)
+                    # "come home", until the robot says that it is there (note 8), as the app waits; at most a minute. (Until F32's last night: until it no
+                    # longer drove, which is also while it turns towards home, and the owner's keys at the question then ended its way home half a metre out.)
+                    came = len(logs)
+                    f.order(HOME, 0); run(0.5)
+                    for _ in range(600):
+                        if f.over or (np.concatenate(logs[came:])[:, C["note"]].astype(int) == 8).any():
+                            break
+                        run(0.1)
+                    run(1.0)
+            if which == "14m":
+                asked()
             row["blocks"] += 1
             marks.append((sum(len(q) for q in logs), name))
             if f.over:
@@ -195,7 +312,10 @@ def one(task) -> list[dict]:
             f.run(200)
         log = np.concatenate([x for x in logs if len(x)])
         x, y = log[:, C["x"]], log[:, C["y"]]
-        over = fence.beyond(x, y, me["askew"][r])
+        # (F32: the robot is set down askew by live_set_down, so x and y are the floor's own already. Until 3.9.0 this line turned them by the askew once more,
+        #  and a robot was counted outside by up to 14 cm per metre more than it was: the numbers of F30's whole runs were too dark by that.)
+        over = fence.beyond(x, y, 0.0)
+        row["knocks"] = int((log[:, C["note"]].astype(int) == 39).sum())
         said = np.flatnonzero((log[:, C["note"]] == fence.NOTE_FENCE) & (np.roll(log[:, C["note"]], 1) != fence.NOTE_FENCE))
         row["fences"] = len(said)
         # false: it stood well inside the true landing when the fence spoke, and stayed so for the next two seconds at the speed it had
@@ -204,8 +324,20 @@ def one(task) -> list[dict]:
             v = abs(log[i, C["v"]]) * 0.0133
             false = bool(over[i] < -(0.25 + 0.6 * v))
             row["false"] += false
-            row["said"].append((next((n for at, n in marks if at > i), "?"), false, round(i * bench.DT), round(100 * float(x[i])), round(100 * float(y[i])), round(100 * float(over[i]))))
+            row["said"].append((next((n for at, n in marks if at > i), "?"), false, round(i * bench.DT), round(100 * float(x[i])), round(100 * float(y[i])), round(100 * float(over[i])),
+                                round(float(log[i, C["na"]])), round(float(log[i, C["nb"]]))))       # ... and where the robot itself believed it was, cm from its home
         row["over"] = float(over.max())
+        worst = int(np.argmax(over))
+        row["worst"] = (next((n for at, n in marks if at > worst), "?"), round(worst * bench.DT), round(100 * float(x[worst])), round(100 * float(y[worst])))
+        if os.environ.get("LIVE_TRACE"):             # for a look at one robot: "from,to" in s: every 0.25 s the true place, the heading, the wheels and the speed
+            t0, t1 = (float(v) for v in os.environ["LIVE_TRACE"].split(","))
+            row["trace"] = [(round(i * bench.DT, 2), round(100 * float(x[i])), round(100 * float(y[i])), round(float(log[i, C["yaw"]])), round(float(log[i, C["a"]] + log[i, C["b"]])),
+                             round(float(log[i, C["a"]] - log[i, C["b"]])), round(float(log[i, C["v"]]), 1), round(float(log[i, C["roll"]]), 1), int(log[i, C["flags"]]))
+                            for i in range(int(t0 / bench.DT), min(len(log), int(t1 / bench.DT)), 50)]
+        told = np.flatnonzero((log[:, C["note"]] != np.roll(log[:, C["note"]], 1)) & (log[:, C["note"]] != 0))
+        row["notes"] = [(round(i * bench.DT, 1), int(log[i, C["note"]]), round(float(log[i, C["na"]]), 1), round(float(log[i, C["nb"]]), 1), round(100 * float(x[i])), round(100 * float(y[i])),
+                         round(float(log[i, C["yaw"]])), round(float(log[i, C["roll"]]), 1), round(float(log[i, C["a"]] + log[i, C["b"]])), round(float(log[i, C["a"]] - log[i, C["b"]])),
+                         round(float(np.abs(log[max(0, i - 400):i + 1, C["roll"]]).max()), 1)) for i in told]
         # pushes out of the calm (the data pack's count, calm.py), block by block; jagged standing and a wheel above 50 over the whole run
         import quiet
         from calm import shoves
@@ -261,6 +393,26 @@ def measure(worlds, sets, robots, runs=2, askew=4.0, which="old", seconds=720.0,
             say(f"          pushes out of the calm: {pushes} in {calm:.0f} s of calm ({800 * pushes / max(calm, 1):.1f} in 800 s); jagged {100 * sum(q['jagged'] for q in x) / max(1, sum(q['stood'] for q in x)):.1f} %, a wheel above 50 for "
                 f"{100 * sum(q['above'] for q in x) / max(1, sum(q['stands'] for q in x)):.1f} % of the standing; by block, in 800 s: "
                 + ", ".join(f"{n} {800 * sum(q['pushes'].get(n, 0) for q in x) / max(sum(q['calm'].get(n, 0.0) for q in x), 1):.1f}" for n in names[:7]))
+            if which == "14m":
+                w = [q["walk"] for q in x if q["walk"]]
+                if w:
+                    say(f"          the safe zone run: {np.median([q['seconds'] for q in w]):.0f} s in the middle ({max(q['seconds'] for q in w):.0f} at most); touches {sum(len(q['touches']) for q in w)}, "
+                        f"\"askew\" said by {sum(q['askew_said'] > 0 for q in w)}, ended by the fence {sum(q.get('fenced', 0) for q in w)}; furthest ahead {max(q['far'] for q in w):.0f} cm; "
+                        f"zones left: {sorted({(q['zone']['left'], q['zone']['right']) for q in w})}")
+                outside = [q for q in x if q["over"] > 0]
+                if outside:
+                    say("          outside the true landing (the wheel beyond 60 cm to a side, 45 behind or 315 ahead: the body at the cardboard or the wall): "
+                        + "; ".join(f"robot {q['number']} {q['world']} by {100 * q['over']:.0f} cm in \"{q['worst'][0]}\" at {q['worst'][1]} s, x {q['worst'][2]} y {q['worst'][3]}" for q in outside))
+                say(f"          the owner stood it up again at the rear centre (it was not home and straight, and his keys did not bring it there): "
+                    f"{sum(q['restarts'] for q in x)} times in {sum(q['restarts'] > 0 for q in x)} of {len(x)} robots")
+                say(f"          the owner's word taken {sum(q['words'] for q in x)} times (after a step to the side: {sum(q['sidesteps'] for q in x)}); note 39 (the zero is lost) {sum(q['knocks'] for q in x)} times in {sum(q['knocks'] > 0 for q in x)} robots; "
+                    f"rings left out (they do not fit the zone) {sum(q['left_out'] for q in x)}; minutes flown: median {np.median([q['seconds'] for q in x]) / 60:.0f}")
+                kinds = sorted({(cm, dial) for q in x for cm, _, dial, *_ in q["rings"]}, reverse=True)
+                for cm, dial in kinds:
+                    mine = [g for q in x for g in q["rings"] if g[0] == cm and g[2] == dial]
+                    rounds = np.array([g[3] for g in mine])
+                    say(f"          the ring of {cm} cm{' told 0.6 m/s' if dial == 45 else ''}: {len(mine)} flown; rounds: median {np.median(rounds):.0f}, 5 or more in {(rounds >= 5).sum()}, none in {(rounds == 0).sum()}; "
+                        f"ended by the fence {sum(g[4] for g in mine)}, fell {sum(g[5] for g in mine)}")
             if why:
                 say("          ended by a fall or a stop: " + ", ".join(f"{n} (reason {c}) x{k}" for (n, c), k in sorted(why.items(), key=lambda kv: -kv[1])[:6]))
             where = {}
@@ -271,7 +423,13 @@ def measure(worlds, sets, robots, runs=2, askew=4.0, which="old", seconds=720.0,
                 say("          the fence, by block (falsely): " + ", ".join(f"{n} {a} ({b})" for n, (a, b) in sorted(where.items(), key=lambda kv: -kv[1][0])))
             if show:
                 for q in x[:show]:
-                    say(f"          robot {q['number']}, askew {q['askew']:+.1f}: " + "; ".join(f"{n} at {t} s, x {xx} y {yy} cm, {o} cm to the edge{' FALSE' if fl else ''}" for n, fl, t, xx, yy, o in q["said"][:12]))
+                    say(f"          robot {q['number']}, askew {q['askew']:+.1f}: " + "; ".join(f"{n} at {t} s, x {xx} y {yy} cm (it believed {bx}, {by}), {o} cm to the edge{' FALSE' if fl else ''}" for n, fl, t, xx, yy, o, bx, by in q["said"][:24]))
+    if os.environ.get("LIVE_NOTES"):        # every note of the first robot: s, the note, its two values, the true place in cm and the true heading
+        say(f"      asked at (s, true x, y cm, heading deg): {rows[0]['asks']}")
+        for n in rows[0]["notes"]:
+            if n[1] in (6, 7, 8, 9, 11, 14, 24, 29):
+                continue
+            say(f"      {n[0]:7.1f} s  note {n[1]:2d}  {n[2]:8.1f} {n[3]:8.1f}   true x {n[4]:4d} y {n[5]:4d} cm, {n[6]:5d} deg")
     say(f"   {len(rows)} runs, {time.time() - began:.0f} s")
     return rows
 

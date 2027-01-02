@@ -1,5 +1,11 @@
 # The next firmware (F32): a plan to build from
 
+> **What F32 built of it (3.9.1, set 11; [its log](history/F32-LOG.md)).** Items 1 and 2 are built: the two readings (note 38) and the rule for a knock and
+> a thermometer that stands ([CT-71](../firmware-spec/03-control.md)), with the attacker's faults of section 6 mended and the owner's change: a felt knock
+> makes the robot come home and ask, it does not end the day. **Item 3, the balanced eight, is not built**: the owner's order F32 asked for the ring instead
+> ([CT-73](../firmware-spec/03-control.md)), and [`next-firmware/eight-balanced.patch`](next-firmware/eight-balanced.patch) still applies only to 3.9.0's
+> sources. **Item 4, the lean of 12.3° where 15 is told, was not taken up.** The rest of this page stands as F30 wrote it.
+
 Written at the end of F30 (2027-01-01) by the session that built 3.9.0, for the session that builds the next one (**F32**, clean room; F31 is the
 session for the web pages and the app and does not touch the firmware). Everything here is **simulated or read, nothing flown**; the numbers are from
 [F30's log, section 9](history/F30-LOG.md#9-f30b-one-more-hour-the-owner-2027-01-01-until-1855). Flight 14's data go first where they say otherwise.

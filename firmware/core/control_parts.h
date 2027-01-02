@@ -82,6 +82,10 @@ uint8_t turn_eight_laps(void);
 bool turn_eight_disc(float *x, float *y, float *reach); /* ... its crossing and how far it reaches from it, counts (false: no eight) */
 bool turn_eight_over(void);            /* ... true once: it ended by itself */
 float turn_eight_speed(void);          /* ... counts a tick it gets no faster than (0: no eight) */
+bool turn_ring(void);                  /* 3.9.1, set 11 (CT-73): the ring goes round */
+void turn_ring_leaves(void);           /* ... and is to leave where it next faces home */
+bool turn_ring_stops(void);            /* ... it has left, and still turns out of its circle and brakes */
+float turn_ring_speed(void);           /* ... counts a tick it is to roll at (0: no ring) */
 float turn_eight_lean(float most);     /* ... deg the circle under way is told to lean (0: as its radius asks), `most` what the run allows */
 bool  turn_calms(void);                 /* 2.5.0: standing, the reaction wheels are being brought to where the next drive has most of them */
 void  turn_expects(float way);          /* 2.5.0: the next drive will be forward (+1) or backward (-1) */
@@ -138,6 +142,7 @@ static inline bool set_seven(void) { return hold_is() >= 8u; }  /* ... keeps roo
 static inline bool set_eight(void) { return hold_is() >= 8u; }  /* ... and leans (3.7.0) */
 static inline bool set_nine(void)  { return hold_is() >= 9u; }  /* 3.8.0 (F29): the fence's ride: a strike is forgiven soon, the lean by the speed that is left, steering under the fall */
 static inline bool set_ten(void)   { return hold_is() >= 10u; } /* 3.9.0 (F30): silk and long runs: a fence that doubts the heading by the gyro's zero, no push out of the calm, the plan's room in a limit run, circles that end on target, the endless eight */
+static inline bool set_eleven(void) { return hold_is() >= 11u; } /* 3.9.1 (F32): the map and the ring: a knock and a stuck thermometer count in the fence's doubt, the owner's fix at home (6A) takes the doubt back, the ring */
 /* 3.8.0 (F29): rules as dials (command 6C DD VV; the owner: "RULES AS DIALS, the first ten: one frame, RAM only, bounded as in F28-LOG section 18, back to normal at
    power-off"). A dial holds 0, "as built", or a value within its bounds (control.c: DIAL_RANGE); a stop's dial moves the number, never the rule. The last four are the
    landing, which the fence keeps the robot in: told once a flight, in steps of 5 cm from where the robot is let go. */

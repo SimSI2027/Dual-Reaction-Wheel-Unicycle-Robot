@@ -1,7 +1,7 @@
 # F30: silk and long runs (open firmware 3.9.0, set 10)
 
 2027-01-01, clean room, the owner away ("Don't ask: decide and write it down. No robot, no flashing."). Nothing here touched a robot: every number below is
-**SIMULATED** with the firmware's own C code unless it says flown. The plan it made: [flight 14](../FLIGHT-14.md). Before it: [F29](F29-LOG.md),
+**SIMULATED** with the firmware's own C code unless it says flown. The plan it made: [flight 14 as F30 planned it](FLIGHT-14-F30.md) (not flown: F32 made [a new one](../FLIGHT-14.md)). Before it: [F29](F29-LOG.md),
 [flight 13's log](FLIGHT-13-LOG.md).
 
 **3.9.0**: the whole-chip file has 177,192 bytes, SHA-256 `c97ec0baeb42af3f91922434dfa1ab5eb379cc082ad0e79e9f9ff5b9a59b4be4`, sources of commit `0ba5152`

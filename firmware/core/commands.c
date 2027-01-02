@@ -16,6 +16,7 @@ enum {
     CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60, CC_PAGE_6 = 0x61, CC_SCALE = 0x66,
     CC_BLACKBOX = 0x62, CC_VARIANT = 0x63, CC_HOME = 0x64, CC_GO = 0x65, CC_LAB = 0x67, CC_TUNE = 0x68,
     CC_LIMIT = 0x69, CC_PWM = 0x6B, /* 3.7.0 (F28). (6A was the camera's true place and heading; 3.8.0 refuses it: no camera) */
+    CC_TRUTH = 0x6A, /* 3.9.1 (F32): again, from the owner's keys at home */
     CC_DIAL = 0x6C,  /* 3.8.0 (F29) */
     VV_CALIBRATE = 0xC1, VV_FACTORY_ZERO = 0xC2
 };
@@ -178,6 +179,13 @@ static bool run_command(uint8_t cc, int16_t arg, sup_t *sup)
         control_pwm_told((uint8_t)arg, pwm_slow != (arg == 10));
         pwm_slow = arg == 10;
         return true;
+    case CC_TRUTH: {  /* PR-37 (3.9.1, the owner's approval F32: "command 6A again (true place and heading, bounded, blended in, RAM only), now also from the arrow
+                         keys"): in three frames: the top two bits say which part (0: cm ahead of home, 1: cm to its left, 2: 0.1 deg from home's direction), the
+                         other fourteen are its value, signed. Under set 11, standing between two moves with the stick released; RAM only */
+        const uint8_t which = (uint8_t)((uint16_t)arg >> 14);
+        const int16_t value = (int16_t)((int16_t)((uint16_t)arg << 2) >> 2);
+        return running_released(sup) && !control_turning() && !control_arcs() && control_truth(which, value);
+    }
     case CC_DIAL:     /* PR-36 (3.8.0, the owner's approval F29): a rule as a dial, DD VV: one of twelve numbers within its bounds (0: as built), or a side of the landing
                          the fence keeps the robot in, in steps of 5 cm; FF FF: every rule as built again. With the motors off, or standing between two moves. RAM only */
         return (motors_off(sup) || (running_released(sup) && !control_turning() && !control_arcs())) && control_dial((uint8_t)((uint16_t)arg >> 8), (uint8_t)((uint16_t)arg & 0xFFu));

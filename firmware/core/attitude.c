@@ -175,8 +175,25 @@ static struct { float way[3]; int8_t told[2]; bool known; } scale;   /* CT-33: t
 #define FWD_JUMP         2.5f   /* counts, 0.15 deg/s: what three degrees of warmth do at the slope's bound is 0.36; flown knocks: 0.5 and more */
 #define FWD_UNSURE       0.013f /* deg/s a degree: the slope is known to about a third (the three readings above) */
 #define FWD_UNSURE_REST  0.006f /* deg/s: flown, a warm run with its slope known: 3.7 deg in 460 s, the hands' own few degrees among them */
+/* 3.9.1 (F32, CT-71; set 11 only). What the line by the thermometer cannot know, and two readings that say what the real chip feels (note 38).
+   A thermometer whose raw reading is the very same for FWD_STUCK samples does not move (a live one flickers by its own noise): the zero is then unsure as a cold
+   sensor's is (FWD_COLD: the doubt of the fence is at its old end after 2.5 minutes and grows on from there; it bites slowly, and every fix at home takes it back).
+   A hard knock (the accelerometer feels more than FWD_HARD in three samples of four, in free flight: the hands have let go for a second) has moved the zero by nobody
+   knows what (flown: 0.5 to 2.9 deg/s): unsure by FWD_KNOCKED, so that the fence brings the robot home at once. It is forgiven by a still second with the motors off,
+   which finds the zero again, or by the owner's fix at home (command 6A: "until a flown peak is known, a felt knock makes it come home and ask, not end the day").
+   The attacker's faults of F30 are mended so: the knock is cleared where a still block is taken with the motors off, not at the start of the next run; nothing is
+   counted in the hands or in the first second after them; the count begins again when the motors go off; a lower set is refused while a knock stands, whatever the
+   fence's doubt says; the thermometer's stillness is counted before its range is asked. */
+#define FWD_STUCK        2000u  /* samples: 10 s */
+#define FWD_STILL_MOST   6000u  /* samples: what note 38 tells at most */
+#define FWD_COLD         0.25f  /* deg/s: 5 degrees at FWD_PRIOR and FWD_UNSURE */
+#define FWD_HARD         3.0f   /* g squared: 1.73 g (simulated healthy flights stay below 1.41 g; no flown peak is known: note 38 tells it) */
+#define FWD_KNOCKED      1000.0f /* deg/s: the doubt is at its end within a quarter of a second */
 static struct {
     bool  on, hands, ten;
+    bool  eleven, free, knocked, ran; /* 3.9.1: set 11; in free flight; a knock stands; the motors were on in the sample before */
+    int16_t raw; uint16_t still, still_most; uint8_t hard; /* ... the thermometer's last raw reading, the samples it has stayed and the longest such time since the last note; the last four samples: beyond FWD_HARD */
+    float peak, peak_start;          /* ... g squared: the most the accelerometer felt since the last note, and between motors-on and free flight */
     float slope, applied;            /* counts a degree; what of it is in a.bias[2] now */
     float slope9;                    /* 3.9.0: the slope as the sets before 10 have it (nothing until two rests lie apart): theirs again once one of them is chosen */
     float n, t0, b0, st, sb, stt, stb; /* the rests so far: how many, the first one's temperature (raw) and bias (counts), and the sums of the others against it (degrees, counts) */
@@ -192,8 +209,20 @@ static float forward_slope(void)
     return clampf((FWD_PRIOR * FWD_PRIOR_APART + with) / (FWD_PRIOR_APART + fmaxf(0.0f, spread)), FWD_SLOPE_MOST);
 }
 void attitude_forward_ten(bool on) { if (on != fwd.ten || (on && fwd.n == 0.0f)) { fwd.ten = on; fwd.slope = forward_slope(); } }
+void attitude_forward_eleven(bool on, bool free) { fwd.eleven = on; fwd.free = free; if (!free) { fwd.hard = 0u; } }
+uint8_t attitude_zero_lost(void) { return !fwd.eleven ? 0u : fwd.knocked ? 1u : fwd.still >= FWD_STUCK ? 2u : 0u; } /* 1: a knock, 2: a thermometer that does not move */
+bool attitude_knocked(void) { return fwd.knocked; }
+void attitude_zero_forgiven(void) { fwd.knocked = false; fwd.hard = 0u; }
+void attitude_felt(bool start, int16_t *peak, int16_t *still) /* note 38: 0.01 g and samples; what it tells begins again */
+{
+    *peak = (int16_t)(100.0f * sqrtf(start ? fwd.peak_start : fwd.peak) + 0.5f);
+    *still = (int16_t)fwd.still_most;
+    fwd.peak = 0.0f;
+    fwd.still_most = fwd.still;
+}
 float attitude_zero_unsure(void)
 {
+    if (attitude_zero_lost() != 0u) { return fwd.knocked ? FWD_KNOCKED : FWD_COLD; }
     const float spread = fwd.n > 0.0f ? fwd.stt - fwd.st * fwd.st / fwd.n : 0.0f;
     return FWD_UNSURE_REST + FWD_UNSURE * fabsf(a.temp - a.temp_rest) * (1.0f / TEMP_RAW_PER_DEGREE) / sqrtf(1.0f + fmaxf(0.0f, spread) * (1.0f / FWD_PRIOR_APART));
 }
@@ -254,6 +283,8 @@ void attitude_curves(bool on) { curves = on; }
 
 void attitude_temperature(int16_t raw)
 {
+    if (raw != fwd.raw) { fwd.raw = raw; fwd.still = 0u; } else if (fwd.still < FWD_STILL_MOST) { fwd.still++; } /* (3.9.1: before the range is asked: a reading out of range that stands is stuck too) */
+    if (fwd.still > fwd.still_most) { fwd.still_most = fwd.still; }
     if (raw < TEMP_LEAST || raw > TEMP_HIGHEST) { return; }
     if (!a.have_temp) {
         a.have_temp = true;
@@ -417,6 +448,7 @@ static void watch_stillness(const float gyro[3], const float force[3])
     }
     /* Held upright by hand it may also be turning slowly, so later seconds only share in the average. */
     if (a.blocks < BLOCKS_AVERAGED) { a.blocks++; }
+    fwd.knocked = false; /* (3.9.1: a still second with the motors off finds the zero again) */
     float share = a.settled && a.blocks == 1 ? 0.25f : 1.0f / (float)a.blocks;
     for (int i = 0; i < 3; i++) { a.bias[i] += share * mean[i]; }
     if (!a.settled) {
@@ -486,11 +518,23 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
 
         if (motors_on) {
             if (a.blocks > 0) { forward_from_rest(); line_from_rest(a.blocks); }
+            if (!fwd.ran) { fwd.ran = true; fwd.peak = fwd.peak_start = 0.0f; fwd.hard = 0u; }
+            if (!fwd.free) {
+                if (felt > fwd.peak_start) { fwd.peak_start = felt; }
+            } else {
+                if (felt > fwd.peak) { fwd.peak = felt; }
+                if (fwd.eleven) { /* 3.9.1 (CT-71): three samples of the last four beyond FWD_HARD are a knock */
+                    fwd.hard = (uint8_t)((((unsigned)fwd.hard << 1) | (felt > FWD_HARD ? 1u : 0u)) & 0x0Fu);
+                    if (fwd.hard == 0x0Fu || fwd.hard == 0x0Eu || fwd.hard == 0x0Du || fwd.hard == 0x0Bu || fwd.hard == 0x07u) { fwd.knocked = true; fwd.hard = 0u; }
+                }
+            }
             block_reset();
             a.blocks = 0;
             if (fwd.on) { watch_forward(); } else { watch_heading(raw[2] - a.bias[2], enc_drive); }
         } else {
             a.held = false;
+            fwd.ran = false;
+            fwd.hard = 0u;
             watch_stillness(raw, force);
         }
 

@@ -68,6 +68,9 @@ static struct {
     int32_t rx_len, tick, joystick, fw[11], box[11];   /* joystick: the angle that is held (510: released), sent every 0.2 s as the app does */
 } w;
 
+/* THE ATTACK (a2): a thermometer that is stuck; a knock in flight that moves the gyro's zero about the vertical (counts), after so many ticks of running, in a drive; with a spike of so many g in the accelerometer */
+static struct { int stuck, bumps; int32_t after; double knock, bump, jump; uint32_t flicker; } fault;
+void live_fault(int stuck, double knock_deg_s, double after_s, double bump_g) { fault.stuck = stuck; fault.knock = 16.4 * knock_deg_s; fault.after = (int32_t)(after_s / DT); fault.bump = bump_g; if (knock_deg_s == 0.0) { fault.jump = 0.0; fault.bumps = 0; } }
 static const double JOLT[3] = {6.0, 10.0, 10.0}, UNREST[3] = {8.0, 5.0, 2.5}, BIAS[3] = {12, -8, 5};
 /* The gyro's noise a reading, in its counts (16.4 a deg/s). live_gyro(): as rough as flight 11's black boxes show it, about 15, 27 and 12 (F28). */
 static double GYRO_NOISE[3] = {8.0, 3.0, 5.0};
@@ -211,8 +214,8 @@ static void imu(const double *n, int32_t *out)
     const double about_z = -gr * sin(tp) + gy * cos(tp) * cos(tr), about_x = gr * cos(tp) + gy * sin(tp) * cos(tr), about_y = -gp + gy * sin(tr);
     const double gyro[3] = {about_x + w.cross[0] * about_z, about_y + w.cross[1] * about_z, about_z - w.cross[0] * about_x - w.cross[1] * about_y};
     for (int i = 0; i < 3; i++) {
-        out[i] = counts16((i == 2 ? 1.0 + w.scale : 1.0) * gyro[i] + BIAS[i] + (i == 2 ? w.zero_slope * w.warm : 0.0));
-        out[3 + i] = counts16(acc[i] * ONE_G + ACCEL_NOISE * n[3 + i]);
+        out[i] = counts16((i == 2 ? 1.0 + w.scale : 1.0) * gyro[i] + BIAS[i] + (i == 2 ? w.zero_slope * w.warm + fault.jump : 0.0));
+        out[3 + i] = counts16((acc[i] + (fault.bumps > 0 && i < 2 ? fault.bump : 0.0)) * ONE_G + ACCEL_NOISE * n[3 + i]);
     }
 }
 
@@ -371,7 +374,12 @@ int32_t live_run(int32_t n, double *log)
         if (w.tick % 40 == 0 && w.rx_len == 0 && w.joystick >= 0) { stick(); }
         live_sensors(in);
         if (w.warm_tau > 0.0) { w.warm += ((w.fw[3] ? w.warm_on : w.warm_off) - w.warm) * DT / w.warm_tau; }
-        in[14] = w.warm_tau > 0.0 ? (int32_t)nearbyint(340.0 * (25.0 + w.warm - 36.53)) : 0;
+        /* (F32: a live thermometer flickers. 340 counts a degree; its noise is taken as two counts either way, from a generator of its own so that nothing else a
+           simulated run draws moves. A stuck one reads the very same. How the real sensor flickers is not known: note 38 tells it.) */
+        fault.flicker = fault.flicker * 1103515245u + 12345u;
+        in[14] = (w.warm_tau > 0.0 ? (int32_t)nearbyint(340.0 * (25.0 + (fault.stuck ? 0.0 : w.warm) - 36.53)) : 0) + (fault.stuck ? 0 : (int32_t)((fault.flicker >> 16) % 5u) - 2);
+        if (fault.bumps > 0) { fault.bumps--; }
+        if (fault.after > 0 && w.fw[3] && (fault.after > 1 || fabs(w.s.v) > 10.0) && --fault.after == 0) { fault.jump += fault.knock; fault.bumps = 3; }
         in[9] = w.volts > 0.0 ? (int32_t)(1000.0 * (w.volts - w.sag * fabs(w.s.ua) / 7200.0)) : 24000; in[10] = 1; in[11] = 1700;
         const int32_t was_on = w.fw[3], len = w.rx_len < 32 ? w.rx_len : 32;
         uint8_t rx[32];

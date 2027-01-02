@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Flight 14's blocks (docs/firmware/FLIGHT-14.md), as whole.py flies them: `python algorithm/live/whole.py --day 14`.
+"""Flight 14's blocks as F30 planned them (docs/firmware/history/FLIGHT-14-F30.md; not flown: F32's are flight14m.py), as whole.py flies them: `python algorithm/live/whole.py --day 14`.
 
 One start a run, twelve minutes a run, every run from the rear centre. A block is (turning law, driving law, steps); whole.py ends every block with
 "come home" and five seconds of standing. ASKS says for each block what it asks, what is measured and how many repeats make the answer sure.

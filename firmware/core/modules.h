@@ -66,6 +66,11 @@ int8_t attitude_scale(int right);
 void attitude_curves(bool on);                         /* 3.1.0, from the control law: it steers a curve or an arc (the roll then counts with the push towards the middle) */
 void attitude_forward(bool on);                        /* 3.6.0 (CT-53), from the control law: the hold's set keeps the direction by the line against the temperature, and through the hands */
 void attitude_forward_ten(bool on);                    /* 3.9.0 (CT-67), set 10: the zero goes with the warmth from the first run on; a rest that a knock moved begins the line again */
+void attitude_forward_eleven(bool on, bool free);      /* 3.9.1 (CT-71), set 11: a knock and a thermometer that does not move count; free: the hands have let go for a second */
+uint8_t attitude_zero_lost(void);                      /* ... 1: a knock stands, 2: the thermometer does not move; 0: neither, or another set */
+bool attitude_knocked(void);                           /* ... a knock stands, whatever the set: a lower set is refused */
+void attitude_zero_forgiven(void);                     /* ... the owner's fix at home (command 6A) forgives the knock */
+void attitude_felt(bool start, int16_t *peak, int16_t *still); /* ... note 38: 0.01 g the accelerometer felt at most, samples the thermometer's raw reading stood at most, since the last note (start: between motors-on and free flight) */
 float attitude_zero_unsure(void);                      /* ... and how far off the zero may be now, deg/s: what the fence's doubt of the heading grows by */
 void attitude_heading_held(bool held);               /* from the control law: standing, no turn, the floor holds the body */
 void attitude_temperature(int16_t raw);               /* the sensor's own, every tick, before attitude_update(): TEMP_RAW_PER_DEGREE a degree */
@@ -113,10 +118,11 @@ bool control_calibrate(void);                     /* C1, command 20 */
 int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the body balanced last sideways, within BALANCE_REACH_CD of the stored zero; that zero until a run has shown it */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
-#define HOLD_SETS 11 /* 3.9.0: 10 silk (after switch-on; the owner, F30: "Set 9 stays tick for tick as the way back ... New behaviour is set 10"); 3.8.0: 9 the one that
+#define HOLD_SETS 12 /* 3.9.1: 11 the map and the ring (after switch-on; the owner, F32: "New behaviour is set 11; set 10 stays tick for tick"); 3.9.0: 10 silk (the owner, F30: "Set 9 stays tick for tick as the way back ... New behaviour is set 10");
+                        until 3.9.0 it read: 10 silk (after switch-on; the owner, F30: "Set 9 stays tick for tick as the way back ... New behaviour is set 10"); 3.8.0: 9 the one that
                         leans by the speed that is left; 8 (3.7.0) the one that leans, tick for tick as it was: the way back; 0 and 1
                         the old law without and with the hum. 2, 3, 4 and 6 went with 3.7.0, 5 and 7 with 3.8.0 (the owner, F29: "sets 5 and 7 may go, for room"): refused */
-#define HOLD_ARE  0x703u /* bit SS: 67 01 SS is taken */
+#define HOLD_ARE  0xF03u /* bit SS: 67 01 SS is taken */
 bool control_seven(void);
 int32_t control_drive_limit(void); /* 3.6.0 (CT-54): the drive command's limit of the last tick: DRIVE_CMD_MAX, and under set 7 up to DRIVE_CMD_CATCH while it catches a fall */                          /* 3.6.0: the hold's set is one that keeps room to catch itself and keeps its direction (7) */
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
@@ -130,6 +136,7 @@ bool control_limit_run(uint8_t what, uint8_t value); /* 3.7.0, command 69 KK VV:
 bool control_limit_on(void);                         /* ... one is under way: SF-1 is at 30 deg front to back and 25 sideways, and a plan may count on DRIVE_CMD_CATCH */
 void control_pwm_told(uint8_t khz, bool changed);    /* 3.7.0, command 6B: the drive's PWM rate was told (note 32); changed: its strength is learnt again */
 bool control_lab_on(void);
+bool control_truth(uint8_t which, int16_t value);   /* 3.9.1 (set 11), command 6A: the true place and heading, in three frames (0: cm ahead of home, 1: cm to its left, 2: 0.1 deg from home's direction); RAM only, bounded, blended in */
 bool control_dial(uint8_t which, uint8_t value);     /* 3.8.0, command 6C DD VV: a rule as a dial, or a side of the landing; FF FF: every rule as built again (the landing stays). RAM */
 uint8_t control_dial_is(uint8_t which);              /* what a dial holds (0: as built) */
 void control_stops(uint8_t out[3]);                  /* 3.8.0: what the stops go by in this tick (sf_sample_t): [0] tens of ticks for a drive at its limit, [1] units the reaction
@@ -291,6 +298,11 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_DIAL = 35,      /* 3.8.0: a dial was set (command 6C DD VV): a = which (255: all rules back to as built), b = its value (0: as built) */
        NOTE_LEANS = 29,     /* 3.4.0 (F25, set 5): it has read its own lean for an acceleration in a change of speed: a = per cent of the computed lean it plans with now,
                                b = per cent this reading said */
+       NOTE_TRUTH = 31,     /* 3.9.1 (F32, set 11; 3.7.0 had it for the camera): a fix of the true place and heading is whole (command 6A): a = mm it moves home by, b = 0.1 deg it turns home's direction by; 3.9.1: a bound cut it (told again, it takes the rest): a = -(mm) - 1 */
+       NOTE_FELT = 38,      /* 3.9.1 (set 11): two readings of the real chip, after each note 33 and once when the motors go off: a = 0.01 g the accelerometer felt at most since the note before (the first of a run: between motors-on and free flight), b = samples the thermometer's raw reading stood at most, 6,000 at most */
+       NOTE_LOST = 39,      /* 3.9.1 (set 11): the gyro's zero is lost, said once as it happens: a = 1 a knock was felt (the fence brings the robot home; the owner's fix there, or a still second with the motors off, forgives it), 2 the thermometer does not move (the doubt grows as a cold sensor's does); b = 0 */
+       NOTE_RING = 40,      /* 3.9.1 (F32, set 11): a round of the ring is over: a = the rounds flown so far (negative: it was one to the right), b = 0.1 units of A + B the round took */
+       NOTE_RING_ROUND = 41, /* ... and in the tick after: a = mm the wheel was off its circle at most in that round, as the robot counts, b = 0.1 deg it leant in the middle */
        NOTE_SCALE = 13 }; /* 2.9.3 (CT-33): a run begins with the gyro's scale told: a, b = to the left and to the right, in steps of 1/4000 */ /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by
                             distance, 4 the way home, 8 a stick that was held). It stands where those ended */
 bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */

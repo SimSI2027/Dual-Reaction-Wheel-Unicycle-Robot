@@ -272,6 +272,13 @@ static bool ride_knows(void); /* set 5, once it has learned its own lean (ride_l
 #endif
 static float arc_fast;                /* 3.8.0, set 9: counts a tick the round had before its straight */
 static bool  arc9;                    /* 3.8.0, set 9: an arc was under way in the tick before */
+#ifndef RING_UNDER
+#define RING_UNDER      3.0f     /* counts a tick */
+#endif
+#define RING_CAN_FALLS  2.0f     /* 1/s: what the plan can falls quickly ... */
+#define RING_CAN_RISES  0.3f     /* ... and comes back slowly */
+static float ring_doubt;              /* 1/1024: the fence's doubt as the ring was placed (0: no ring) */
+static float ring_can;                /* 3.9.1, set 11: counts a tick: what the plan's own limits leave a ring, smoothed (0: not known yet) */
 static float arc8, arc_pays;          /* counts a tick: what an arc under set 8 may plan now; units/s2 of A + B its heading costs, eased (positive: the wheels pay for the turn) */
 static float drive_top(void)
 {
@@ -773,6 +780,8 @@ static struct { uint8_t turn, drive; bool told; } variant; /* which laws; outliv
 static struct { float was[2]; uint16_t wait; bool owed; } fit_told;
 static bool scale_owed;      /* 2.9.3, CT-33: this run has not told its gyro's scale yet (note 13) */
 #define ZERO_TELLS_EVERY 6000u /* ticks, 30 s */
+#define FREE_FROM 200u /* ticks: a second after the hands let go it is in free flight (3.9.1: a knock counts from here) */
+static uint16_t free_ticks; static uint8_t lost_said, lost_owed; static bool felt_owed, felt_ran, felt_first = true; /* 3.9.1, set 11: notes 38 and 39 */
 static uint16_t zero_waits;  /* 3.7.0, set 8: ticks until the gyro's zero about the vertical and its temperature are told again (note 33) */
 
 /* 2.5.0: home. Counts are the drive wheel's; angles deg. */
@@ -847,8 +856,16 @@ static void limit_run_fades(void); /* 3.7.0: a limit run's plan ends; its wide s
 static void dials_built(void);     /* 3.8.0: every rule as built again (below, at the fence) */
 static void hold_init(void);         /* 3.1.0: the hold's set is 0 again (below, at the law front to back) */
 
+static struct { bool owed; uint16_t ticks; } ring_home; /* 3.9.1 (CT-73): "come home" was asked while a ring went round: it begins once the ring has left and the robot stands */
+#define RING_HOME_MOST 3000u /* ticks, 15 s: a ring that has not left by then is ended where it is */
+static bool fence_acts(void);
 bool control_home(void)
 {
+    if (set_eleven() && turn_ring() && !fence_acts() && h.stage == HOME_NOT && h.let_go && !c.rock_on && !c.bumped) {
+        if (!ring_home.owed) { ring_home.owed = true; ring_home.ticks = 0u; turn_ring_leaves(); }
+        return true;
+    }
+    ring_home.owed = false;
     /* Taken while it still rolls out, or steps back to its place: it begins once it stands (come_home). */
     if (set_rides() && h.let_go && !c.rock_on && !c.bumped) { h.stage = HOME_NOT; turn_drop(); } /* 3.3.0: the newest order wins */
     if ((control_turning() && !turn_own() && !set_rides()) || c.rock_on || c.bumped || h.stage != HOME_NOT || !h.let_go) { return false; }
@@ -873,6 +890,7 @@ static struct {
     bool  known;
 } aimed;
 
+static void truth_step(const view_t *v); /* 3.9.1, set 11: the true place and heading (command 6A), below the fence */
 /* Every tick the motors are on: where it is, and where the plan has it. */
 static void place_step(const view_t *v)
 {
@@ -891,6 +909,7 @@ static void place_step(const view_t *v)
         if (h.let_go) { turn_course_by(wrapped(h.faces - turn_course())); } /* and that is the run's course */
         return;
     }
+    truth_step(v);
     fw_sincos(v->att->heading_deg - h.faces, &h.sine, &h.cosine);
     h.x += v->drive * h.cosine;
     h.y += v->drive * h.sine;
@@ -1107,6 +1126,7 @@ static struct {
     bool braked;                   /* 3.4.0: set 5 has let its stick go at its stopping distance: it brakes to its end */
     uint8_t puts, rests;           /* ... and how often it has driven on to its goal after it stood (RIDE_PUTS), and the ticks it waited for a wheel that stands (RIDE_RESTS) */
     float tx, ty;                  /* ... which is here, in the counts of the way home */
+    bool ring_left;                /* 3.9.1 (CT-73): the ring it carried has left its circle: it ends now, and does not wait for the turn out of the circle */
 } go;
 
 /* (3.7.0 had the true place and heading here, command 6A, for a camera above the floor. 3.8.0, the owner, F29: "NO CAMERA: assume there is none": it made way for the
@@ -1504,7 +1524,7 @@ static void go_step(view_t *v)
        it rolls while the arc waits for its speed is of the order's way: once that is used up the arc goes round at the speed it has or is given up
        (control_turn.c), and the drive ends after it. (Without this a wheel that never came to its speed, on the leash far from home or with a drive
        train that sticks, rolled straight on with its arc owed: 6 simulated robots in 32 went 2 to 4 m so.) */
-    if (set_ten() && turn_eight_over()) { go.far = go.done; } /* 3.9.0, set 10 (CT-69): the endless eight ended by itself: the drive ends where it is */
+    if (set_ten() && turn_eight_over()) { go.far = go.done; if (set_eleven()) { go.ring_left = true; go.left = 0.0f; } } /* 3.9.0, set 10 (CT-69): the endless eight ended by itself: the drive ends where it is */
     if (control_arcs()) {
         if (!go.arced) {
             go.arced = true;
@@ -1526,7 +1546,9 @@ static void go_step(view_t *v)
     } else {
         go.left = go.far - go.way * ((h.x - go.x0) * pc + (h.y - go.y0) * ps) - GO_LAG * fmaxf(0.0f, go.way * c.wheel);
     }
-    if (go.left > GO_SHORT || control_arcs()) {
+    /* (3.9.1: a ring that has left: while its turn out of the circle lasted the drive rolled on, at its speed, as it faced: 140 cm back past home, simulated,
+       until the fence took it) */
+    if (go.left > GO_SHORT || (control_arcs() && !go.ring_left)) {
         v->joy.drive_target = (int8_t)(go.way > 0.0f ? JOY_SPEED_STRAIGHT : -JOY_SPEED_STRAIGHT);
         v->joy.released = false;
     } else if (c.speed == 0.0f) {
@@ -1599,6 +1621,7 @@ static const uint8_t DIAL_RANGE[DIALS][2] = {{2u, 60u}, {4u, 40u}, {10u, 20u}, {
 #define FENCE_TIPS        0.33f       /* ticks for each count a tick per s the plan speeds up by: the lean forward comes back first (RIDE_JERK) */
 #define FENCE_MORE        1.5f        /* times the way a ride's own brake counts on */
 #define FENCE_PROBE       300.0f      /* counts: 2 cm */
+#define FENCE_GO_OVER     1500.0f     /* counts: 10 cm beyond a drive by distance's own end */
 #define FENCE_TRIES       3u
 #define FENCE_SLOWS       20u         /* ticks on end: as an arc begins its rate is small for a moment, and its circle seems wide */
 #define FENCE_ARC_A       100.0f      /* counts for each count a tick, and ... */
@@ -1621,6 +1644,7 @@ enum { FENCE_FREE = 0, FENCE_BRAKES, FENCE_HOME };
 #define FENCE_NET         0.08f       /* 1/1024 a deg: 0.45 per cent */
 #define FENCE_ALL         0.0054f     /* 1/1024 a deg: 0.03 per cent */
 #define FENCE_ZERO        0.0894f     /* 1/1024 for each deg/s the zero may be off, a tick */
+#define FENCE_SLOPE_LOST  4096.0f      /* 1/1024, 3.9.1, set 11: the zero is lost (a knock, a thermometer that does not move): the doubt has this end instead, where only some 10 cm about home are inside: it comes home, and stays until a fix or a rest */
 #define FENCE_SLOPE_TEN    744.0f      /* 1/1024: 36 deg. A first run from cold may be so far off at its end (a slope known to a third, 2,400 degree seconds of warmth) */
 static struct { uint8_t tight, stage, tries, slows; bool ran, deaf; float doubt, zero, net, all; } fence; /* slows: ticks on end a circle reached beyond; FENCE_SLOWS: it gets slow */ /* tight: outlives a run, not a power-off; doubt: the heading's, as a slope in 1/1024 */
 
@@ -1652,7 +1676,7 @@ static __attribute__((noinline)) void fence_step(view_t *v)
     fence.net += DT * v->att->turn_rate;
     fence.all += DT * fabsf(v->att->turn_rate);
     if (set_ten()) {
-        fence.doubt = fminf(FENCE_SLOPE_TEN, FENCE_SLOPE + fence.zero + FENCE_NET * fabsf(fence.net) + FENCE_ALL * fence.all);
+        fence.doubt = fminf(set_eleven() && attitude_zero_lost() != 0u ? FENCE_SLOPE_LOST : FENCE_SLOPE_TEN, FENCE_SLOPE + fence.zero + FENCE_NET * fabsf(fence.net) + FENCE_ALL * fence.all);
     } else {
         fence.doubt = fminf(FENCE_SLOPE_END, fence.doubt + (fence.doubt < FENCE_SLOPE_MOST ? FENCE_GROWS : 0.0f) + FENCE_TURNS * fabsf(v->att->turn_rate));
     }
@@ -1672,6 +1696,10 @@ static __attribute__((noinline)) void fence_step(view_t *v)
        (The same for a drive straight on let 7 of 32 slow drives to the side out by 6 cm: there the ride's own way stays.) */
     const float by_speed = fast * (FENCE_ARC_A + FENCE_ARC_B * fast);
     if (set_nine() && (control_arcs() || turn_arc_next()) && c.speed != 0.0f) { stop = stop < 0.0f ? -by_speed : by_speed; } /* (... and between two arcs of a path) */
+    /* 3.9.1, set 11 (CT-71): a drive by distance ends by itself, and where is known: it is not judged further on than its own end and FENCE_GO_OVER. (Judged by
+       its plan's speed alone, a drive of 36 cm to the side under the sprint's law was ended after 6 cm on a landing with 60 cm there: the plan sped up as for
+       a sprint, and a sprint's brake needs 50 cm. Simulated, every one of 32.) */
+    if (set_eleven() && go.on && !go.stopped && !go.arced && !control_arcs() && !turn_arc_next() && stop * go.way > 0.0f && fabsf(stop) > go.left + FENCE_GO_OVER) { stop = go.way * (go.left + FENCE_GO_OVER); }
     float beside = 0.0f;
     if (control_arcs() && c.speed != 0.0f) {
         /* In an arc the brake is slower (the lean into the curve comes up first: FENCE_ARC times the way) and the body turns on meanwhile, FENCE_ROUND s of its
@@ -1704,14 +1732,38 @@ static __attribute__((noinline)) void fence_step(view_t *v)
            reaches beyond the fence the figure ends, and the robot, which is inside it, brakes, stands and comes home. (Judged circle by circle and as a drive
            straight on in between, the tails ended it: 39 cm of stopping way where it faces the side, simulated.) */
         static const float ROUND_X[8] = {1.0f, 0.7071f, 0.0f, -0.7071f, -1.0f, -0.7071f, 0.0f, 0.7071f}, ROUND_Y[8] = {0.0f, 0.7071f, 1.0f, 0.7071f, 0.0f, -0.7071f, -1.0f, -0.7071f};
+        /* 3.9.1, set 11 (CT-73): the ring is judged with the doubt the heading had as it was placed. What the gyro is off by while it goes round turns no
+           circle about home: a scale off by 0.5 per cent makes the true circle 0.5 per cent larger, about the same centre, and a zero off by 0.05 deg/s 0.1 per
+           cent. (Judged with the doubt as it grows, 1.6 deg for each round more one way than the other, a ring of 35 cm was ended after a round or two:
+           simulated, every one of 32, none of them nearer than 19 cm to an edge.) What the doubt has grown by holds again for all that follows the ring. */
+        const float grown = fence.doubt;
+        int32_t here = now;
+        if (set_eleven() && (turn_ring() || turn_ring_stops())) { /* (... and while it turns out of its circle and brakes: judged with the doubt as it had grown there, every ring that was told to come home was ended by the fence as it left) */
+            if (ring_doubt == 0.0f) { ring_doubt = fence.doubt; }
+            fence.doubt = fminf(fence.doubt, ring_doubt);
+            here = fence_over((int32_t)h.x, (int32_t)h.y);
+        } else { ring_doubt = 0.0f; }
         int32_t most = -1000000;
-        for (uint8_t i = 0u; i < 8u; i++) { /* eight points of its rim, and a twelfth more for what lies between them */
-            const int32_t there = fence_over((int32_t)(ex + 1.08f * reach * ROUND_X[i]), (int32_t)(ey + 1.08f * reach * ROUND_Y[i]));
+        /* (3.9.1: the eight points are the same from tick to tick while the figure stays where it is: they are laid out once, and only judged in every tick.
+           The ring's tick took 3.10 ms of 3.1 on the emulated chip.) */
+        static struct { float x, y, reach; bool ring, have; int32_t px[8], py[8]; } rim;
+        const bool ringed = set_eleven() && turn_ring();
+        if (!rim.have || rim.x != ex || rim.y != ey || rim.reach != reach || rim.ring != ringed) {
+            rim.x = ex; rim.y = ey; rim.reach = reach; rim.ring = ringed; rim.have = true;
+            for (uint8_t i = 0u; i < 8u; i++) { /* eight points of its rim, and a twelfth more for what lies between them (3.9.1, the ring: its circle is known, and the points ahead, behind and to the sides are its own) */
+                const float wide = ringed && i % 2u == 0u ? 1.0f : 1.08f;
+                rim.px[i] = (int32_t)(ex + wide * reach * ROUND_X[i]); rim.py[i] = (int32_t)(ey + wide * reach * ROUND_Y[i]);
+            }
+        }
+        for (uint8_t i = 0u; i < 8u; i++) {
+            const int32_t there = fence_over(rim.px[i], rim.py[i]);
             most = there > most ? there : most;
         }
-        acts = most > 0 && most > now;
+        acts = most > 0 && most > here;
+        fence.doubt = grown;
         fence.slows = 0u;
     } else if (round) {
+        ring_doubt = 0.0f;
         const float way = c.speed < 0.0f ? -rate : rate;
         float rx = way * radius * h.sine, ry = -way * radius * h.cosine, left = fminf(turn_arc_left(), 300.0f); /* from the circle's centre to the wheel */
         const float cx = h.x - rx, cy = h.y - ry;
@@ -1739,7 +1791,8 @@ static __attribute__((noinline)) void fence_step(view_t *v)
     } else if (fence.slows >= FENCE_SLOWS && !ten) { acts = true; } /* the arc it slowed ended meanwhile: so does the figure (set 10: it is judged as it rolls on, above) */
     else { fence.slows = 0u; }
     if (now <= 0) { fence.tries = 0u; }
-    const bool idle = c.speed == 0.0f && v->joy.released && !go.on && h.stage == HOME_NOT && !control_turning() && !c.stepping;
+    const bool idle = c.speed == 0.0f && v->joy.released && !go.on && h.stage == HOME_NOT && !control_turning() && !c.stepping
+                      && !ring_home.owed; /* (3.9.1: a ring that was told to come home has left and stands at its rim: the way home begins in this tick, and is not the fence's) */
     if (fence.stage == FENCE_FREE && (acts || (now > FENCE_SLACK && idle && fence.tries < FENCE_TRIES))) {
         fence.stage = FENCE_BRAKES;
         fence.slows = 0u;
@@ -1747,6 +1800,7 @@ static __attribute__((noinline)) void fence_step(view_t *v)
         fence.tries++;
         h.stage = HOME_NOT;
         if (control_arcs()) { turn_drop(); } /* an arc ends here: it brakes straight on, as counted */
+        else if (set_eleven() && turn_ring()) { turn_owes_none(); } /* 3.9.1: a ring the fence refused as it was placed (it still rolled straight on to its circle) is no ring any more: left asked, it was refused again in every tick, and at home */
         v->joy = joy_map(JOY_RELEASED_ANGLE);
         c.note = NOTE_FENCE; c.note_a = CM_PER_COUNT * h.x; c.note_b = CM_PER_COUNT * h.y;
     }
@@ -1757,6 +1811,66 @@ static __attribute__((noinline)) void fence_step(view_t *v)
     } else if (h.stage == HOME_NOT) {
         fence.stage = FENCE_FREE; /* at home, or a new press of the stick ended the way there: what it asks is judged as anything is. (The way home itself is not judged) */
     }
+}
+
+/* 3.9.1 (F32, set 11; CT-72): the true place and heading, command 6A again (the owner: "command 6A again (true place and heading, bounded, blended in, RAM only), now
+   also from the arrow keys"; 3.7.0 had it for a camera, 3.8.0 took it out). Three frames in a row, each with fourteen signed bits: cm ahead of home, cm to its left,
+   0.1 deg from home's direction (left positive). With the third the fix is whole: what it differs by from what the robot counted, TRUTH_STEP and TRUTH_TURN at most,
+   goes in over half a second. The place: home itself moves, with what is kept from it (the plan, a drive's line), so the robot stands where it stood and "come home"
+   ends where home really is; the fence's landing is counted from home and moves with it. The heading: home's direction turns; the robot stands as it stood (3.7.0
+   turned its course with it, and the body after it: at home the owner has just set it straight with his keys). A whole fix is the owner's word that he looked: the
+   fence's doubt of the heading begins again at what his hands are trusted with (FENCE_SLOPE), and a knock is forgiven (attitude.c). */
+#define TRUTH_FAR         1000        /* cm: a place further from home is none */
+#define TRUTH_FRESH       200u        /* ticks: the three parts of a fix come within a second */
+#define TRUTH_STEP        3000.0f     /* counts, 20 cm: the most one fix moves home */
+#define TRUTH_TURN        15.0f       /* deg: the most one fix turns it */
+#define TRUTH_SUM         45000.0f    /* counts, 3 m: the most all fixes of a run move home, ahead and to the side each. (3.7.0: 40 cm of a camera. As first built here: 90 cm and 120 deg. A run
+                                         of 45 minutes has a fix after every block, and what the count is off by after a ring has one sign: simulated, 120 deg were used up after
+                                         thirty blocks, the fixes after that took nothing and still took the fence's doubt back, and 6 of 32 robots were outside by up to 19 cm.) */
+#define TRUTH_SUM_TURN    3600.0f     /* deg: ... and turn it: ten full turns (a gyro's scale 0.3 per cent off is 1 deg for each round of a ring more one way than the other) */
+#define TRUTH_WHOLE       150.0f      /* counts, 1 cm, and ... */
+#define TRUTH_WHOLE_TURN  0.5f        /* ... deg: a fix that a bound cut by more than this was not taken whole */
+#define TRUTH_BLEND       0.01f       /* a tick: half a second */
+static struct { int16_t x, y; uint8_t have; bool goes; uint16_t age; float d[3], sum[3], heading; } truth; /* d: what is still to go in, counts ahead and to the left, deg; sum: what this run's fixes took in all */
+static void truth_ends(void) { memset(&truth, 0, sizeof truth); }
+bool control_truth(uint8_t which, int16_t value)
+{
+    if (!set_eleven() || !h.let_go || h.stage != HOME_NOT || go.on || fence_acts()) { truth.have = 0u; return false; } /* no home yet, on the way to it, or in an order */
+    const bool near = value >= -TRUTH_FAR && value <= TRUTH_FAR;
+    if (which == 0u && near) { truth.x = value; truth.have = 1u; truth.age = 0u; return true; }
+    if (which == 1u && truth.have == 1u && near) { truth.y = value; truth.have = 2u; return true; }
+    if (which != 2u || truth.have != 2u || truth.age > TRUTH_FRESH || value < -1800 || value > 1800) { truth.have = 0u; return false; }
+    truth.have = 0u;
+    const float differs[3] = {(float)truth.x * (1.0f / CM_PER_COUNT) - h.x, (float)truth.y * (1.0f / CM_PER_COUNT) - h.y, wrapped(0.1f * (float)value - (truth.heading - h.faces))};
+    bool whole = true;
+    for (int i = 0; i < 3; i++) { /* bounded a fix, and bounded in all */
+        const float most = i == 2 ? TRUTH_SUM_TURN : TRUTH_SUM, taken = truth.sum[i] - truth.d[i]; /* (what an earlier fix had not brought in yet is given up) */
+        truth.d[i] = clampf(taken + clampf(differs[i], i == 2 ? TRUTH_TURN : TRUTH_STEP), most) - taken;
+        truth.sum[i] = taken + truth.d[i];
+        if (fabsf(truth.d[i] - differs[i]) > (i == 2 ? TRUTH_WHOLE_TURN : TRUTH_WHOLE)) { whole = false; }
+    }
+    truth.goes = true;
+    /* Only a fix taken whole is his word that the robot now knows where it is: the doubt begins again and a knock is forgiven. One that a bound cut leaves the
+       robot off what he said: the doubt stays, the note says so (a negative), and the app tells the fix again. */
+    if (whole) {
+        fence.zero = fence.net = fence.all = 0.0f;
+        attitude_zero_forgiven();
+    }
+    c.note = NOTE_TRUTH; c.note_a = 10.0f * CM_PER_COUNT * (fabsf(truth.d[0]) + fabsf(truth.d[1])); c.note_b = 10.0f * truth.d[2];
+    if (!whole) { c.note_a = -c.note_a - 1.0f; }
+    return true;
+}
+static void truth_step(const view_t *v)
+{
+    truth.heading = v->att->heading_deg;
+    if (truth.age < 60000u) { truth.age++; }
+    if (!truth.goes) { return; } /* (nothing to bring in: no sums in the ticks of a run without a fix) */
+    float s[3];
+    for (int i = 0; i < 3; i++) { s[i] = truth.d[i] * TRUTH_BLEND; truth.d[i] = fabsf(truth.d[i]) < 0.02f ? 0.0f : truth.d[i] - s[i]; }
+    if (s[0] == 0.0f && s[1] == 0.0f && s[2] == 0.0f) { truth.goes = false; return; }
+    h.x += s[0]; h.px += s[0]; go.x0 += s[0]; go.px0 += s[0]; go.tx += s[0];
+    h.y += s[1]; h.py += s[1]; go.y0 += s[1]; go.py0 += s[1]; go.ty += s[1];
+    h.faces -= s[2];
 }
 
 static void dials_built(void) { memset(dial, 0, DIAL_AHEAD); }
@@ -2335,6 +2449,10 @@ static float other_goal(const view_t *v, float goal, float *up)
                line. In every other run this reserve stays: without it a circle was planned at the room's edge, and the speed of a weak robot swung by 7 counts
                a tick at 1.6 Hz, and the circle's rate with it, simulated.) */
             if (!(set_nine() && limit_plans() && control_arcs() && c.bold && ride_knows())) { top = fminf(top, fmaxf(SPEED_TOP, fast - (!c.bold ? ANS_RESERVE_OLD : ride_knows() ? RIDE_RESERVE : ANS_RESERVE))); }
+            if (set_eleven()) { /* 3.9.1 (CT-73): what these limits leave, for the ring's own speed */
+                const float can = fminf(fmaxf(SPEED_TOP, fast - (!c.bold ? ANS_RESERVE_OLD : ride_knows() ? RIDE_RESERVE : ANS_RESERVE)), c.bold ? fmaxf(SPEED_TOP, room_top()) : 1000.0f);
+                ring_can = ring_can == 0.0f ? can : ring_can + (can < ring_can ? RING_CAN_FALLS : RING_CAN_RISES) * DT * (can - ring_can);
+            }
             if (set_seven() && c.bold) { top = fminf(top, fmaxf(SPEED_TOP, room_top())); } /* 3.6.0 (CT-54) */
             if (!(set_eight() && control_arcs())) { /* (3.7.0, set 8: not in an arc, where the speed is what spares the wheels) */
                 top = fminf(top, fmaxf(ANS_DEEP_LEAST, top - (set_rides() ? RIDE_DEEP_SLOWS : ANS_DEEP_SLOWS) * fmaxf(0.0f, fabsf(v->common) - (set_rides() ? RIDE_DEEP : ANS_DEEP))));
@@ -2670,7 +2788,7 @@ uint8_t hold_now;
 #define HUM_BELOW         3.0f        /* counts a tick of the motor */
 #define HOLD_EASES        10.0f       /* a second: so fast the hold on the place changes (5 to 1 in 0.4 s) */
 #ifndef HOLD_FIRST
-#define HOLD_FIRST        10u         /* (3.9.0, F30: set 10, the owner: "Set 9 stays tick for tick as the way back ... New behaviour is set 10"; `67 01 09` is 3.8.0's robot again without a write. 3.8.0, F29: set 9, the owner: "New behaviour is set 9"; `67 01 08` is 3.7.0's robot again without a write.) The set after switch-on, and until the lab or the app chooses another (3.4.0, the owner: "a set of its own, on after switch-on"; until 3.3.0: 1).
+#define HOLD_FIRST        11u         /* (3.9.1, F32: set 11, the owner: "New behaviour is set 11; set 10 stays tick for tick"; `67 01 0A` is 3.9.0's robot again without a write. 3.9.0, F30: set 10, the owner: "Set 9 stays tick for tick as the way back ... New behaviour is set 10"; `67 01 09` is 3.8.0's robot again without a write. 3.8.0, F29: set 9, the owner: "New behaviour is set 9"; `67 01 08` is 3.7.0's robot again without a write.) The set after switch-on, and until the lab or the app chooses another (3.4.0, the owner: "a set of its own, on after switch-on"; until 3.3.0: 1).
                                          3.5.0 (F26; the owner: "set 6 is on after switch-on only if it beats set 5; otherwise ship it as a choice and say so"): it stays 5. Simulated, set 6
                                          beats it in the arcs, the slalom and the curves, and falls more often in the fast eight on one of the two judges (5 of 48 for 1).
                                          3.6.0 (F27; the owner: "set 7 is on after switch-on if it beats set 5 by the numbers"): it is 7. Simulated with flight 10's numbers, 48 robots
@@ -2766,6 +2884,7 @@ bool control_alg_locked(void) { return c.alg_trips >= alg_trips_most(); } /* ...
 bool control_hold_choose(uint8_t set)
 {
     if (set >= HOLD_SETS || ((HOLD_ARE >> set) & 1u) == 0u) { return false; }
+    if (set < 11u && attitude_knocked()) { return false; } /* 3.9.1 (CT-71): a knock stands: it stays under the set whose fence knows of it (a knock is only counted under set 11) */
     grip.told = grip.told || set != hold_now;
     hold_now = set;
     if (!set_eight()) { limit_run_ends(); } /* (the gate: a limit run is set 8's; a set is chosen standing, so it ends at once) */
@@ -3249,6 +3368,16 @@ void control_step(const control_in_t *in, control_out_t *out)
     n_events = 0;
     attitude_forward(set_seven());
     attitude_forward_ten(set_ten());
+    free_ticks = in->sup->motors_on && h.let_go ? (uint16_t)(free_ticks < 60000u ? free_ticks + 1u : free_ticks) : 0u;
+    attitude_forward_eleven(set_eleven(), free_ticks >= FREE_FROM);
+    if (set_eleven() && in->sup->motors_on) { /* 3.9.1 (CT-71): the zero is lost: said once, as it happens */
+        const uint8_t zero_lost = attitude_zero_lost();
+        if (zero_lost != 0u && zero_lost != lost_said) { lost_owed = zero_lost; } /* (owed until a tick has no other note: said in the tick the motors came on, the start's own notes took its place, and a thermometer that stood was never named; simulated, every one of 32) */
+        lost_said = zero_lost;
+    } else {
+        lost_said = lost_owed = 0u;
+        if (felt_ran) { felt_ran = false; felt_owed = set_eleven(); } /* ... and the two readings once more when the motors go off */
+    }
     link_step(in->sup, &v);
     limit_run_step(in, set, !v.joy.released);
     if (!in->sup->motors_on && fence.ran) { /* 3.8.0: a run that ended lying was a fall: the fence is tighter from now on */
@@ -3256,7 +3385,7 @@ void control_step(const control_in_t *in, control_out_t *out)
         const int32_t roll = in->att->roll_cd - set->zero_roll_cd, pitch = in->att->pitch_cd - set->zero_pitch_cd;
         if (roll > LYING_CD || roll < -LYING_CD || pitch > LYING_CD || pitch < -LYING_CD) { fence_tighter(FENCE_FALL); }
     }
-    if (v.run_started || !in->sup->motors_on) { start_from_zero(); alg_start(); h.let_go = false; h.stage = HOME_NOT; aimed.known = false; go.on = false; lab_end(); limit_run_ends(); }
+    if (v.run_started || !in->sup->motors_on) { start_from_zero(); alg_start(); h.let_go = false; h.stage = HOME_NOT; aimed.known = false; go.on = false; lab_end(); limit_run_ends(); truth_ends(); ring_can = ring_doubt = 0.0f; }
     if (c.soon > 0u) { c.soon--; }
     if (zero_waits > 0u) { zero_waits--; }
     if (v.run_started) { /* from where the hands hold it; 2.0.1 gave that to the trim, up to START_PITCH */
@@ -3316,6 +3445,14 @@ void control_step(const control_in_t *in, control_out_t *out)
         }
         if (in->sup->direction_active || c.bumped) { turn_owes_none(); } /* 3.3.0: he drives, or it is at a wall: the rest of an arc is not made any more */
         go_step(&v);
+        if (ring_home.owed) { /* (a direction, a stop and the motors off give it up; a new order ends the ring by itself, and then this is the way home) */
+            if (!v.running || in->sup->direction_active) { ring_home.owed = false; } /* (not by the stick as the tick has it: the drive that carries the ring holds it) */
+            else if ((!turn_ring() && c.speed == 0.0f && fabsf(v.drive_calm) < 2.0f) || ++ring_home.ticks > RING_HOME_MOST) { /* (what is left of its turn out of the circle is given up: the way home turns it) */
+                ring_home.owed = false;
+                if (turn_ring()) { turn_owes_none(); }
+                (void)control_home();
+            }
+        }
         come_home(&v);
         if ((v.joy.drive_target != 0 && !c.bumped) || (fabsf(c.speed) > ROLLS_PLAN && !c.stepping)) { c.rolled = 1; }
         v.aim = h.aim;
@@ -3346,10 +3483,17 @@ void control_step(const control_in_t *in, control_out_t *out)
             float arc_top = dialled(DIAL_ARC_TOP, LEAN_ARC_TOP); /* (3.8.0: the dials) */
             const float arc_up = dialled(DIAL_ARC_UP, LEAN_ARC_UP);
             if (set_ten() && turn_eight_speed() != 0.0f) { arc_top = fminf(arc_top, fmaxf(LEAN_ARC_LEAST, turn_eight_speed())); } /* 3.9.0, set 10: the eight is as fast as its radius leans so */
+            const float ring_top = set_eleven() ? turn_ring_speed() : 0.0f; /* 3.9.1, set 11 (CT-73): the ring has a speed of its own, and comes to it as an arc's speed may change */
             /* 3.8.0, set 9: ... and so does an arc that goes round from its first tick, as every arc asked at speed does. Set 8 has what the arc before left there, or
                LEAN_ARC_LEAST after switch-on: its plan stepped from 29 counts a tick to 22 as the circle began, and it braked into the curve (simulated). */
             const uint8_t straight = set_nine() && turn_arc_straight() < 3u ? turn_arc_straight() : 0u;
-            if (fence.slows >= FENCE_SLOWS) { arc8 = towards(arc8, ROUND_CRAWL, ROUND_BRAKES * DT); } /* (the fence: a circle gets slow where it is) */
+            /* (... and stays RING_UNDER below what the plan's other limits leave: asked for more, the plan sat at the edge of its room, and the speed of the weakest
+               two of 16 simulated robots swung between 0.2 and 0.55 m/s until their wheels were spent; 3 counts a tick below it they flew the ring calmly) */
+            if (ring_top != 0.0f) {
+                const float can = ring_can != 0.0f ? fmaxf(LEAN_ARC_LEAST, ring_can - RING_UNDER) : 1000.0f;
+                arc8 = turn_arc_goes() ? towards(arc8, fminf(arc_top, fmaxf(LEAN_ARC_LEAST, fminf(ring_top, can))), arc_up * DT) : fminf(fminf(arc_top, can), fmaxf(ARC_TOP, fabsf(v.drive_calm)));
+            }
+            else if (fence.slows >= FENCE_SLOWS) { arc8 = towards(arc8, ROUND_CRAWL, ROUND_BRAKES * DT); } /* (the fence: a circle gets slow where it is) */
             else if (straight != 0u) { /* 3.8.0, set 9 (CT-66): a round's straight, at a crawl while the pull pays, and fast again before the next half round */
                 if (arc_fast == 0.0f) { arc_fast = arc8; }
                 arc8 = towards(arc8, straight == 1u ? ROUND_CRAWL : arc_fast, ROUND_BRAKES * DT);
@@ -3459,6 +3603,7 @@ void control_step(const control_in_t *in, control_out_t *out)
     c.in_hand = in->sup->held_stage == SF_STAGE_IN_HAND;
     if (c.moment != 0u) { out->box.moment = c.moment; out->box.moment_sub = c.moment >= BB_KIND_FAST ? c.moment_sub : variant.drive; }
     if (c.note != 0u) { out->box.note = c.note; out->box.note_a = (int16_t)fw_round(clampf(c.note_a, 32000.0f)); out->box.note_b = (int16_t)fw_round(clampf(c.note_b, 32000.0f)); }
+    else if (lost_owed != 0u) { out->box.note = NOTE_LOST; out->box.note_a = (int16_t)lost_owed; out->box.note_b = 0; lost_owed = 0u; } /* 3.9.1 (CT-71) */
     else if (variant.told) { out->box.note = NOTE_VARIANTS; variant.told = false; }
     else if (turn_pull_note(&out->box.note, &out->box.note_a, &out->box.note_b)) { } /* 3.1.2: what the last drive showed of the pull */
     else if (lab_note(&out->box.note, &out->box.note_a, &out->box.note_b)) { } /* 3.1.0: what the lab measured, slot by slot, and what it keeps */
@@ -3470,6 +3615,12 @@ void control_step(const control_in_t *in, control_out_t *out)
     else if (set_eight() && in->sup->motors_on && zero_waits == 0u) { /* 3.7.0 (F28, part 6): forward drifts by the sensor's zero: what it is, and how warm the sensor */
         zero_waits = ZERO_TELLS_EVERY;
         out->box.note = NOTE_ZERO; attitude_zero_told(&out->box.note_a, &out->box.note_b);
+        felt_owed = set_eleven(); felt_ran = true;
+    }
+    else if (felt_owed) { /* 3.9.1 (F32), set 11: the accelerometer's peak and the thermometer's stillness, after each note 33 and when the motors go off */
+        felt_owed = false;
+        out->box.note = NOTE_FELT; attitude_felt(felt_first, &out->box.note_a, &out->box.note_b);
+        felt_first = !in->sup->motors_on;
     }
     else if (fit_told.wait > 0u) { fit_told.wait--; }
     else if (in->sup->motors_on && (fit_told.owed || fabsf(in->att->misfit_learnt[0] - fit_told.was[0]) >= FIT_TELLS || fabsf(in->att->misfit_learnt[1] - fit_told.was[1]) >= FIT_TELLS)) { /* 2.8.0, CT-26 */

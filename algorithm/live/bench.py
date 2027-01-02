@@ -118,6 +118,7 @@ def load(library: str) -> ctypes.CDLL:
         lib.plant_tyre_cone.argtypes = [d]
         lib.control_hold.restype = ctypes.c_uint8
         lib.memory = writable(lib)
+        lib.new = [ctypes.string_at(at, n) for at, n in lib.memory]      # as it is loaded: what a chip's memory is at power-on
         assert lib.live_columns() == len(COLUMNS) and lib.live_params() == len(build.NAMES) + 16
         _LIBRARIES[library] = lib
     return _LIBRARIES[library]
@@ -141,6 +142,11 @@ def robot(kind: str, number: int, off: float = 0.2) -> tuple[dict, tuple[float, 
 class Flight:
     def __init__(self, library: str, kind: str, number: int, off: float = 0.2, seed: int | None = None, quiet: bool = False, shift: float = 0.0, given: dict | None = None):
         self.lib, self.kind = load(library), kind
+        # F32: every flight begins with the library's memory as it was loaded. The firmware counts on a chip's zeroed memory at power-on and does not clear all
+        # it keeps (the fence's tightness, a ring's disc, what the gyro's zero learnt): a worker that flew one robot after another handed such things on, and
+        # the same robot gave another result alone than in a pool (whole runs: outside by 6 cm in a pool, 8 cm inside alone).
+        for (at, n), data in zip(self.lib.memory, self.lib.new):
+            ctypes.memmove(at, data, n)
         p, start = robot(kind, number, off)
         p["place"]["roll_balance"] += shift
         if given:

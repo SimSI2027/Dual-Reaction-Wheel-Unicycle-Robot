@@ -411,7 +411,7 @@ def the_fence(full: bool) -> None:
 
 
 def silk_and_the_eight(full: bool) -> None:
-    """Claims (3.9.0, set 10; docs/ALGORITHM.md, "3.9.0"; docs/firmware/history/F30-LOG.md; docs/firmware/FLIGHT-14.md, section 1). Silk: standing calmly within
+    """Claims (3.9.0, set 10; docs/ALGORITHM.md, "3.9.0"; docs/firmware/history/F30-LOG.md; docs/firmware/history/FLIGHT-14-F30.md, section 1). Silk: standing calmly within
     6 cm of its mark the robot stays, so the command no longer jumps out of the calm: 3 pushes or fewer in 800 s of calm where set 9 has four times as many,
     jagged standing under 2 %. The endless eight: no fall, no robot outside the true landing. Flight 14's three runs, flown whole one after the other from
     lying cold with a sensor that warms, set down up to 4 deg askew: no robot is more than a hand's width outside. Known fails, written down: the eight does
